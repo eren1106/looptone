@@ -106,7 +106,9 @@ export function createLibrary(db: Database, now: () => number = Date.now) {
     ),
     unlike: db.prepare("DELETE FROM feedback WHERE video_id = $videoId AND kind = 'like'"),
 
-    playlists: db.prepare<PlaylistRow, []>("SELECT * FROM playlists ORDER BY created_at DESC, id"),
+    playlists: db.prepare<PlaylistRow, []>(
+      "SELECT * FROM playlists ORDER BY created_at DESC, rowid DESC",
+    ),
     playlist: db.prepare<PlaylistRow, { id: string }>("SELECT * FROM playlists WHERE id = $id"),
     playlistNames: db.prepare<{ name: string }, []>("SELECT name FROM playlists"),
     insertPlaylist: db.prepare(

@@ -168,6 +168,12 @@ describe("playlists", () => {
     expect(second).toMatchObject({ trackIds: [], durationMs: 0, covers: [] });
   });
 
+  test("playlists made in the same millisecond still list newest first", () => {
+    const { library } = memory();
+    for (const name of ["First", "Second", "Third"]) library.createPlaylist({ name });
+    expect(library.playlists().map((p) => p.name)).toEqual(["Third", "Second", "First"]);
+  });
+
   test("creating with songs leaves out repeats and stores when each went in", () => {
     const { library } = memory();
     const playlist = library.createPlaylist({ name: "Mix", tracks: [song(1), song(1), song(2)] });

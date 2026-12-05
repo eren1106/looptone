@@ -58,7 +58,7 @@ const MIGRATIONS: readonly string[] = [
     imported_at INTEGER,
     created_at INTEGER NOT NULL,
     updated_at INTEGER NOT NULL
-  ) WITHOUT ROWID;
+  );
 
   CREATE TABLE playlist_tracks (
     playlist_id TEXT NOT NULL REFERENCES playlists (id) ON DELETE CASCADE,

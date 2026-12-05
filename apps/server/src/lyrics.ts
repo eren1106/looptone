@@ -17,6 +17,9 @@ import type { Catalog } from "./catalog";
 import type { Library } from "./library";
 
 export const LRCLIB_URL = "https://lrclib.net/api/get";
+export const LRCLIB_SEARCH_URL = "https://lrclib.net/api/search";
+/** A search match whose length is further off than this has its timings dropped: they would drift. */
+export const SYNC_TOLERANCE_S = 3;
 /** LRCLIB asks every client to name itself. */
 export const USER_AGENT = "Looptone v0.1 (self-hosted music player)";
 export const RECHECK_MS = 24 * 60 * 60 * 1000;
@@ -56,18 +59,39 @@ export function createLyrics({
   const pending = new Map<TrackId, Promise<Lyrics>>();
 
   /** LRCLIB's record for a song, or null when it has none. Throws when it can't be reached. */
-  async function ask(query: Record<string, string>): Promise<LrclibRecord | null> {
-    const res = await fetchFn(`${LRCLIB_URL}?${new URLSearchParams(query)}`, {
+  async function call(url: string, query: Record<string, string>): Promise<unknown> {
+    const res = await fetchFn(`${url}?${new URLSearchParams(query)}`, {
       headers: { "user-agent": USER_AGENT },
     });
     if (res.status === 404) return null;
     if (!res.ok) throw new LrclibError(`LRCLIB answered ${res.status}`);
-    const body = (await res.json()) as Partial<LrclibRecord>;
-    return {
-      instrumental: body.instrumental === true,
-      plainLyrics: typeof body.plainLyrics === "string" ? body.plainLyrics : null,
-      syncedLyrics: typeof body.syncedLyrics === "string" ? body.syncedLyrics : null,
-    };
+    return res.json();
+  }
+
+  async function ask(query: Record<string, string>): Promise<LrclibRecord | null> {
+    const body = await call(LRCLIB_URL, query);
+    return body ? toRecord(body as Partial<LrclibRecord>) : null;
+  }
+
+  /**
+   * LRCLIB's exact lookup wants the length within 2 s, and a music video often runs longer than the
+   * song. Search by title and artist, and take the closest length. Too far off, the timings would
+   * drift, so only the plain text is kept.
+   */
+  async function search(query: Record<string, string>): Promise<LrclibRecord | null> {
+    const { track_name, artist_name } = query;
+    if (!track_name || !artist_name) return null;
+    const found = await call(LRCLIB_SEARCH_URL, { track_name, artist_name });
+    if (!Array.isArray(found) || found.length === 0) return null;
+    const seconds = Number(query.duration ?? 0);
+    const off = (r: { duration?: unknown }) =>
+      typeof r.duration === "number" && seconds > 0 ? Math.abs(r.duration - seconds) : Infinity;
+    const best = (found as (Partial<LrclibRecord> & { duration?: unknown })[]).reduce((a, b) =>
+      off(b) < off(a) ? b : a,
+    );
+    const record = toRecord(best);
+    if (off(best) > SYNC_TOLERANCE_S) record.syncedLyrics = null;
+    return record.instrumental || record.plainLyrics || record.syncedLyrics ? record : null;
   }
 
   async function lookUp(id: TrackId, row: Row | null): Promise<Lyrics> {
@@ -83,6 +107,7 @@ export function createLyrics({
         const { album_name: _, ...rest } = query;
         record = await ask(rest);
       }
+      record ??= await search(query);
       q.put.run({ trackId: id, record: record && JSON.stringify(record), at: now() });
       return record ? lyricsFrom(record) : { kind: "none" };
     } catch (e) {
@@ -112,6 +137,14 @@ export function createLyrics({
     close(): void {
       for (const statement of Object.values(q)) statement.finalize();
     },
+  };
+}
+
+function toRecord(body: Partial<LrclibRecord>): LrclibRecord {
+  return {
+    instrumental: body.instrumental === true,
+    plainLyrics: typeof body.plainLyrics === "string" ? body.plainLyrics : null,
+    syncedLyrics: typeof body.syncedLyrics === "string" ? body.syncedLyrics : null,
   };
 }
 

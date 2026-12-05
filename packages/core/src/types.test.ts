@@ -2,8 +2,8 @@ import { expect, test } from "bun:test";
 import { parseVideoId } from "./types";
 
 test("parseVideoId accepts an 11-character YouTube id", () => {
-  expect(parseVideoId("jNQXAC9IVRw")).toBe("jNQXAC9IVRw");
-  expect(parseVideoId("a_b-c_d-e_f")).toBe("a_b-c_d-e_f");
+  expect<string | null>(parseVideoId("jNQXAC9IVRw")).toBe("jNQXAC9IVRw");
+  expect<string | null>(parseVideoId("a_b-c_d-e_f")).toBe("a_b-c_d-e_f");
 });
 
 test("parseVideoId rejects other shapes", () => {

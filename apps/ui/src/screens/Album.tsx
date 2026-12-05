@@ -15,7 +15,8 @@ type Props = {
 export function AlbumScreen({ id, nowPlaying, onPlay }: Props) {
   const [load, retry] = useLoad(id, getAlbum);
   if (load.status === "loading") return <Loading />;
-  if (load.status === "error") return <LoadError what="this album" onRetry={retry} />;
+  if (load.status === "error")
+    return <LoadError what="this album" error={load.error} onRetry={retry} />;
   const album = load.data;
   const count = album.tracks.length;
   return (

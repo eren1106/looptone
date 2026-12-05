@@ -69,7 +69,9 @@ export function HomeScreen({ player, nowPlaying, onPlay, onNavigate, onOpenSearc
       )}
 
       {charts.status === "loading" && <Loading />}
-      {charts.status === "error" && <LoadError what="what is popular" onRetry={retry} />}
+      {charts.status === "error" && (
+        <LoadError what="what is popular" error={charts.error} onRetry={retry} />
+      )}
       {charts.status === "ready" && charts.data.trending.length > 0 && (
         <section className="section" aria-labelledby="popular">
           <h2 id="popular" className="section-title">

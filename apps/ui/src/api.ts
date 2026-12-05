@@ -23,15 +23,10 @@ import {
   type VideoId,
 } from "@looptone/core";
 
-async function get<T>(path: string): Promise<T> {
-  const res = await fetch(path);
-  if (!res.ok) throw new Error(`${path} answered ${res.status}`);
-  return (await res.json()) as T;
-}
-
-const JSON_HEADERS = { "content-type": "application/json" };
-
-/** The server answered, and refused. `status` tells a playlist that changed (409) from one that is gone (404). */
+/**
+ * The server answered, and refused. `status` tells a playlist that changed (409) from one that is
+ * gone (404), and YouTube out of reach (502) from the rest.
+ */
 export class HttpError extends Error {
   constructor(
     readonly status: number,
@@ -40,6 +35,21 @@ export class HttpError extends Error {
     super(`${what} answered ${status}`);
   }
 }
+
+/**
+ * The Looptone server answered a catalog request, but could not get it from YouTube: most likely no
+ * internet connection. A request that never reached the server throws a TypeError instead.
+ */
+export const youtubeUnreachable = (error: unknown): boolean =>
+  error instanceof HttpError && error.status === 502;
+
+async function get<T>(path: string): Promise<T> {
+  const res = await fetch(path);
+  if (!res.ok) throw new HttpError(res.status, path);
+  return (await res.json()) as T;
+}
+
+const JSON_HEADERS = { "content-type": "application/json" };
 
 /** A library write. Throws an HttpError when the server refuses, a TypeError when it cannot be reached. */
 async function send<T>(method: string, path: string, body?: unknown): Promise<T> {

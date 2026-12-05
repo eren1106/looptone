@@ -13,6 +13,7 @@ import { Cover } from "../components/Cover";
 import { CloseIcon, SearchIcon } from "../components/Icons";
 import { LinkNote } from "../components/LinkNote";
 import { PlayButton } from "../components/PlayButton";
+import { searchFailure } from "../components/Status";
 import { TrackList } from "../components/TrackList";
 import { artistNames } from "../format";
 import type { PlayerAction } from "../player/player";
@@ -24,7 +25,6 @@ import { enterAction, SONGS_SHOWN } from "./enter";
 import { ImportCard } from "./ImportCard";
 
 const ARTISTS_SHOWN = 6;
-const SEARCH_FAILED = "Search isn't working. Check that the Looptone server is running.";
 
 /** A request to focus the search box. A new object each time, so the same request twice still runs. */
 export type FocusRequest = { selectAll: boolean };
@@ -44,7 +44,7 @@ export function SearchScreen(props: Props) {
   const input = useRef<HTMLInputElement>(null);
   const trimmed = query.trim();
   const link = parseYoutubeLink(trimmed);
-  const { results, failed } = useSearchResults(link ? "" : trimmed);
+  const { results, error } = useSearchResults(link ? "" : trimmed);
   const fresh = results?.query === trimmed;
   const songs = results?.data.songs.slice(0, SONGS_SHOWN) ?? [];
   const artists = results?.data.artists.slice(0, ARTISTS_SHOWN) ?? [];
@@ -74,7 +74,7 @@ export function SearchScreen(props: Props) {
           ? { songs: [await getSong(link.videoId)], artists: [] }
           : await search(trimmed);
     } catch (e) {
-      notify(link ? problemText(linkProblem(e)) : SEARCH_FAILED, "error");
+      notify(link ? problemText(linkProblem(e)) : searchFailure(e), "error");
       return;
     }
     const enter = enterAction(data, shift, nowPlaying !== null);
@@ -149,9 +149,9 @@ export function SearchScreen(props: Props) {
           nowPlaying={nowPlaying}
           onPlay={(track) => playList([track], 0)}
         />
-      ) : failed && !fresh ? (
+      ) : error && !fresh ? (
         <p className="status-title" role="alert">
-          {SEARCH_FAILED}
+          {searchFailure(error)}
         </p>
       ) : !results ? (
         <p className="muted" role="status">

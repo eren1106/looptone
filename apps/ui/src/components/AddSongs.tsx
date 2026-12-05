@@ -8,6 +8,7 @@ import { useLoad } from "../useLoad";
 import { useSearchResults } from "../useSearchResults";
 import { Cover } from "./Cover";
 import { CloseIcon, SearchIcon } from "./Icons";
+import { searchFailure } from "./Status";
 
 const RESULTS = 10;
 const loadRecent = () => getRecent(20);
@@ -17,7 +18,7 @@ export function AddSongs({ playlist }: { playlist: PlaylistSummary }) {
   const { state, addToPlaylist } = useLibrary();
   const [query, setQuery] = useState("");
   const trimmed = query.trim();
-  const { results, failed } = useSearchResults(trimmed);
+  const { results, error } = useSearchResults(trimmed);
   const [recent] = useLoad("recent-for-playlists", loadRecent);
   const inputId = useId();
   const have = new Set<string>(playlist.trackIds);
@@ -36,8 +37,8 @@ export function AddSongs({ playlist }: { playlist: PlaylistSummary }) {
     ? rows.length > 0
       ? "Suggested from what you play"
       : "Search for a song, then add it."
-    : failed
-      ? "Search isn't working. Check that the Looptone server is running."
+    : error
+      ? searchFailure(error)
       : results?.query !== trimmed
         ? "Searching…"
         : songCount(rows.length);

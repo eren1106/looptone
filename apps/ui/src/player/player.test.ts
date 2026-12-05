@@ -150,7 +150,7 @@ describe("a stream that fails", () => {
       if (failing) s = playerReducer(s, { type: "streamFailed", track: failing });
     }
     expect(s.cue.kind).toBe("stop");
-    expect(s.error?.text).toContain("Check that the Looptone server is running");
+    expect(s.error?.text).toContain("Downloaded songs play offline");
   });
 
   test("a song that plays resets the count", () => {

@@ -18,7 +18,8 @@ type Props = {
 export function ArtistScreen({ id, nowPlaying, onPlay, onNavigate }: Props) {
   const [load, retry] = useLoad(id, getArtist);
   if (load.status === "loading") return <Loading />;
-  if (load.status === "error") return <LoadError what="this artist" onRetry={retry} />;
+  if (load.status === "error")
+    return <LoadError what="this artist" error={load.error} onRetry={retry} />;
   const artist = load.data;
   const songs = artist.topSongs;
   return (

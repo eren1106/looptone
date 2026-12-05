@@ -56,7 +56,7 @@ export function Welcome({ onType, onPlay }: Props) {
                 Or start with what is popular right now
               </h2>
               {charts.status === "error" ? (
-                <LoadError what="popular songs" onRetry={retry} />
+                <LoadError what="popular songs" error={charts.error} onRetry={retry} />
               ) : (
                 <div className="tile-grid tile-grid-welcome">
                   {charts.status === "loading"

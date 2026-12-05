@@ -1,0 +1,167 @@
+/* The Sound panel: crossfade, volume normalization, equalizer and sleep timer. */
+
+.dialog.sound-panel {
+  width: min(540px, calc(100vw - 32px));
+  max-height: calc(100vh - 32px);
+  padding: 16px 24px 24px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.sound-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-right: -12px;
+}
+
+.sound-head .dialog-title {
+  margin: 0;
+}
+
+.sound-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px 0;
+  border-top: 1px solid var(--line);
+}
+
+.sound-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.sound-label {
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.sound-value {
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-2);
+}
+
+.sound-section .slider {
+  flex: none;
+  width: 100%;
+}
+
+.autoplay-toggle.sound-toggle {
+  width: 100%;
+  margin: 0 0 4px;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+}
+
+.sound-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.sound-chips > button {
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: var(--hover);
+  color: var(--text-2);
+  font-size: 13px;
+  font-weight: 600;
+  transition:
+    background 0.15s,
+    color 0.15s;
+}
+
+.sound-chips > button:hover {
+  color: var(--text);
+}
+
+.sound-chips > button[aria-pressed="true"] {
+  background: var(--text);
+  color: var(--bg);
+}
+
+/* Equalizer: one vertical slider per band, low notes on the left. */
+
+.eq {
+  display: grid;
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+  gap: 4px;
+  margin-top: 8px;
+}
+
+.eq-band {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.eq-db,
+.eq-hz {
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-3);
+}
+
+.eq-hz {
+  color: var(--text-2);
+}
+
+.eq-slider {
+  width: 24px;
+  height: 140px;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+  appearance: none;
+  writing-mode: vertical-lr;
+  direction: rtl;
+}
+
+.eq-slider::-webkit-slider-runnable-track {
+  width: 4px;
+  border-radius: 2px;
+  background: var(--line);
+}
+
+.eq-slider::-moz-range-track {
+  width: 4px;
+  border-radius: 2px;
+  background: var(--line);
+}
+
+.eq-slider::-webkit-slider-thumb {
+  width: 14px;
+  height: 14px;
+  margin-left: -5px;
+  border-radius: 50%;
+  background: var(--text);
+  appearance: none;
+}
+
+.eq-slider::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--text);
+}
+
+.eq-slider:hover::-webkit-slider-thumb,
+.eq-slider:focus-visible::-webkit-slider-thumb {
+  background: var(--pink);
+}
+
+.eq-slider:hover::-moz-range-thumb,
+.eq-slider:focus-visible::-moz-range-thumb {
+  background: var(--pink);
+}

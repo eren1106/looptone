@@ -51,7 +51,8 @@ export function parseSound(value: unknown): SoundSettings {
 
 export type Sleep =
   | { readonly kind: "off" }
-  | { readonly kind: "at"; readonly at: number }
+  /** Pause at the time `at`, picked as `minutes` from then. */
+  | { readonly kind: "at"; readonly at: number; readonly minutes: number }
   | { readonly kind: "endOfSong" };
 
 /** The sleep timer fades the sound out over this long before it pauses. */

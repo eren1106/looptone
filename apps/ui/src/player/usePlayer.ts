@@ -1,5 +1,6 @@
 import {
   current,
+  ended,
   needsAutoplay,
   type Track,
   upcoming,
@@ -7,9 +8,10 @@ import {
   videoIdOf,
 } from "@looptone/core";
 import { type Dispatch, useCallback, useEffect, useReducer, useRef, useState } from "react";
-import { getUpNext, prefetch, putPlay, streamUrl } from "../api";
+import { getUpNext, prefetch, putPlay } from "../api";
 import { loadVolume, saveVolume } from "../storage";
 import { finished, heard, type Listen, newListenId, seeked, startListen, toReport } from "./listen";
+import { Output } from "./output";
 import { initialPlayer, type PlayerAction, type PlayerState, playerReducer } from "./player";
 
 /** A button on a message, such as Undo. */
@@ -21,7 +23,7 @@ export type Player = {
   state: PlayerState;
   dispatch: Dispatch<PlayerAction>;
   /** Play, pause, seek and volume live here. The reducer owns only the queue. */
-  audio: HTMLAudioElement;
+  audio: Output;
   togglePlay: () => void;
   previous: () => void;
 };
@@ -30,15 +32,8 @@ export type Player = {
 const REPORT_EVERY_MS = 5000;
 
 export function usePlayer(notify: Notify): Player {
-  const [audio] = useState(() => {
-    const el = new Audio();
-    el.preload = "auto";
-    el.volume = loadVolume();
-    return el;
-  });
+  const [audio] = useState(() => new Output(loadVolume()));
   const [state, dispatch] = useReducer(playerReducer, initialPlayer);
-  /** The track whose stream is in `audio.src`. */
-  const loaded = useRef<Track | null>(null);
   const track = current(state.queue);
 
   /** The listen to the current song. A new one starts with every cue to start a song. */
@@ -71,17 +66,18 @@ export function usePlayer(notify: Notify): Player {
     // The song that was current stopped being current: its listen is final.
     report();
     if (cue.kind === "stop") {
-      audio.pause();
+      audio.stop();
       return;
     }
     listen.current = startListen(newListenId(), cue.track, Date.now(), cue.fromMs);
-    if (loaded.current !== cue.track || audio.error) {
-      loaded.current = cue.track;
-      audio.src = streamUrl(cue.track.id);
-    }
-    audio.currentTime = cue.fromMs / 1000;
-    playAudio();
+    if (audio.load(cue.track, cue.fromMs)) playAudio();
   }, [audio, state.cue, playAudio, report]);
+
+  // The sound engine loads the next song before the current one ends, to start it with no gap.
+  const after = ended(state.queue);
+  const nextTrack = after.play === "stop" ? null : current(after.queue);
+  useEffect(() => audio.setNext(nextTrack), [audio, nextTrack]);
+  useEffect(() => audio.connect(), [audio]);
 
   useEffect(() => {
     const positionMs = () => audio.currentTime * 1000;
@@ -94,6 +90,8 @@ export function usePlayer(notify: Notify): Player {
         () => {
           update((l) => finished(l, Number.isFinite(audio.duration) ? audio.duration * 1000 : 0));
           report();
+          // The next song may already play: its time must not count toward this listen.
+          listen.current = null;
           dispatch({ type: "ended" });
         },
       ],
@@ -101,8 +99,7 @@ export function usePlayer(notify: Notify): Player {
       [
         "error",
         () => {
-          if (loaded.current && audio.error)
-            dispatch({ type: "streamFailed", track: loaded.current });
+          if (audio.track && audio.error) dispatch({ type: "streamFailed", track: audio.track });
         },
       ],
       ["pause", () => report()],
@@ -175,7 +172,7 @@ export function usePlayer(notify: Notify): Player {
 
 /** Media keys, lock screen and system media controls. */
 function useMediaSession(
-  audio: HTMLAudioElement,
+  audio: Output,
   track: Track | null,
   dispatch: Dispatch<PlayerAction>,
   playAudio: () => void,

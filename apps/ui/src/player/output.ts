@@ -1,0 +1,446 @@
+import { type Track, videoIdOf } from "@looptone/core";
+import { streamUrl } from "../api";
+import { BANDS, normalizationGain, SLEEP_FADE_S, type Sleep, transition } from "./sound";
+import { getSleep, getSound, setSleep, subscribe } from "./soundStore";
+
+/** The media events the app listens to, passed on from the deck that plays now. */
+const FORWARD = [
+  "play",
+  "pause",
+  "playing",
+  "waiting",
+  "canplay",
+  "timeupdate",
+  "durationchange",
+  "seeking",
+  "seeked",
+  "loadstart",
+  "emptied",
+  "error",
+  "ended",
+  "ratechange",
+] as const;
+
+/** One audio element and the song in it. */
+type Deck = { readonly el: HTMLAudioElement; track: Track | null; loudnessDb: number | null };
+
+/** deck → normalization → crossfade → equalizer → sleep fade → volume → speakers. */
+type Graph = {
+  readonly ctx: AudioContext;
+  readonly level: readonly [GainNode, GainNode];
+  readonly fade: readonly [GainNode, GainNode];
+  readonly eq: readonly BiquadFilterNode[];
+  readonly sleep: GainNode;
+  readonly master: GainNode;
+};
+
+/** The peaking bands are an octave wide. */
+const BAND_Q = 1.41;
+
+/** Equal-power curves: the two songs together stay as loud as one through a crossfade. */
+const FADE_IN = Float32Array.from({ length: 64 }, (_, i) => Math.sin((i / 63) * (Math.PI / 2)));
+const FADE_OUT = FADE_IN.slice().reverse();
+
+/** Move a setting smoothly while sound plays, so that it never clicks; set it outright before. */
+function glide(param: AudioParam, value: number, ctx: AudioContext, seconds: number): void {
+  if (ctx.state === "running") param.setTargetAtTime(value, ctx.currentTime, seconds);
+  else param.value = value;
+}
+
+const loudness = new Map<string, Promise<number | null>>();
+
+/** YouTube's loudness for a song. Null for local files, and when the server can't tell. */
+function loudnessOf(track: Track): Promise<number | null> {
+  const id = videoIdOf(track.id);
+  if (!id) return Promise.resolve(null);
+  const known = loudness.get(id);
+  if (known) return known;
+  const job = fetch(`/api/loudness/${id}`)
+    .then((r) => (r.ok ? r.json() : null))
+    .then((body: { loudnessDb?: unknown } | null) =>
+      typeof body?.loudnessDb === "number" ? body.loudnessDb : null,
+    )
+    .catch(() => null);
+  loudness.set(id, job);
+  // Unknown may mean offline: ask again next time.
+  job.then((db) => db === null && loudness.delete(id));
+  return job;
+}
+
+/**
+ * What plays the music: two audio elements mixed through Web Audio, so that the next song can
+ * start before the current one ends. To the rest of the app it is one audio element: the
+ * properties and events of the deck that plays now, with volume and mute applied after the mix.
+ */
+export class Output extends EventTarget {
+  private readonly decks: readonly [Deck, Deck];
+  private now = 0;
+  /** Built on the first play: a browser starts audio only after a click. */
+  private graph: Graph | null = null;
+  private next: Track | null = null;
+  private level: number;
+  private silent = false;
+  /** The song the engine moved to by itself, until the queue catches up with it. */
+  private handedOff: Track | null = null;
+  private startTimer = 0;
+  /** The deck fading out after a crossfade started. */
+  private fading: { deck: Deck; timer: number } | null = null;
+  private sleep: Sleep = { kind: "off" };
+  private sleepTimers: number[] = [];
+  private sleepFading = false;
+
+  constructor(volume: number) {
+    super();
+    this.level = volume;
+    const deck = (): Deck => {
+      const el = new Audio();
+      el.preload = "auto";
+      return { el, track: null, loudnessDb: null };
+    };
+    this.decks = [deck(), deck()];
+    for (const d of this.decks)
+      for (const type of FORWARD)
+        d.el.addEventListener(type, () => {
+          if (d === this.active) this.onEvent(type);
+        });
+  }
+
+  private get active(): Deck {
+    return this.decks[this.now] as Deck;
+  }
+
+  private get idle(): Deck {
+    return this.decks[1 - this.now] as Deck;
+  }
+
+  // The audio element's face.
+
+  /** The song in the deck that plays now. */
+  get track(): Track | null {
+    return this.active.track;
+  }
+  get paused(): boolean {
+    return this.active.el.paused;
+  }
+  get error(): MediaError | null {
+    return this.active.el.error;
+  }
+  get readyState(): number {
+    return this.active.el.readyState;
+  }
+  get duration(): number {
+    return this.active.el.duration;
+  }
+  get playbackRate(): number {
+    return this.active.el.playbackRate;
+  }
+  get currentTime(): number {
+    return this.active.el.currentTime;
+  }
+  set currentTime(seconds: number) {
+    this.active.el.currentTime = seconds;
+  }
+  get volume(): number {
+    return this.level;
+  }
+  set volume(volume: number) {
+    this.level = volume;
+    this.applyMaster();
+    this.dispatchEvent(new Event("volumechange"));
+  }
+  get muted(): boolean {
+    return this.silent;
+  }
+  set muted(muted: boolean) {
+    this.silent = muted;
+    this.applyMaster();
+    this.dispatchEvent(new Event("volumechange"));
+  }
+
+  play(): Promise<void> {
+    const { ctx } = this.build();
+    if (ctx.state !== "running") ctx.resume().catch(() => {});
+    return this.active.el.play();
+  }
+
+  pause(): void {
+    this.endCrossfade();
+    this.active.el.pause();
+  }
+
+  // What the player asks of it.
+
+  /**
+   * Make `track` the song that plays, from `fromMs`. False when it already plays because the
+   * engine moved to it at the end of the last song: the caller must not start it again.
+   */
+  load(track: Track, fromMs: number): boolean {
+    const adopted = this.handedOff?.id === track.id && fromMs === 0;
+    this.handedOff = null;
+    if (adopted) return false;
+    this.clearStart();
+    this.endCrossfade();
+    // The next song may be loaded already, as when the user skips to it.
+    const swap =
+      this.active.track?.id !== track.id && this.idle.track?.id === track.id && !this.idle.el.error;
+    if (swap) {
+      this.active.el.pause();
+      this.now = 1 - this.now;
+    }
+    const deck = this.active;
+    if (deck.track?.id !== track.id || deck.el.error) this.setTrack(deck, track);
+    deck.el.currentTime = fromMs / 1000;
+    if (swap) this.announce();
+    return true;
+  }
+
+  stop(): void {
+    this.handedOff = null;
+    this.clearStart();
+    this.pause();
+  }
+
+  /** The song that plays when the current one ends, or null when playback stops there. */
+  setNext(track: Track | null): void {
+    if (track?.id !== this.next?.id) this.clearStart();
+    this.next = track;
+  }
+
+  /** Follow the sound settings and the sleep timer. Returns the function that stops following. */
+  connect(): () => void {
+    const update = () => {
+      this.clearStart();
+      this.applySettings();
+      if (getSleep() !== this.sleep) this.applySleep(getSleep());
+    };
+    update();
+    const unsubscribe = subscribe(update);
+    return () => {
+      unsubscribe();
+      this.applySleep({ kind: "off" });
+    };
+  }
+
+  // The engine.
+
+  private build(): Graph {
+    if (this.graph) return this.graph;
+    const ctx = new AudioContext();
+    const gain = () => ctx.createGain();
+    const eq = BANDS.map((hz, i) => {
+      const filter = ctx.createBiquadFilter();
+      filter.type = i === 0 ? "lowshelf" : i === BANDS.length - 1 ? "highshelf" : "peaking";
+      filter.frequency.value = hz;
+      filter.Q.value = BAND_Q;
+      return filter;
+    });
+    const sleep = gain();
+    const master = gain();
+    [...eq, sleep, master, ctx.destination].reduce((from, to) => {
+      from.connect(to);
+      return to;
+    });
+    const level = [gain(), gain()] as const;
+    const fade = [gain(), gain()] as const;
+    this.decks.forEach((d, i) => {
+      ctx
+        .createMediaElementSource(d.el)
+        .connect(level[i] as GainNode)
+        .connect(fade[i] as GainNode)
+        .connect(eq[0] as BiquadFilterNode);
+    });
+    this.graph = { ctx, level, fade, eq, sleep, master };
+    this.applySettings();
+    return this.graph;
+  }
+
+  private applySettings(): void {
+    const g = this.graph;
+    if (!g) return;
+    const { eq } = getSound();
+    g.eq.forEach((filter, i) => {
+      glide(filter.gain, eq[i] ?? 0, g.ctx, 0.02);
+    });
+    for (const deck of this.decks) this.applyLevel(deck);
+    this.applyMaster();
+  }
+
+  private applyLevel(deck: Deck): void {
+    const g = this.graph;
+    if (!g) return;
+    const gain = getSound().normalize ? normalizationGain(deck.loudnessDb) : 1;
+    const node = g.level[this.decks.indexOf(deck)];
+    if (node) glide(node.gain, gain, g.ctx, 0.05);
+  }
+
+  /** Volume, less the equalizer's highest boost, so that boosting a band never clips. */
+  private applyMaster(): void {
+    const g = this.graph;
+    if (!g) return;
+    const headroomDb = Math.max(0, ...getSound().eq);
+    const gain = this.silent ? 0 : this.level * 10 ** (-headroomDb / 20);
+    glide(g.master.gain, gain, g.ctx, 0.01);
+  }
+
+  private setTrack(deck: Deck, track: Track): void {
+    deck.track = track;
+    deck.loudnessDb = null;
+    deck.el.src = streamUrl(track.id);
+    this.applyLevel(deck);
+    loudnessOf(track).then((db) => {
+      if (deck.track !== track) return;
+      deck.loudnessDb = db;
+      this.applyLevel(deck);
+    });
+  }
+
+  private onEvent(type: (typeof FORWARD)[number]): void {
+    if (type === "timeupdate") this.tick();
+    if (type === "seeking" || type === "pause") this.clearStart();
+    // The sleep timer stops playback at the end of the song, so the queue must not move on.
+    if (type === "ended" && getSleep().kind === "endOfSong") {
+      setSleep({ kind: "off" });
+      return;
+    }
+    this.dispatchEvent(new Event(type));
+  }
+
+  private tick(): void {
+    const { el } = this.active;
+    if (el.paused) return;
+    if (getSleep().kind === "endOfSong") {
+      const remaining = el.duration - el.currentTime;
+      if (remaining <= 0.5) {
+        this.pause();
+        setSleep({ kind: "off" });
+      } else if (remaining <= SLEEP_FADE_S) this.fadeOutForSleep(remaining);
+      return;
+    }
+    const step = transition(el.currentTime, el.duration, getSound().crossfadeS);
+    if (step.kind === "wait" || !this.next) return;
+    this.preload(this.next);
+    if (step.kind === "start" && !this.startTimer)
+      this.startTimer = window.setTimeout(
+        () => this.handoff(),
+        (step.inS * 1000) / (el.playbackRate || 1),
+      );
+  }
+
+  private preload(track: Track): void {
+    const deck = this.idle;
+    // Still fading out the last song.
+    if (this.fading?.deck === deck) return;
+    if (deck.track?.id !== track.id || deck.el.error) this.setTrack(deck, track);
+    // A deck left mid-song, as by "previous", plays the song again from its start.
+    else if (deck.el.currentTime !== 0) deck.el.currentTime = 0;
+  }
+
+  /** Start the next song in the idle deck, crossfading when the setting asks for it. */
+  private handoff(): void {
+    this.startTimer = 0;
+    const from = this.active;
+    const to = this.idle;
+    const step = transition(from.el.currentTime, from.el.duration, getSound().crossfadeS);
+    const ready =
+      this.next &&
+      to.track?.id === this.next.id &&
+      !to.el.error &&
+      to.el.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA;
+    // Not ready: the song ends, and the player starts the next one the usual way.
+    if (from.el.paused || step.kind !== "start" || !ready || getSleep().kind === "endOfSong")
+      return;
+    this.handedOff = to.track;
+    // The queue moves on, and the player records the song as played to its end.
+    this.dispatchEvent(new Event("ended"));
+    this.now = 1 - this.now;
+    const g = this.graph;
+    if (g) {
+      const i = this.decks.indexOf(to);
+      const fadeIn = g.fade[i] as GainNode;
+      const fadeOut = g.fade[1 - i] as GainNode;
+      fadeIn.gain.cancelScheduledValues(0);
+      fadeOut.gain.cancelScheduledValues(0);
+      if (step.fadeS > 0) {
+        const at = g.ctx.currentTime;
+        fadeIn.gain.setValueCurveAtTime(FADE_IN, at, step.fadeS);
+        fadeOut.gain.setValueCurveAtTime(FADE_OUT, at, step.fadeS);
+        this.fading = {
+          deck: from,
+          timer: window.setTimeout(() => this.endCrossfade(), step.fadeS * 1000 + 100),
+        };
+      } else fadeIn.gain.value = 1;
+    }
+    // With no crossfade the last song plays out its final few ms and stops on its own.
+    to.el.play().catch(() => {});
+    this.announce();
+  }
+
+  /** Stop the deck that fades out, now or because its fade is over, and bring both to full. */
+  private endCrossfade(): void {
+    const f = this.fading;
+    if (!f) return;
+    this.fading = null;
+    window.clearTimeout(f.timer);
+    f.deck.el.pause();
+    const g = this.graph;
+    if (!g) return;
+    const at = g.ctx.currentTime;
+    for (const [i, fade] of g.fade.entries()) {
+      fade.gain.cancelScheduledValues(0);
+      // The stopped deck stays silent while its last samples drain, then goes back to full.
+      if (this.decks[i] === f.deck) {
+        fade.gain.setValueAtTime(0, at);
+        fade.gain.setValueAtTime(1, at + 0.1);
+      } else fade.gain.setTargetAtTime(1, at, 0.03);
+    }
+  }
+
+  private clearStart(): void {
+    window.clearTimeout(this.startTimer);
+    this.startTimer = 0;
+  }
+
+  /** The deck that plays now changed: tell the listeners to read its state. */
+  private announce(): void {
+    this.dispatchEvent(new Event("durationchange"));
+    this.dispatchEvent(new Event("timeupdate"));
+  }
+
+  private applySleep(sleep: Sleep): void {
+    this.sleep = sleep;
+    for (const timer of this.sleepTimers) window.clearTimeout(timer);
+    this.sleepTimers = [];
+    this.restoreSleepGain();
+    if (sleep.kind !== "at") return;
+    const ms = sleep.at - Date.now();
+    this.sleepTimers = [
+      window.setTimeout(
+        () => this.fadeOutForSleep(Math.min(SLEEP_FADE_S, ms / 1000)),
+        ms - SLEEP_FADE_S * 1000,
+      ),
+      window.setTimeout(() => {
+        this.pause();
+        setSleep({ kind: "off" });
+      }, ms),
+    ];
+  }
+
+  private fadeOutForSleep(seconds: number): void {
+    const g = this.graph;
+    if (!g || this.sleepFading || this.paused) return;
+    this.sleepFading = true;
+    const { gain } = g.sleep;
+    const at = g.ctx.currentTime;
+    gain.cancelScheduledValues(0);
+    gain.setValueAtTime(gain.value, at);
+    gain.linearRampToValueAtTime(0, at + Math.max(0.1, seconds));
+  }
+
+  private restoreSleepGain(): void {
+    const g = this.graph;
+    if (!this.sleepFading || !g) return;
+    this.sleepFading = false;
+    g.sleep.gain.cancelScheduledValues(0);
+    g.sleep.gain.setTargetAtTime(1, g.ctx.currentTime + 0.1, 0.05);
+  }
+}

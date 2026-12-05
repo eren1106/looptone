@@ -6,28 +6,31 @@ export type Resolver = (videoId: VideoId) => Promise<string>;
 /** Stop using a URL this long before YouTube's expiry, so that a song never starts on a dying URL. */
 export const EXPIRY_MARGIN_MS = 5 * 60_000;
 
+/** Run yt-dlp (LOOPTONE_YTDLP, else the one on the PATH) and collect what it prints. */
+export async function runYtDlp(
+  args: string[],
+): Promise<{ out: string; err: string; code: number }> {
+  const bin = process.env.LOOPTONE_YTDLP ?? "yt-dlp";
+  const proc = Bun.spawn([bin, "--no-update", ...args], { stdout: "pipe", stderr: "pipe" });
+  const [out, err, code] = await Promise.all([
+    new Response(proc.stdout).text(),
+    new Response(proc.stderr).text(),
+    proc.exited,
+  ]);
+  return { out, err, code };
+}
+
 /**
  * yt-dlp: about 2–4 s per URL. The youtubei.js iOS client is faster, but its URLs serve only the
  * first ~1.1 MB of a song without a PO token, so it cannot play a whole song.
  */
 export const ytDlp: Resolver = async (videoId) => {
-  const bin = process.env.LOOPTONE_YTDLP ?? "yt-dlp";
-  const proc = Bun.spawn(
-    [
-      bin,
-      "--no-update",
-      "--no-playlist",
-      "-f",
-      "bestaudio",
-      "-g",
-      `https://www.youtube.com/watch?v=${videoId}`,
-    ],
-    { stdout: "pipe", stderr: "pipe" },
-  );
-  const [out, err, code] = await Promise.all([
-    new Response(proc.stdout).text(),
-    new Response(proc.stderr).text(),
-    proc.exited,
+  const { out, err, code } = await runYtDlp([
+    "--no-playlist",
+    "-f",
+    "bestaudio",
+    "-g",
+    `https://www.youtube.com/watch?v=${videoId}`,
   ]);
   const url = out.trim().split("\n")[0];
   if (code !== 0 || !url)

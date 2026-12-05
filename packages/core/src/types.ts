@@ -36,3 +36,23 @@ export type Playlist = {
 export type Play = { videoId: VideoId; playedAt: number; msListened: number };
 
 export type Feedback = { videoId: VideoId; kind: "like" | "dislike" | "hide"; at: number };
+
+// HTTP contract between the server and the UI.
+
+export type ArtistSummary = { id: string; name: string; artworkUrl: string };
+
+export type AlbumSummary = {
+  id: string;
+  title: string;
+  /** For example "Single • 2025" or "Album • Mock Artist". */
+  subtitle: string;
+  artworkUrl: string;
+};
+
+export type Artist = ArtistSummary & { topSongs: Track[]; albums: AlbumSummary[] };
+
+export type Album = AlbumSummary & { artist: string; tracks: Track[] };
+
+export type SearchResults = { songs: Track[]; artists: ArtistSummary[] };
+
+export type Charts = { trending: Track[]; newReleases: AlbumSummary[] };

@@ -1,6 +1,7 @@
 // The library API. This is the boundary: every path parameter and body is parsed here, and the
 // storage below trusts its types.
 import {
+  isLocalId,
   type PlaylistId,
   type PlayReport,
   parseListId,
@@ -10,6 +11,7 @@ import {
   type TrackId,
 } from "@looptone/core";
 import { type Context, Hono } from "hono";
+import type { Downloads } from "./downloads";
 import type { Edit, Library } from "./library";
 
 const MAX_NAME = 200;
@@ -71,7 +73,7 @@ const answer = (c: Context, edit: Edit) => {
     : c.json({ error: "The playlist changed. Reload it and try again." }, 409);
 };
 
-export function libraryRoutes(library: Library): Hono {
+export function libraryRoutes(library: Library, downloads: Downloads): Hono {
   const api = new Hono();
 
   api.get("/likes", (c) => c.json(library.likes()));
@@ -197,6 +199,26 @@ export function libraryRoutes(library: Library): Hono {
     if (limit === null || limit < 1 || limit > MAX_PAGE) return bad(c, "limit");
     if (before === null) return bad(c, "before");
     return c.json(library.history(limit, before));
+  });
+
+  api.get("/downloads", (c) => c.json(downloads.list()));
+
+  /** Queue songs to download. Answers with the whole list, so the screen shows them queued at once. */
+  api.post("/downloads", async (c) => {
+    const input = await body(c);
+    const tracks = isRecord(input) ? parseTracks(input.tracks, MAX_IMPORT) : null;
+    if (!tracks || tracks.length === 0) return bad(c, "songs");
+    if (tracks.some((t) => isLocalId(t.id)))
+      return c.json({ error: "Local files are on this computer already" }, 400);
+    downloads.request(tracks);
+    return c.json(downloads.list(), 202);
+  });
+
+  api.delete("/downloads/:id", (c) => {
+    const trackId = trackParam(c);
+    if (!trackId) return bad(c, "track id");
+    downloads.remove(trackId);
+    return c.body(null, 204);
   });
 
   api.get("/recent", (c) => {

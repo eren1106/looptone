@@ -1,10 +1,11 @@
-import { expect, test } from "bun:test";
+import { afterEach, expect, test } from "bun:test";
 import type { SearchResults, Track, TrackId, VideoId } from "@looptone/core";
 import { createApp } from "./app";
 import type { Catalog } from "./catalog";
-import { openDatabase } from "./db";
-import { createLibrary } from "./library";
 import { createStreams } from "./streams";
+import { memoryLibrary, removeTemps, until } from "./testing";
+
+afterEach(removeTemps);
 
 const song = (id: string): Track => ({
   id: id as VideoId,
@@ -48,8 +49,14 @@ function setup() {
       },
     });
   }) as typeof fetch;
-  const library = createLibrary(openDatabase(":memory:"));
-  return { app: createApp({ catalog, streams, library, fetch: fakeFetch }), seen };
+  const { library, downloads, runs } = memoryLibrary();
+  return {
+    app: createApp({ catalog, streams, library, downloads, fetch: fakeFetch }),
+    seen,
+    downloads,
+    runs,
+    made: () => made,
+  };
 }
 
 test("search needs a query and returns songs and artists", async () => {
@@ -94,4 +101,60 @@ test("prefetch answers at once and ignores bad ids", async () => {
     headers: { "content-type": "application/json" },
   });
   expect(res.status).toBe(202);
+});
+
+/** A song downloaded through the fake yt-dlp, with the file holding `content`. */
+async function downloaded(ctx: ReturnType<typeof setup>, id: string, content: string) {
+  ctx.downloads.request([song(id)]);
+  await until(() => ctx.runs.length > 0);
+  ctx.runs.at(-1)?.finish(content);
+  await until(() => ctx.downloads.list()[0]?.status.state === "done");
+}
+
+test("a downloaded song plays from its file with Range, and YouTube is never asked", async () => {
+  const ctx = setup();
+  await downloaded(ctx, "jNQXAC9IVRw", "0123456789");
+  const get = (range?: string) =>
+    ctx.app.request("/stream/jNQXAC9IVRw", range ? { headers: { range } } : {});
+
+  const part = await get("bytes=2-5");
+  expect(part.status).toBe(206);
+  expect(await part.text()).toBe("2345");
+  expect(part.headers.get("content-range")).toBe("bytes 2-5/10");
+  expect(part.headers.get("content-length")).toBe("4");
+  expect(part.headers.get("content-type")).toBe("audio/webm");
+  expect(part.headers.get("accept-ranges")).toBe("bytes");
+
+  expect(await (await get("bytes=7-")).text()).toBe("789");
+  expect(await (await get("bytes=-3")).text()).toBe("789");
+  const whole = await get();
+  expect(whole.status).toBe(200);
+  expect(await whole.text()).toBe("0123456789");
+  const past = await get("bytes=10-");
+  expect(past.status).toBe(416);
+  expect(past.headers.get("content-range")).toBe("bytes */10");
+  expect(ctx.seen).toEqual([]);
+});
+
+test("prefetch skips downloaded songs and warms up the others", async () => {
+  const ctx = setup();
+  await downloaded(ctx, "jNQXAC9IVRw", "abc");
+  const prefetch = (ids: string[]) =>
+    ctx.app.request("/api/prefetch", {
+      method: "POST",
+      body: JSON.stringify({ ids }),
+      headers: { "content-type": "application/json" },
+    });
+  await prefetch(["jNQXAC9IVRw"]);
+  await Bun.sleep(20);
+  expect(ctx.made()).toBe(0);
+  await prefetch(["De6HUC8iR58"]);
+  await until(() => ctx.made() === 1);
+});
+
+test("a local id with no file is a 404, and nothing is asked of YouTube", async () => {
+  const ctx = setup();
+  expect((await ctx.app.request("/stream/local:0123456789abcdef")).status).toBe(404);
+  expect((await ctx.app.request("/stream/local:nothex")).status).toBe(400);
+  expect(ctx.seen).toEqual([]);
 });

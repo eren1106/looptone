@@ -111,6 +111,10 @@ describe("the database", () => {
     if (version === 2)
       old.run("INSERT INTO feedback (video_id, kind, at) VALUES (?, 'import', 1)", [song(3).id]);
     old.run(
+      "INSERT INTO downloads (video_id, path, bytes, saved_at) VALUES (?, 'video_00001.webm', 10, 3)",
+      [song(1).id],
+    );
+    old.run(
       `INSERT INTO plays (id, video_id, played_at, ms_listened, position_ms, ended)
        VALUES ('play-0001', ?, 50, 4000, 4500, 1)`,
       [song(4).id],
@@ -140,6 +144,17 @@ describe("the database", () => {
       expect(kinds).toEqual([
         { track_id: song(2).id, kind: "like" },
         ...(version === 2 ? [{ track_id: song(3).id, kind: "import" }] : []),
+      ]);
+      expect(db.query("SELECT * FROM downloads").all()).toEqual([
+        {
+          track_id: song(1).id,
+          requested_at: 3,
+          path: "video_00001.webm",
+          bytes: 10,
+          saved_at: 3,
+          failure: null,
+          lyrics: null,
+        },
       ]);
       // The upgraded file takes new writes and keeps its foreign keys whole.
       expect(

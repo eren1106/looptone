@@ -318,6 +318,16 @@ export function createLibrary(db: Database, now: () => number = Date.now) {
   }
 
   return {
+    /** Store songs so that other tables can name them: downloads and local files. */
+    saveTracks(tracks: readonly Track[]): void {
+      transaction(db, () => {
+        for (const track of tracks) saveTrack(track);
+      });
+    },
+
+    /** The stored songs for `ids`, in the same order. Unknown ids are left out. */
+    tracks: orderedTracks,
+
     likes(): SavedTrack[] {
       const rows = q.likes.all();
       const found = tracksById(rows.map((r) => r.track_id));

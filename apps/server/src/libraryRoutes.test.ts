@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, test } from "bun:test";
 import type {
   HistoryPage,
   LastPlay,
@@ -11,10 +11,10 @@ import type {
 } from "@looptone/core";
 import { createApp } from "./app";
 import type { Catalog } from "./catalog";
-import { openDatabase } from "./db";
-import { createLibrary } from "./library";
 import { createStreams } from "./streams";
+import { memoryLibrary, removeTemps } from "./testing";
 
+afterEach(removeTemps);
 const song = (n: number): Track => ({
   id: `video_${String(n).padStart(5, "0")}` as VideoId,
   title: `Mock Song ${n}`,
@@ -28,7 +28,7 @@ function setup() {
   const app = createApp({
     catalog: {} as Catalog,
     streams: createStreams([]),
-    library: createLibrary(openDatabase(":memory:")),
+    ...memoryLibrary(),
   });
   const call = (method: string, path: string, body?: unknown) =>
     app.request(path, {

@@ -129,6 +129,28 @@ export const MIGRATIONS: readonly string[] = [
   DROP INDEX plays_video;
   CREATE INDEX plays_track ON plays (track_id, played_at);
   `,
+  // Downloads become a queue that survives a restart: a row is a song the user asked to download.
+  // path (a file name in the downloads folder), bytes and saved_at are set once the whole file is in
+  // place, never before. failure says why the last try failed. lyrics: LRCLIB's answer, saved with
+  // the song from Phase 3 on.
+  `
+  CREATE TABLE downloads_next (
+    track_id TEXT PRIMARY KEY REFERENCES tracks (track_id),
+    requested_at INTEGER NOT NULL,
+    path TEXT,
+    bytes INTEGER,
+    saved_at INTEGER,
+    failure TEXT,
+    lyrics TEXT,
+    CHECK ((path IS NULL) = (bytes IS NULL) AND (path IS NULL) = (saved_at IS NULL)),
+    CHECK (path IS NULL OR failure IS NULL)
+  ) WITHOUT ROWID;
+  INSERT INTO downloads_next (track_id, requested_at, path, bytes, saved_at)
+    SELECT track_id, saved_at, path, bytes, saved_at FROM downloads;
+  DROP TABLE downloads;
+  ALTER TABLE downloads_next RENAME TO downloads;
+  CREATE INDEX downloads_requested ON downloads (requested_at);
+  `,
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.length;

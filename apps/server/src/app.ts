@@ -1,20 +1,30 @@
 import {
   type LinkFailure,
   type LinkProblem,
+  parseTrackId,
   parseVideoId,
   parseYoutubeLink,
   problemText,
   type VideoId,
+  videoIdOf,
 } from "@looptone/core";
 import { type Context, Hono } from "hono";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 import { type Catalog, LinkError } from "./catalog";
+import type { Downloads } from "./downloads";
+import { serveFile } from "./files";
 import { previewImport } from "./importer";
 import type { Library } from "./library";
 import { libraryRoutes } from "./libraryRoutes";
 import type { Streams } from "./streams";
 
-export type Deps = { catalog: Catalog; streams: Streams; library: Library; fetch?: typeof fetch };
+export type Deps = {
+  catalog: Catalog;
+  streams: Streams;
+  library: Library;
+  downloads: Downloads;
+  fetch?: typeof fetch;
+};
 
 /** Response headers the browser needs to play and seek. */
 const PASS_HEADERS = ["content-type", "content-length", "content-range", "accept-ranges"];
@@ -36,7 +46,7 @@ const LINK_STATUS: Record<LinkProblem, ContentfulStatusCode> = {
 const linkFailure = (c: Context, problem: LinkProblem) =>
   c.json<LinkFailure>({ error: problemText(problem), problem }, LINK_STATUS[problem]);
 
-export function createApp({ catalog, streams, library, fetch: fetchFn = fetch }: Deps) {
+export function createApp({ catalog, streams, library, downloads, fetch: fetchFn = fetch }: Deps) {
   const app = new Hono();
 
   app.onError((e, c) => {
@@ -44,7 +54,7 @@ export function createApp({ catalog, streams, library, fetch: fetchFn = fetch }:
     return c.json({ error: e.message }, 502);
   });
 
-  app.route("/api", libraryRoutes(library));
+  app.route("/api", libraryRoutes(library, downloads));
 
   const videoParam = (raw: string): VideoId | null => parseVideoId(raw);
 
@@ -92,19 +102,26 @@ export function createApp({ catalog, streams, library, fetch: fetchFn = fetch }:
     return c.json(await catalog.upNext(id));
   });
 
-  /** Get stream URLs for the next songs ahead of time. Answers at once. */
+  /** Get stream URLs for the next songs ahead of time. Answers at once. Downloaded songs need none. */
   app.post("/api/prefetch", async (c) => {
     const body = await c.req.json<{ ids?: unknown }>().catch(() => ({ ids: undefined }));
     const ids = (Array.isArray(body.ids) ? body.ids : [])
       .flatMap((v) => (typeof v === "string" ? (parseVideoId(v) ?? []) : []))
+      .filter((id) => !downloads.file(id))
       .slice(0, MAX_PREFETCH);
     for (const id of ids) streams.get(id).catch((e) => console.warn(`prefetch ${id}:`, e.message));
     return c.body(null, 202);
   });
 
+  /** A song's audio: its file when it is on this computer, else proxied from YouTube. */
   app.get("/stream/:id", async (c) => {
-    const id = videoParam(c.req.param("id"));
-    if (!id) return c.json({ error: "Bad video id" }, 400);
+    const trackId = parseTrackId(c.req.param("id"));
+    if (!trackId) return c.json({ error: "Bad track id" }, 400);
+    const file = downloads.file(trackId);
+    const local = file && (await serveFile(file, c.req.header("range")));
+    if (local) return local;
+    const id = videoIdOf(trackId);
+    if (!id) return c.json({ error: "This song's file is gone" }, 404);
     const range = c.req.header("range") ?? "bytes=0-";
 
     const pull = async () =>

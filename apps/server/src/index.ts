@@ -2,14 +2,22 @@ import { join } from "node:path";
 import { createApp } from "./app";
 import { youtubeMusic } from "./catalog";
 import { dataDir, openDatabase } from "./db";
+import { createDownloads } from "./downloads";
 import { createLibrary } from "./library";
 import { createStreams, ytDlp } from "./streams";
 import { serveUi } from "./ui";
 
 const port = Number(process.env.LOOPTONE_PORT ?? 4517);
 const databasePath = join(dataDir(), "looptone.db");
-const library = createLibrary(openDatabase(databasePath));
-const app = createApp({ catalog: youtubeMusic, streams: createStreams([ytDlp]), library });
+const db = openDatabase(databasePath);
+const library = createLibrary(db);
+const downloads = createDownloads({ db, library, dir: join(dataDir(), "downloads") });
+const app = createApp({
+  catalog: youtubeMusic,
+  streams: createStreams([ytDlp]),
+  library,
+  downloads,
+});
 // The UI build. Run `bun run --filter @looptone/ui build` first; in development Vite serves the UI.
 const uiDir = process.env.LOOPTONE_UI_DIR ?? join(import.meta.dir, "../../ui/dist");
 serveUi(app, uiDir);

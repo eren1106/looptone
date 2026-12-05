@@ -6,19 +6,50 @@ export type Resolver = (videoId: VideoId) => Promise<string>;
 /** Stop using a URL this long before YouTube's expiry, so that a song never starts on a dying URL. */
 export const EXPIRY_MARGIN_MS = 5 * 60_000;
 
+export type YtDlpResult = { out: string; err: string; code: number };
+
+/** `onLine` hears each line yt-dlp prints as it prints it; `signal` stops yt-dlp. */
+export type YtDlpOptions = { onLine?: (line: string) => void; signal?: AbortSignal };
+
 /** Run yt-dlp (LOOPTONE_YTDLP, else the one on the PATH) and collect what it prints. */
-export async function runYtDlp(
-  args: string[],
-): Promise<{ out: string; err: string; code: number }> {
+export async function runYtDlp(args: string[], options: YtDlpOptions = {}): Promise<YtDlpResult> {
   const bin = process.env.LOOPTONE_YTDLP ?? "yt-dlp";
   const proc = Bun.spawn([bin, "--no-update", ...args], { stdout: "pipe", stderr: "pipe" });
-  const [out, err, code] = await Promise.all([
-    new Response(proc.stdout).text(),
-    new Response(proc.stderr).text(),
-    proc.exited,
-  ]);
-  return { out, err, code };
+  const stop = () => proc.kill();
+  options.signal?.addEventListener("abort", stop, { once: true });
+  try {
+    const [out, err, code] = await Promise.all([
+      readLines(proc.stdout, options.onLine),
+      new Response(proc.stderr).text(),
+      proc.exited,
+    ]);
+    return { out, err, code };
+  } finally {
+    options.signal?.removeEventListener("abort", stop);
+  }
 }
+
+/** All the text of `stream`, handing each line to `onLine` as soon as it ends. */
+async function readLines(
+  stream: ReadableStream<Uint8Array>,
+  onLine?: (line: string) => void,
+): Promise<string> {
+  if (!onLine) return new Response(stream).text();
+  const decoder = new TextDecoder();
+  let all = "";
+  let rest = "";
+  for await (const chunk of stream) {
+    const text = decoder.decode(chunk, { stream: true });
+    all += text;
+    const lines = (rest + text).split(/\r?\n|\r/);
+    rest = lines.pop() ?? "";
+    for (const line of lines) onLine(line);
+  }
+  if (rest) onLine(rest);
+  return all;
+}
+
+export type YtDlp = typeof runYtDlp;
 
 /**
  * yt-dlp: about 2–4 s per URL. The youtubei.js iOS client is faster, but its URLs serve only the

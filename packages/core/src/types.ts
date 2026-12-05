@@ -213,3 +213,21 @@ export type ImportPreview = {
 
 /** POST /api/import: save the songs of a preview as a new playlist. */
 export type ImportRequest = { youtubePlaylistId: string; name: string; tracks: Track[] };
+
+// Downloads: YouTube songs saved on this computer, so they play with no connection.
+
+/** Where a download stands. A song that is not in the list is not downloaded. */
+export type DownloadStatus =
+  | { state: "queued" }
+  | { state: "downloading"; percent: number }
+  | { state: "done"; bytes: number; savedAt: number }
+  | { state: "failed"; reason: string };
+
+/** GET /api/downloads: every song the user asked to download, the latest request first. */
+export type Download = { track: Track; requestedAt: number; status: DownloadStatus };
+
+/**
+ * POST /api/downloads. Songs already downloaded or on their way stay as they are; a failed one tries
+ * again. Local files are on this computer already, so they are refused.
+ */
+export type NewDownloads = { tracks: Track[] };

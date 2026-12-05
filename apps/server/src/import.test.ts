@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, test } from "bun:test";
 import type {
   ImportPreview,
   LinkFailure,
@@ -10,13 +10,14 @@ import type {
 } from "@looptone/core";
 import { createApp } from "./app";
 import { type Catalog, LinkError } from "./catalog";
-import { openDatabase } from "./db";
 import { SWAP_SEARCHES } from "./importer";
-import { createLibrary } from "./library";
 import type { YoutubePlaylist } from "./map";
 import { createStreams } from "./streams";
+import { memoryLibrary, removeTemps } from "./testing";
 
 let next = 0;
+
+afterEach(removeTemps);
 const track = (title: string, extra: Partial<Track> = {}): Track => ({
   id: `mock_${String(next++).padStart(6, "0")}` as VideoId,
   title,
@@ -67,7 +68,7 @@ function setup(fake: Fake = {}) {
   const app = createApp({
     catalog,
     streams: createStreams([]),
-    library: createLibrary(openDatabase(":memory:")),
+    ...memoryLibrary(),
   });
   const preview = (url: string) =>
     app.request(`/api/import/preview?url=${encodeURIComponent(url)}`);

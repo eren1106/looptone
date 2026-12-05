@@ -1,0 +1,231 @@
+import { afterEach, describe, expect, test } from "bun:test";
+import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import type { Download, LocalId, Track, VideoId } from "@looptone/core";
+import { openDatabase } from "./db";
+import { createDownloads, MAX_ACTIVE } from "./downloads";
+import { createLibrary } from "./library";
+import { libraryRoutes } from "./libraryRoutes";
+import { fakeYtDlp, memoryLibrary, removeTemps, tempDir, until } from "./testing";
+
+afterEach(removeTemps);
+
+const song = (n: number): Track => ({
+  id: `video_${String(n).padStart(5, "0")}` as VideoId,
+  title: `Mock Song ${n}`,
+  artists: [{ id: `UC${n}`, name: `Mock Artist ${n}` }],
+  durationMs: n * 1000,
+  artworkUrl: `https://example.test/${n}.jpg`,
+  kind: "official-audio",
+});
+
+/** The saved songs in a downloads folder, without the folder yt-dlp works in. */
+const savedFiles = (dir: string) => readdirSync(dir).filter((name) => name !== ".partial");
+
+const states = (list: Download[]) =>
+  Object.fromEntries(list.map((d) => [d.track.id, d.status.state]));
+
+/** A library in a database file, so that a test can close it and open it again like a restart. */
+function onDisk(path = join(tempDir(), "looptone.db"), dir = join(tempDir(), "downloads")) {
+  const db = openDatabase(path);
+  const library = createLibrary(db);
+  const fake = fakeYtDlp();
+  const downloads = createDownloads({ db, library, dir, ytDlp: fake.ytDlp, now: () => 5_000 });
+  const close = () => {
+    downloads.close();
+    library.close();
+    db.close();
+  };
+  return { path, dir, downloads, runs: fake.runs, close };
+}
+
+describe("downloads", () => {
+  test("a song goes from queued to a percent to done, and is still done after a restart", async () => {
+    const first = onDisk();
+    first.downloads.request([song(1)]);
+    await until(() => first.runs.length === 1);
+    expect(first.runs[0]?.args).toContain("bestaudio");
+    expect(first.runs[0]?.args).toContain("https://www.youtube.com/watch?v=video_00001");
+    expect(first.downloads.list()[0]?.status).toEqual({ state: "downloading", percent: 0 });
+
+    first.runs[0]?.progress(256, 1024);
+    expect(first.downloads.list()[0]?.status).toEqual({ state: "downloading", percent: 25 });
+    first.runs[0]?.progress(512, "NA", 1024);
+    expect(first.downloads.list()[0]?.status).toEqual({ state: "downloading", percent: 50 });
+    // A half file is never served.
+    expect(first.downloads.file(song(1).id)).toBeNull();
+
+    first.runs[0]?.finish("0123456789", "m4a");
+    await until(() => first.downloads.list()[0]?.status.state === "done");
+    const done = first.downloads.list()[0];
+    expect(done).toEqual({
+      track: song(1),
+      requestedAt: 5_000,
+      status: { state: "done", bytes: 10, savedAt: 5_000 },
+    });
+    expect(savedFiles(first.dir)).toEqual(["video_00001.m4a"]);
+    first.close();
+
+    const again = onDisk(first.path, first.dir);
+    expect(again.downloads.list()).toEqual([done as Download]);
+    expect(again.downloads.file(song(1).id)).toBe(join(first.dir, "video_00001.m4a"));
+    expect(again.runs).toEqual([]);
+    again.close();
+  });
+
+  test(`at most ${MAX_ACTIVE} download at once, in the order they were asked for`, async () => {
+    const { downloads, runs } = memoryLibrary();
+    downloads.request([song(1), song(2), song(3)]);
+    await until(() => runs.length === MAX_ACTIVE);
+    expect(states(downloads.list())).toEqual({
+      video_00001: "downloading",
+      video_00002: "downloading",
+      video_00003: "queued",
+    });
+    runs[1]?.finish();
+    await until(() => runs.length === 3);
+    expect(runs[2]?.args).toContain("https://www.youtube.com/watch?v=video_00003");
+    expect(states(downloads.list())).toEqual({
+      video_00001: "downloading",
+      video_00002: "done",
+      video_00003: "downloading",
+    });
+  });
+
+  test("a failed download says why, and asking again tries again", async () => {
+    const { downloads, runs } = memoryLibrary();
+    downloads.request([song(1)]);
+    await until(() => runs.length === 1);
+    runs[0]?.fail(
+      "WARNING: something\nERROR: [youtube] video_00001: Unable to download webpage: <urlopen error [Errno 11001] getaddrinfo failed>",
+    );
+    await until(() => downloads.list()[0]?.status.state === "failed");
+    expect(downloads.list()[0]?.status).toEqual({
+      state: "failed",
+      reason: "No internet connection. Try again once you are online.",
+    });
+
+    downloads.request([song(1)]);
+    await until(() => runs.length === 2);
+    runs[1]?.fail("ERROR: [youtube] video_00001: Sign in to confirm your age");
+    await until(() => downloads.list()[0]?.status.state === "failed");
+    expect(downloads.list()[0]?.status).toEqual({
+      state: "failed",
+      reason: "yt-dlp: Sign in to confirm your age",
+    });
+
+    downloads.request([song(1)]);
+    await until(() => runs.length === 3);
+    runs[2]?.finish();
+    await until(() => downloads.list()[0]?.status.state === "done");
+  });
+
+  test("asking again for a song that is saved or on its way changes nothing", async () => {
+    const { downloads, runs } = memoryLibrary();
+    downloads.request([song(1)]);
+    await until(() => runs.length === 1);
+    downloads.request([song(1)]);
+    runs[0]?.finish();
+    await until(() => downloads.list()[0]?.status.state === "done");
+    downloads.request([song(1)]);
+    await Bun.sleep(20);
+    expect(runs.length).toBe(1);
+    expect(downloads.list().length).toBe(1);
+  });
+
+  test("a download cut off by a restart starts again, and its half file is gone", async () => {
+    const first = onDisk();
+    first.downloads.request([song(1)]);
+    await until(() => first.runs.length === 1);
+    const partial = join(first.dir, ".partial", "video_00001-cut");
+    mkdirSync(partial, { recursive: true });
+    writeFileSync(join(partial, "video_00001.webm.part"), "half");
+    first.close();
+
+    const again = onDisk(first.path, first.dir);
+    expect(existsSync(join(first.dir, ".partial", "video_00001-cut"))).toBe(false);
+    expect(again.downloads.file(song(1).id)).toBeNull();
+    await until(() => again.runs.length === 1);
+    expect(again.downloads.list()[0]?.status.state).toBe("downloading");
+    again.runs[0]?.finish("whole");
+    await until(() => again.downloads.list()[0]?.status.state === "done");
+    expect(again.downloads.file(song(1).id)).toBe(join(first.dir, "video_00001.webm"));
+    again.close();
+  });
+
+  test("at startup, a row whose file is gone is dropped, and files no row names are removed", async () => {
+    const first = onDisk();
+    first.downloads.request([song(1)]);
+    await until(() => first.runs.length === 1);
+    first.runs[0]?.finish();
+    await until(() => first.downloads.list()[0]?.status.state === "done");
+    first.close();
+    rmSync(join(first.dir, "video_00001.webm"));
+    writeFileSync(join(first.dir, "video_00009.webm"), "stray");
+
+    const again = onDisk(first.path, first.dir);
+    expect(again.downloads.list()).toEqual([]);
+    expect(savedFiles(again.dir)).toEqual([]);
+    again.close();
+  });
+
+  test("removing stops a running download or deletes the saved file", async () => {
+    const { downloads, runs } = memoryLibrary();
+    downloads.request([song(1), song(2)]);
+    await until(() => runs.length === 2);
+    runs[0]?.finish();
+    await until(() => downloads.file(song(1).id) !== null);
+    const file = downloads.file(song(1).id) as string;
+
+    downloads.remove(song(1).id);
+    expect(existsSync(file)).toBe(false);
+    downloads.remove(song(2).id);
+    expect(runs[1]?.signal?.aborted).toBe(true);
+    await Bun.sleep(20);
+    expect(downloads.list()).toEqual([]);
+    expect(downloads.file(song(2).id)).toBeNull();
+  });
+});
+
+describe("the downloads API", () => {
+  function api() {
+    const { library, downloads, runs } = memoryLibrary();
+    const app = libraryRoutes(library, downloads);
+    const call = (method: string, path: string, body?: unknown) =>
+      app.request(path, {
+        method,
+        ...(body === undefined
+          ? {}
+          : { body: JSON.stringify(body), headers: { "content-type": "application/json" } }),
+      });
+    return { call, runs };
+  }
+
+  test("POST queues songs and answers with the list; DELETE removes one", async () => {
+    const { call, runs } = api();
+    const res = await call("POST", "/downloads", { tracks: [song(1), song(2), song(3)] });
+    expect(res.status).toBe(202);
+    expect(states((await res.json()) as Download[])).toEqual({
+      video_00001: "downloading",
+      video_00002: "downloading",
+      video_00003: "queued",
+    });
+    await until(() => runs.length === 2);
+    expect((await call("DELETE", "/downloads/video_00003")).status).toBe(204);
+    const list = (await (await call("GET", "/downloads")).json()) as Download[];
+    expect(list.map((d) => d.track.id)).toEqual([song(2).id, song(1).id]);
+  });
+
+  test("POST refuses local files and malformed songs", async () => {
+    const { call } = api();
+    const local: Track = {
+      ...song(1),
+      id: "local:0123456789abcdef" as LocalId,
+      kind: "local-file",
+    };
+    expect((await call("POST", "/downloads", { tracks: [local] })).status).toBe(400);
+    expect((await call("POST", "/downloads", { tracks: [] })).status).toBe(400);
+    expect((await call("POST", "/downloads", { tracks: [{ id: "bad" }] })).status).toBe(400);
+    expect((await call("DELETE", "/downloads/bad id")).status).toBe(400);
+  });
+});

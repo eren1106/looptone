@@ -2214,6 +2214,7 @@ p {
 .import-meta {
   flex: 1;
   min-width: 260px;
+  container-type: inline-size;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -2232,7 +2233,8 @@ p {
   background: transparent;
   border: 0;
   border-bottom: 2px solid transparent;
-  font-size: 36px;
+  /* Long names fit more of their text in a narrow card. */
+  font-size: clamp(22px, 8cqi, 36px);
   font-weight: 800;
   letter-spacing: -0.02em;
   outline: none;
@@ -2274,6 +2276,8 @@ p {
   margin: 0;
   padding: 0;
   list-style: none;
+  /* The rows size by the card's width: the sidebar and queue panel squeeze it. */
+  container-type: inline-size;
 }
 
 .import-row {
@@ -2282,6 +2286,18 @@ p {
   align-items: center;
   gap: 12px;
   height: 52px;
+}
+
+/* Too narrow for the swap tag next to the title: keep the title. The card's summary line still
+   says how many songs were swapped. */
+@container (max-width: 440px) {
+  .import-row {
+    grid-template-columns: 24px 40px minmax(0, 1fr) 48px;
+  }
+
+  .import-swap {
+    display: none;
+  }
 }
 
 .import-row > .track-duration {
@@ -2359,14 +2375,4 @@ p {
 .pink-btn:active:not(:disabled),
 .white-btn:active {
   transform: scale(0.97);
-}
-
-@media (max-width: 600px) {
-  .import-row {
-    grid-template-columns: 24px 40px minmax(0, 1fr) 48px;
-  }
-
-  .import-swap {
-    display: none;
-  }
 }

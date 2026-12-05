@@ -1,0 +1,16 @@
+{
+  "name": "spikes",
+  
+  "type": "module",
+  "private": true,
+  "devDependencies": {
+    "@types/bun": "latest"
+  },
+  "peerDependencies": {
+    "typescript": "^5"
+  },
+  "dependencies": {
+    "hono": "^4.13.23",
+    "youtubei.js": "^18.3.0"
+  }
+}

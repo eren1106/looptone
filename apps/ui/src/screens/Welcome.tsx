@@ -50,32 +50,34 @@ export function Welcome({ onType, onPlay }: Props) {
             </p>
           </div>
 
-          <section className="section welcome-popular" aria-labelledby="popular">
-            <h2 id="popular" className="welcome-subtitle">
-              Or start with what is popular right now
-            </h2>
-            {charts.status === "error" ? (
-              <LoadError what="popular songs" onRetry={retry} />
-            ) : (
-              <div className="tile-grid tile-grid-welcome">
-                {charts.status === "loading"
-                  ? PLACEHOLDERS.map((key) => (
-                      <span key={key} className="tile tile-welcome tile-placeholder" />
-                    ))
-                  : charts.data.trending
-                      .slice(0, TILES)
-                      .map((track, i) => (
-                        <TrackTile
-                          key={track.videoId}
-                          track={track}
-                          active={false}
-                          variant="welcome"
-                          onPlay={() => onPlay(charts.data.trending, i)}
-                        />
-                      ))}
-              </div>
-            )}
-          </section>
+          {(charts.status !== "ready" || charts.data.trending.length > 0) && (
+            <section className="section welcome-popular" aria-labelledby="popular">
+              <h2 id="popular" className="welcome-subtitle">
+                Or start with what is popular right now
+              </h2>
+              {charts.status === "error" ? (
+                <LoadError what="popular songs" onRetry={retry} />
+              ) : (
+                <div className="tile-grid tile-grid-welcome">
+                  {charts.status === "loading"
+                    ? PLACEHOLDERS.map((key) => (
+                        <span key={key} className="tile tile-welcome tile-placeholder" />
+                      ))
+                    : charts.data.trending
+                        .slice(0, TILES)
+                        .map((track, i) => (
+                          <TrackTile
+                            key={track.videoId}
+                            track={track}
+                            active={false}
+                            variant="welcome"
+                            onPlay={() => onPlay(charts.data.trending, i)}
+                          />
+                        ))}
+                </div>
+              )}
+            </section>
+          )}
         </div>
       </main>
       <p className="welcome-foot">

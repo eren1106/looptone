@@ -33,25 +33,30 @@ still not hand out raw URLs to other devices (Phase 5 keeps the proxy).
 
 ## 4. Time to get one stream URL
 
-Script: `spikes/stream-url.ts`. Each time includes the request for the URL
-and a 1 KiB range fetch from it.
+Script: `spikes/stream-url.ts`. For each URL it checks a 1 KiB range, the
+whole file (`bytes=0-`, what an `<audio>` element asks for), and 1 MiB at the
+2 MiB mark.
 
-| Way | `jNQXAC9IVRw` | `dQw4w9WgXcQ` |
-| --- | --- | --- |
-| youtubei.js, iOS client | 104–141 ms | 167–204 ms |
-| yt-dlp `-f bestaudio -g` | 2.3–2.7 s | 4.0–4.1 s |
+| Way | Time per URL | 1 KiB | Whole file | 1 MiB at 2 MiB |
+| --- | --- | --- | --- | --- |
+| youtubei.js, iOS client | 0.1–0.2 s | 206 | **403** | **403** |
+| yt-dlp `-f bestaudio -g` | 2.3–4.1 s | 206 | 206 | 206 |
 
-- The iOS client returns a plain URL. It needs no player script and no
-  JavaScript evaluator (`retrieve_player: false`).
-- The iOS client gives itag 140, `audio/mp4; codecs="mp4a.40.2"` (AAC, about
-  130 kbit/s). yt-dlp picks itag 251 (Opus in WebM).
-- The other youtubei.js clients failed for these videos:
+- The iOS client URL serves only the first ~1.1 MB of a song (measured by
+  binary search on one song: about 1,131,094 bytes). Every range past that
+  answers 403. The likely cause is the missing PO token. That is an inference
+  from the yt-dlp PO Token Guide, not tested.
+- The other youtubei.js clients failed outright for these videos:
   - `WEB` and `ANDROID`: "No valid URL to decipher".
   - `TV` and `YTMUSIC`: "Streaming data not available".
 
-Result: yt-dlp takes more than 2 s, so the plan's fast path applies. Use the
-youtubei.js iOS client first. If it fails, fall back to yt-dlp. yt-dlp stays
-the downloader and the fallback.
+Result: use yt-dlp for every stream URL. The first song waits 2–4 s. The UI
+gets the URLs of the next 2 songs ahead of time, so later songs start without
+that wait.
 
-Risk: YouTube can change or block the iOS client at any time. The fallback
-covers this, at 2–4 s per song.
+### Correction
+
+The first version of this spike checked only a 1 KiB range. On that check the
+iOS client passed, and the plan made it the fast path. In the app, every
+song then failed: the browser's whole-file request got 403, and the UI stopped
+after 3 failed songs. The spike now checks the whole file.

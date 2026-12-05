@@ -27,7 +27,7 @@ with this name (0 stars), and the npm name was free.
 | Language | TypeScript for the server, the UI and the shared logic. |
 | Backend | One local server (Bun + Hono). Desktop runs it as a Tauri sidecar. The web version self-hosts the same server. |
 | Music catalog | youtubei.js, YouTube Music endpoints: search, artist, album, "up next", charts. |
-| Stream URL | youtubei.js gets the direct audio URL with its iOS client (about 0.1–0.2 s). If that fails, yt-dlp gets it (`-f bestaudio -g`, about 2–4 s). Nothing goes to disk. |
+| Stream URL | yt-dlp gets the direct audio URL (`-f bestaudio -g`, about 2–4 s). The URLs of the next 2 songs are fetched ahead of time. Nothing goes to disk. The youtubei.js iOS client is faster but serves only the first ~1.1 MB (Phase 0, spike 4). |
 | Audio path | The server proxies the audio to the UI from `localhost`. |
 | Offline | `yt-dlp -x` saves the song to the app's cache folder, only when the user taps Download. The song's lyrics are saved with it. |
 | Storage | SQLite (`bun:sqlite`) on the server. |
@@ -417,9 +417,8 @@ flat colour tile.
   compliant. YouTube's terms still forbid downloading and stream ripping. The
   public repository carries the same small risk as other open-source YouTube
   clients.
-- **YouTube changes break streaming.** The iOS client can stop working at any
-  time; yt-dlp is the fallback. Update yt-dlp from inside the app, and check for
-  a new version at startup.
+- **YouTube changes break streaming.** Update yt-dlp from inside the app, and
+  check for a new version at startup.
 - **PO tokens** may become necessary for more clients.
 - **Rate limits.** YouTube can slow down or challenge an IP address that sends
   many requests. One user on a home connection is unlikely to trigger this.

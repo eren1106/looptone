@@ -1,8 +1,11 @@
 import type { StreamUrl, VideoId } from "@looptone/core";
 import type { Innertube } from "youtubei.js";
 
-/** A way to get a direct audio URL. Throws when it cannot. */
-export type Resolver = (videoId: VideoId) => Promise<string>;
+/** What a stream carries: a song's sound, or its picture alone for Now Playing's video. */
+export type StreamKind = "audio" | "video";
+
+/** A way to get a direct URL to a video's sound or picture. Throws when it cannot. */
+export type Resolver = (videoId: VideoId, kind: StreamKind) => Promise<string>;
 
 /** Stop using a URL this long before YouTube's expiry, so that a song never starts on a dying URL. */
 export const EXPIRY_MARGIN_MS = 5 * 60_000;
@@ -52,15 +55,21 @@ async function readLines(
 
 export type YtDlp = typeof runYtDlp;
 
+/** The picture plays muted at cover size: 720p is plenty, and MP4 plays in every webview. */
+const FORMATS: Record<StreamKind, string> = {
+  audio: "bestaudio",
+  video: "bestvideo[height<=720][ext=mp4]/bestvideo[height<=720]",
+};
+
 /**
  * yt-dlp: about 2–4 s per URL. The youtubei.js iOS client is faster, but its URLs serve only the
  * first ~1.1 MB of a song without a PO token, so it cannot play a whole song.
  */
-export const ytDlp: Resolver = async (videoId) => {
+export const ytDlp: Resolver = async (videoId, kind) => {
   const { out, err, code } = await runYtDlp([
     "--no-playlist",
     "-f",
-    "bestaudio",
+    FORMATS[kind],
     "-g",
     `https://www.youtube.com/watch?v=${videoId}`,
   ]);
@@ -100,15 +109,15 @@ export function createStreams(
   now: () => number = Date.now,
   lookLoudness: Loudness = async () => null,
 ) {
-  const cache = new Map<VideoId, StreamUrl>();
-  const pending = new Map<VideoId, Promise<StreamUrl>>();
+  const cache = new Map<string, StreamUrl>();
+  const pending = new Map<string, Promise<StreamUrl>>();
   const loudness = new Map<VideoId, Promise<number | null>>();
 
-  async function resolve(videoId: VideoId): Promise<StreamUrl> {
+  async function resolve(videoId: VideoId, kind: StreamKind): Promise<StreamUrl> {
     const errors: string[] = [];
     for (const resolver of resolvers) {
       try {
-        const url = await resolver(videoId);
+        const url = await resolver(videoId, kind);
         return { videoId, url, expiresAt: expiresAt(url, now()) };
       } catch (e) {
         errors.push((e as Error).message);
@@ -118,23 +127,24 @@ export function createStreams(
   }
 
   return {
-    get(videoId: VideoId): Promise<StreamUrl> {
-      const hit = cache.get(videoId);
+    get(videoId: VideoId, kind: StreamKind = "audio"): Promise<StreamUrl> {
+      const key = `${kind}:${videoId}`;
+      const hit = cache.get(key);
       if (hit && hit.expiresAt - EXPIRY_MARGIN_MS > now()) return Promise.resolve(hit);
-      const inFlight = pending.get(videoId);
+      const inFlight = pending.get(key);
       if (inFlight) return inFlight;
-      const job = resolve(videoId)
+      const job = resolve(videoId, kind)
         .then((stream) => {
-          cache.set(videoId, stream);
+          cache.set(key, stream);
           return stream;
         })
-        .finally(() => pending.delete(videoId));
-      pending.set(videoId, job);
+        .finally(() => pending.delete(key));
+      pending.set(key, job);
       return job;
     },
     /** Forget a URL that YouTube refused, so that the next get makes a new one. */
-    drop(videoId: VideoId): void {
-      cache.delete(videoId);
+    drop(videoId: VideoId, kind: StreamKind = "audio"): void {
+      cache.delete(`${kind}:${videoId}`);
     },
     /** Null when YouTube does not know or cannot be reached; a failure is asked again next time. */
     loudness(videoId: VideoId): Promise<number | null> {

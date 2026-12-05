@@ -17,7 +17,7 @@ import { previewImport } from "./importer";
 import type { Library } from "./library";
 import { libraryRoutes } from "./libraryRoutes";
 import type { LocalFiles } from "./local";
-import type { Streams } from "./streams";
+import type { StreamKind, Streams } from "./streams";
 
 export type Deps = {
   catalog: Catalog;
@@ -135,14 +135,25 @@ export function createApp(deps: Deps) {
     if (fromDisk) return fromDisk;
     const id = videoIdOf(trackId);
     if (!id) return c.json({ error: "This song's file is gone" }, 404);
-    const range = c.req.header("range") ?? "bytes=0-";
+    return fromYoutube(c, id, "audio");
+  });
 
+  /** A song's picture with no sound, for Now Playing's video. Always from YouTube. */
+  app.get("/video/:id", async (c) => {
+    const id = videoParam(c.req.param("id"));
+    if (!id) return c.json({ error: "Bad video id" }, 400);
+    return fromYoutube(c, id, "video");
+  });
+
+  /** Pass a YouTube stream through with the browser's Range. A refused URL is made again once. */
+  async function fromYoutube(c: Context, id: VideoId, kind: StreamKind): Promise<Response> {
+    const range = c.req.header("range") ?? "bytes=0-";
     const pull = async () =>
-      fetchFn((await streams.get(id)).url, { headers: { range }, signal: c.req.raw.signal });
+      fetchFn((await streams.get(id, kind)).url, { headers: { range }, signal: c.req.raw.signal });
 
     let upstream = await pull();
     if (upstream.status === 403 || upstream.status === 410) {
-      streams.drop(id);
+      streams.drop(id, kind);
       upstream = await pull();
     }
     if (!upstream.ok) return c.json({ error: `YouTube answered ${upstream.status}` }, 502);
@@ -153,7 +164,7 @@ export function createApp(deps: Deps) {
       if (value) headers.set(name, value);
     }
     return new Response(upstream.body, { status: upstream.status, headers });
-  });
+  }
 
   return app;
 }

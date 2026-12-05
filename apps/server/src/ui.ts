@@ -10,7 +10,8 @@ export function serveUi(app: Hono, dir: string): void {
   const root = resolve(dir);
   app.get("*", async (c) => {
     const path = decodeURIComponent(new URL(c.req.url).pathname);
-    if (path.startsWith("/api/") || path.startsWith("/stream/")) return c.notFound();
+    if (["/api/", "/stream/", "/video/"].some((route) => path.startsWith(route)))
+      return c.notFound();
     const file = resolve(root, `.${path}`);
     if (file.startsWith(root + sep)) {
       const asset = Bun.file(file);

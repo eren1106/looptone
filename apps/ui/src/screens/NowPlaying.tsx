@@ -1,12 +1,12 @@
 import {
   current,
-  isLocalId,
   lengthMatches,
   otherUploads,
   swapQuery,
   type Track,
   type TrackKind,
   versionWords,
+  videoIdOf,
 } from "@looptone/core";
 import { type CSSProperties, useEffect, useRef, useState } from "react";
 import { search } from "../api";
@@ -19,6 +19,7 @@ import { useAudioState } from "../player/useAudioState";
 import type { Player } from "../player/usePlayer";
 import { useLoad } from "../useLoad";
 import { LyricsPanel } from "./LyricsPanel";
+import { SongVideo } from "./SongVideo";
 import "./nowPlaying.css";
 
 type Props = { player: Player; onClose: () => void };
@@ -28,6 +29,10 @@ export function NowPlaying({ player, onClose }: Props) {
   const track = current(player.state.queue);
   const now = useAudioState(player.audio);
   const tint = useCoverTint(track?.artworkUrl ?? "");
+  /** The video shows in place of the cover, for every song until it is turned off. */
+  const [videoOn, setVideoOn] = useState(false);
+  /** The song whose video failed to load, and why. Its cover stays. */
+  const [videoFailed, setVideoFailed] = useState<{ id: string; text: string } | null>(null);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -38,6 +43,16 @@ export function NowPlaying({ player, onClose }: Props) {
   }, [onClose]);
 
   if (!track) return null;
+  // A local file has no YouTube video, nor other uploads.
+  const videoId = videoIdOf(track.id);
+  const failed = videoOn && videoFailed?.id === track.id ? videoFailed.text : null;
+  const failVideo = () =>
+    setVideoFailed({
+      id: track.id,
+      text: navigator.onLine
+        ? "Couldn't load this song's video."
+        : "You're offline. The video needs the internet.",
+    });
   return (
     <section
       className="np"
@@ -49,7 +64,11 @@ export function NowPlaying({ player, onClose }: Props) {
       </button>
       <div className="np-body">
         <div className="np-song">
-          <Cover src={track.artworkUrl} seed={track.id} radius={12} />
+          {videoOn && videoId && !failed ? (
+            <SongVideo key={track.id} videoId={videoId} audio={player.audio} onFail={failVideo} />
+          ) : (
+            <Cover src={track.artworkUrl} seed={track.id} radius={12} />
+          )}
           <div className="np-head">
             <div className="np-titles">
               <h1>{track.title}</h1>
@@ -60,13 +79,30 @@ export function NowPlaying({ player, onClose }: Props) {
               <DownloadButton track={track} />
             </span>
           </div>
-          {!isLocalId(track.id) && (
-            <UploadPicker
-              key={track.id}
-              track={track}
-              onPick={(upload) => playUpload(player, upload)}
-            />
+          {videoId && (
+            <div className="np-chips">
+              <UploadPicker
+                key={track.id}
+                track={track}
+                onPick={(upload) => playUpload(player, upload)}
+              />
+              <button
+                type="button"
+                className="np-chip"
+                aria-pressed={videoOn}
+                onClick={() => {
+                  // Turning it on tries again after a failure.
+                  if (!videoOn && navigator.onLine) setVideoFailed(null);
+                  else if (!videoOn) failVideo();
+                  setVideoOn(!videoOn);
+                }}
+              >
+                <VideoIcon />
+                Video
+              </button>
+            </div>
           )}
+          {failed && <p className="np-video-note">{failed}</p>}
         </div>
         <section className="np-lyrics" aria-label="Lyrics">
           <LyricsPanel
@@ -266,6 +302,13 @@ function hueAndSaturation(r: number, g: number, b: number): [number, number] {
   const h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
   return [(h * 60 + 360) % 360, s];
 }
+
+const VideoIcon = () => (
+  <svg className="ic" viewBox="0 0 24 24" width={16} height={16} aria-hidden="true">
+    <rect x="3" y="6" width="13" height="12" rx="2" />
+    <path d="m16 10 5-3v10l-5-3" />
+  </svg>
+);
 
 const ChevronDownIcon = ({ size }: { size: number }) => (
   <svg className="ic" viewBox="0 0 24 24" width={size} height={size} aria-hidden="true">

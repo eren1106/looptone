@@ -80,9 +80,30 @@
   gap: 4px;
 }
 
+.np-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 .np-upload {
   position: relative;
-  align-self: flex-start;
+}
+
+/* The song's video, in place of the cover. Music videos are wide, so the box is too. */
+.np-video {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: 12px;
+  background: #000000;
+  box-shadow: 0 24px 64px rgb(0 0 0 / 45%);
+}
+
+.np-video-note {
+  margin-top: -12px;
+  font-size: 13px;
+  color: var(--text-2);
 }
 
 .np-chip {
@@ -100,6 +121,11 @@
 
 .np-chip:hover {
   background: rgb(255 255 255 / 14%);
+}
+
+.np-chip[aria-pressed="true"] {
+  background: var(--text);
+  color: #000000;
 }
 
 .np-chip-label {

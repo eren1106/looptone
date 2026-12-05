@@ -1,5 +1,4 @@
 import type { StreamUrl, VideoId } from "@looptone/core";
-import { innertube } from "./catalog";
 
 /** A way to get a direct audio URL. Throws when it cannot. */
 export type Resolver = (videoId: VideoId) => Promise<string>;
@@ -7,15 +6,10 @@ export type Resolver = (videoId: VideoId) => Promise<string>;
 /** Stop using a URL this long before YouTube's expiry, so that a song never starts on a dying URL. */
 export const EXPIRY_MARGIN_MS = 5 * 60_000;
 
-/** youtubei.js with the iOS client: about 0.1–0.2 s, a plain URL, no player script (Phase 0, spike 4). */
-export const iosClient: Resolver = async (videoId) => {
-  const info = await (await innertube()).getBasicInfo(videoId, { client: "IOS" });
-  const url = info.chooseFormat({ type: "audio", quality: "best" }).url;
-  if (!url) throw new Error(`iOS client gave no audio URL for ${videoId}`);
-  return url;
-};
-
-/** yt-dlp: about 2–4 s. The fallback when the iOS client fails. */
+/**
+ * yt-dlp: about 2–4 s per URL. The youtubei.js iOS client is faster, but its URLs serve only the
+ * first ~1.1 MB of a song without a PO token, so it cannot play a whole song.
+ */
 export const ytDlp: Resolver = async (videoId) => {
   const bin = process.env.LOOPTONE_YTDLP ?? "yt-dlp";
   const proc = Bun.spawn(

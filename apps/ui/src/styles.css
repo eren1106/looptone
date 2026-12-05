@@ -1,0 +1,21 @@
+@import "@fontsource-variable/figtree";
+
+:root {
+  --pink: #ff4e6b;
+  --bg: #0f0c0c;
+  --panel: #191414;
+  --surface: #231d1d;
+  --hover: #2c2525;
+  --line: #3a3232;
+  --text: #ffffff;
+  --text-2: #b5adad;
+  --text-3: #8c8484;
+  color-scheme: dark;
+  font-family: "Figtree Variable", ui-sans-serif, system-ui, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+}
+
+body {
+  margin: 0;
+}

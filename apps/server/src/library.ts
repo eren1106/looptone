@@ -105,6 +105,10 @@ export function createLibrary(db: Database, now: () => number = Date.now) {
       "SELECT at FROM feedback WHERE video_id = $videoId AND kind = 'like'",
     ),
     unlike: db.prepare("DELETE FROM feedback WHERE video_id = $videoId AND kind = 'like'"),
+    imported: db.prepare(
+      `INSERT INTO feedback (video_id, kind, at) VALUES ($videoId, 'import', $at)
+       ON CONFLICT (video_id, kind) DO NOTHING`,
+    ),
 
     playlists: db.prepare<PlaylistRow, []>(
       "SELECT * FROM playlists ORDER BY created_at DESC, rowid DESC",
@@ -287,6 +291,32 @@ export function createLibrary(db: Database, now: () => number = Date.now) {
     return `${DEFAULT_NAME}${n}`;
   }
 
+  function createPlaylist(input: {
+    name?: string;
+    tracks?: readonly Track[];
+    importedFrom?: { youtubePlaylistId: string; importedAt: number };
+  }): Playlist {
+    const id = crypto.randomUUID() as PlaylistId;
+    return transaction(db, () => {
+      const at = now();
+      q.insertPlaylist.run({
+        id,
+        name: input.name?.trim() || defaultName(),
+        importedFrom: input.importedFrom?.youtubePlaylistId ?? null,
+        importedAt: input.importedFrom?.importedAt ?? null,
+        at,
+      });
+      const tracks = input.tracks ?? [];
+      for (const track of tracks) saveTrack(track);
+      const entries = tracks.map((t) => ({ videoId: t.videoId, addedAt: at }));
+      writeEntries(
+        id,
+        insertNew([], entries, (e) => e.videoId),
+      );
+      return getPlaylist(id) as Playlist;
+    });
+  }
+
   return {
     likes(): SavedTrack[] {
       const rows = q.likes.all();
@@ -326,29 +356,26 @@ export function createLibrary(db: Database, now: () => number = Date.now) {
 
     playlist: getPlaylist,
 
-    createPlaylist(input: {
-      name?: string;
-      tracks?: readonly Track[];
-      importedFrom?: { youtubePlaylistId: string; importedAt: number };
+    createPlaylist,
+
+    /**
+     * Save a YouTube playlist as a new playlist. Each song also counts as a weak like for
+     * recommendations; it does not appear in Liked songs.
+     */
+    importPlaylist(input: {
+      name: string;
+      tracks: readonly Track[];
+      youtubePlaylistId: string;
     }): Playlist {
-      const id = crypto.randomUUID() as PlaylistId;
       return transaction(db, () => {
         const at = now();
-        q.insertPlaylist.run({
-          id,
-          name: input.name?.trim() || defaultName(),
-          importedFrom: input.importedFrom?.youtubePlaylistId ?? null,
-          importedAt: input.importedFrom?.importedAt ?? null,
-          at,
+        const playlist = createPlaylist({
+          name: input.name,
+          tracks: input.tracks,
+          importedFrom: { youtubePlaylistId: input.youtubePlaylistId, importedAt: at },
         });
-        const tracks = input.tracks ?? [];
-        for (const track of tracks) saveTrack(track);
-        const entries = tracks.map((t) => ({ videoId: t.videoId, addedAt: at }));
-        writeEntries(
-          id,
-          insertNew([], entries, (e) => e.videoId),
-        );
-        return getPlaylist(id) as Playlist;
+        for (const track of input.tracks) q.imported.run({ videoId: track.videoId, at });
+        return playlist;
       });
     },
 

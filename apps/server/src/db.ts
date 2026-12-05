@@ -20,7 +20,7 @@ export function dataDir(
  * One entry per schema version: entry N moves a database from version N to N + 1.
  * Append new entries; never edit one that has shipped.
  */
-const MIGRATIONS: readonly string[] = [
+export const MIGRATIONS: readonly string[] = [
   `
   CREATE TABLE artists (
     id TEXT PRIMARY KEY,
@@ -100,6 +100,20 @@ const MIGRATIONS: readonly string[] = [
     key TEXT PRIMARY KEY,
     value TEXT NOT NULL
   ) WITHOUT ROWID;
+  `,
+  // 'import': a song came in with an imported playlist, a weak like for recommendations.
+  // SQLite cannot change a CHECK constraint, so the table is copied.
+  `
+  CREATE TABLE feedback_next (
+    video_id TEXT NOT NULL REFERENCES tracks (video_id),
+    kind TEXT NOT NULL CHECK (kind IN ('like', 'dislike', 'hide', 'import')),
+    at INTEGER NOT NULL,
+    PRIMARY KEY (video_id, kind)
+  ) WITHOUT ROWID;
+  INSERT INTO feedback_next (video_id, kind, at) SELECT video_id, kind, at FROM feedback;
+  DROP TABLE feedback;
+  ALTER TABLE feedback_next RENAME TO feedback;
+  CREATE INDEX feedback_kind_at ON feedback (kind, at);
   `,
 ];
 

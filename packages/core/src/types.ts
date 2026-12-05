@@ -61,7 +61,12 @@ export type StreamUrl = { videoId: VideoId; url: string; expiresAt: number };
 
 export type Play = { videoId: VideoId; playedAt: number; msListened: number };
 
-export type Feedback = { videoId: VideoId; kind: "like" | "dislike" | "hide"; at: number };
+/** "import": the song came in with an imported playlist, a weak like for recommendations. */
+export type Feedback = {
+  videoId: VideoId;
+  kind: "like" | "dislike" | "hide" | "import";
+  at: number;
+};
 
 // HTTP contract between the server and the UI.
 

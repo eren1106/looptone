@@ -1,9 +1,10 @@
+import { Database } from "bun:sqlite";
 import { afterEach, describe, expect, test } from "bun:test";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import type { PlaylistId, PlayReport, Track, VideoId } from "@looptone/core";
-import { dataDir, openDatabase, SCHEMA_VERSION, schemaVersion } from "./db";
+import { dataDir, MIGRATIONS, openDatabase, SCHEMA_VERSION, schemaVersion } from "./db";
 import { createLibrary, type Edit } from "./library";
 
 const song = (n: number, extra: Partial<Track> = {}): Track => ({
@@ -67,6 +68,33 @@ describe("the database", () => {
     openDatabase(path).close();
     const db = openDatabase(path);
     expect(schemaVersion(db)).toBe(SCHEMA_VERSION);
+    db.close();
+  });
+
+  test("a schema 1 database keeps its likes and playlists through the upgrade", () => {
+    const path = tempFile();
+    mkdirSync(dirname(path), { recursive: true });
+    const old = new Database(path, { create: true, strict: true });
+    old.exec(MIGRATIONS[0] as string);
+    old.exec("PRAGMA user_version = 1");
+    const before = createLibrary(old);
+    const playlist = before.createPlaylist({ name: "Mock Mix", tracks: [song(1)] });
+    before.like(song(2), 7);
+    before.close();
+    old.close();
+
+    const db = openDatabase(path);
+    const library = createLibrary(db);
+    expect(schemaVersion(db)).toBe(SCHEMA_VERSION);
+    expect(library.likes()).toEqual([{ track: song(2), addedAt: 7 }]);
+    expect(library.playlist(playlist.id)?.tracks.map((t) => t.track)).toEqual([song(1)]);
+    const imported = library.importPlaylist({
+      name: "Mock Import",
+      tracks: [song(3)],
+      youtubePlaylistId: "PLmock",
+    });
+    expect(imported.trackIds).toEqual([song(3).videoId]);
+    library.close();
     db.close();
   });
 
@@ -188,6 +216,31 @@ describe("playlists", () => {
     const importedFrom = { youtubePlaylistId: "PLmock", importedAt: 42 };
     const { id } = library.createPlaylist({ name: "Imported", importedFrom });
     expect(library.playlist(id)?.importedFrom).toEqual(importedFrom);
+  });
+
+  test("importing saves the playlist with its source, and each song as a weak like only", () => {
+    const db = openDatabase(":memory:");
+    const library = createLibrary(db, () => 5_000);
+    library.like(song(1), 10);
+    const input = { name: "Mock Import", tracks: [song(1), song(2)], youtubePlaylistId: "PLmock" };
+    const first = library.importPlaylist(input);
+    const again = library.importPlaylist(input);
+
+    expect(first.name).toBe("Mock Import");
+    expect(first.importedFrom).toEqual({ youtubePlaylistId: "PLmock", importedAt: 5_000 });
+    expect(first.tracks.map((t) => t.track)).toEqual([song(1), song(2)]);
+    expect(again.id).not.toBe(first.id);
+    expect(library.likes()).toEqual([{ track: song(1), addedAt: 10 }]);
+    const signals = db
+      .query("SELECT video_id, kind, at FROM feedback ORDER BY video_id, kind")
+      .all() as { video_id: string; kind: string; at: number }[];
+    expect(signals).toEqual([
+      { video_id: song(1).videoId, kind: "import", at: 5_000 },
+      { video_id: song(1).videoId, kind: "like", at: 10 },
+      { video_id: song(2).videoId, kind: "import", at: 5_000 },
+    ]);
+    library.close();
+    db.close();
   });
 
   test("adding appends new songs, skips ones already in, and can insert at a position", () => {

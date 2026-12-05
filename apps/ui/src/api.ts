@@ -3,6 +3,8 @@ import {
   type Album,
   type Artist,
   type Charts,
+  type ImportPreview,
+  type ImportRequest,
   isLinkProblem,
   type LastPlay,
   type Like,
@@ -98,6 +100,16 @@ function rememberLink<T>(key: string, load: () => Promise<T>): Promise<T> {
   if (links.size > MAX_LINKS) links.delete(links.keys().next().value as string);
   return request;
 }
+
+/** What importing a pasted playlist would save. Reading it can take several seconds. */
+export const getImportPreview = (listId: string) =>
+  rememberLink(`playlist:${listId}`, () => {
+    const url = `https://www.youtube.com/playlist?list=${listId}`;
+    return linkGet<ImportPreview>(`/api/import/preview?url=${encodeURIComponent(url)}`);
+  });
+
+export const postImport = (request: ImportRequest) =>
+  send<Playlist>("POST", "/api/import", request);
 
 /** The song of a pasted song link. */
 export const getSong = (id: string) =>

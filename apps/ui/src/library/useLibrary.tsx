@@ -1,5 +1,6 @@
 import type {
   AddTracks,
+  ImportRequest,
   Playlist,
   PlaylistId,
   PlaylistSummary,
@@ -28,6 +29,7 @@ import {
   HttpError,
   patchPlaylist,
   patchTrack,
+  postImport,
   postPlaylist,
   postTracks,
   putLike,
@@ -62,6 +64,8 @@ export type Library = {
   loadPlaylist: (id: PlaylistId) => Promise<PlaylistLoad>;
   /** Make a playlist; the server names it. Null when it could not be made. */
   createPlaylist: (tracks?: readonly Track[]) => Promise<Playlist | null>;
+  /** Save a YouTube playlist as a new playlist. Null when it could not be saved. */
+  importPlaylist: (request: ImportRequest) => Promise<Playlist | null>;
   renamePlaylist: (id: PlaylistId, name: string) => void;
   deletePlaylist: (id: PlaylistId) => void;
   addToPlaylist: (id: PlaylistId, tracks: readonly Track[], options?: AddOptions) => void;
@@ -235,6 +239,20 @@ function useLibraryStore(notify: Notify): Library {
     [notify],
   );
 
+  const importPlaylist = useCallback(
+    async (request: ImportRequest): Promise<Playlist | null> => {
+      try {
+        const playlist = await postImport(request);
+        dispatch({ type: "playlist", playlist });
+        return playlist;
+      } catch {
+        notify(`Couldn't import "${request.name}". ${OFFLINE}`, "error");
+        return null;
+      }
+    },
+    [notify],
+  );
+
   const renamePlaylist = useCallback(
     (id: PlaylistId, name: string) => {
       const p = findPlaylist(latest.current, id);
@@ -352,6 +370,7 @@ function useLibraryStore(notify: Notify): Library {
       playlistsWith: (id: VideoId) => membership.get(id) ?? [],
       loadPlaylist,
       createPlaylist,
+      importPlaylist,
       renamePlaylist,
       deletePlaylist,
       addToPlaylist,
@@ -366,6 +385,7 @@ function useLibraryStore(notify: Notify): Library {
       membership,
       loadPlaylist,
       createPlaylist,
+      importPlaylist,
       renamePlaylist,
       deletePlaylist,
       addToPlaylist,

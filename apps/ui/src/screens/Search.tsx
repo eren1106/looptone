@@ -21,6 +21,7 @@ import type { Route } from "../route";
 import { useLoad } from "../useLoad";
 import { useSearchResults } from "../useSearchResults";
 import { enterAction, SONGS_SHOWN } from "./enter";
+import { ImportCard } from "./ImportCard";
 
 const ARTISTS_SHOWN = 6;
 const SEARCH_FAILED = "Search isn't working. Check that the Looptone server is running.";
@@ -42,9 +43,7 @@ export function SearchScreen(props: Props) {
   const { query, onQuery, focus, nowPlaying, dispatch, onNavigate, notify } = props;
   const input = useRef<HTMLInputElement>(null);
   const trimmed = query.trim();
-  const parsed = parseYoutubeLink(trimmed);
-  // Playlist links are searched as text until they can be imported.
-  const link = parsed?.kind === "playlist" ? null : parsed;
+  const link = parseYoutubeLink(trimmed);
   const { results, failed } = useSearchResults(link ? "" : trimmed);
   const fresh = results?.query === trimmed;
   const songs = results?.data.songs.slice(0, SONGS_SHOWN) ?? [];
@@ -67,7 +66,7 @@ export function SearchScreen(props: Props) {
 
   /** Enter and Shift+Enter. Waits for the results when Enter comes before they arrive. */
   const act = async (shift: boolean) => {
-    if (!trimmed || link?.kind === "refused") return;
+    if (!trimmed || link?.kind === "refused" || link?.kind === "playlist") return;
     let data: SearchResults;
     try {
       data =
@@ -133,6 +132,15 @@ export function SearchScreen(props: Props) {
 
       {!trimmed ? (
         <p className="muted">Find a song, then press Enter to play it.</p>
+      ) : link?.kind === "playlist" ? (
+        <ImportCard
+          listId={link.listId}
+          notify={notify}
+          onCancel={() => {
+            onQuery("");
+            input.current?.focus();
+          }}
+        />
       ) : link?.kind === "refused" ? (
         <LinkNote problem={link.reason} />
       ) : link?.kind === "song" ? (
@@ -189,6 +197,9 @@ export function SearchScreen(props: Props) {
         </span>
         <span>
           <kbd className="key">Esc</kbd> Clear
+        </span>
+        <span>
+          <kbd className="key">Ctrl V</kbd> Paste a YouTube playlist link to import it
         </span>
       </p>
     </>

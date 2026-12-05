@@ -1,5 +1,5 @@
 import { Cover } from "./Cover";
-import { HeartIcon, NoteIcon } from "./Icons";
+import { DownloadIcon, FolderIcon, HeartIcon, NoteIcon } from "./Icons";
 
 type Props = {
   covers: readonly string[];
@@ -41,6 +41,24 @@ export function LikedCover({ size, radius = 6 }: { size?: number; radius?: numbe
   return (
     <span className={`pl-cover pl-cover-liked${fill(size)}`} style={box(size, radius)}>
       <HeartIcon filled size={size ? Math.max(18, Math.round(size * 0.36)) : 56} />
+    </span>
+  );
+}
+
+/** Downloaded songs: a white download arrow on a dark tile. */
+export function DownloadedCover({ size, radius = 6 }: { size?: number; radius?: number }) {
+  return (
+    <span className={`pl-cover pl-cover-icon${fill(size)}`} style={box(size, radius)}>
+      <DownloadIcon size={size ? Math.max(18, Math.round(size * 0.36)) : 56} />
+    </span>
+  );
+}
+
+/** Songs from the user's music folders: a white folder on a dark tile. */
+export function LocalCover({ size, radius = 6 }: { size?: number; radius?: number }) {
+  return (
+    <span className={`pl-cover pl-cover-icon${fill(size)}`} style={box(size, radius)}>
+      <FolderIcon size={size ? Math.max(18, Math.round(size * 0.36)) : 56} />
     </span>
   );
 }

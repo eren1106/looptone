@@ -1,13 +1,15 @@
 import { songCount } from "../format";
+import { useDownloads } from "../library/useDownloads";
 import { useLibrary } from "../library/useLibrary";
 import type { Route } from "../route";
 import { HomeIcon, LibraryIcon, Logo, PlusIcon, SearchIcon } from "./Icons";
-import { LikedCover, PlaylistCover } from "./PlaylistCover";
+import { DownloadedCover, LikedCover, PlaylistCover } from "./PlaylistCover";
 
 type Props = { route: Route; onNavigate: (route: Route) => void };
 
 export function Sidebar({ route, onNavigate }: Props) {
   const { state, createPlaylist, reload } = useLibrary();
+  const downloaded = useDownloads().list.filter((d) => d.status.state === "done").length;
   const current = (name: Route["name"]) => (route.name === name ? "page" : undefined);
   const newPlaylist = async () => {
     const playlist = await createPlaylist();
@@ -80,6 +82,18 @@ export function Sidebar({ route, onNavigate }: Props) {
         <span className="nav-text">
           <span className="nav-name ellipsis">Liked songs</span>
           <span className="nav-sub">{songCount(state.likes.length)}</span>
+        </span>
+      </button>
+      <button
+        type="button"
+        className="nav nav-playlist"
+        aria-current={current("downloaded")}
+        onClick={() => onNavigate({ name: "downloaded" })}
+      >
+        <DownloadedCover size={44} />
+        <span className="nav-text">
+          <span className="nav-name ellipsis">Downloaded</span>
+          <span className="nav-sub">{songCount(downloaded)} · plays offline</span>
         </span>
       </button>
       {state.playlists.map((p) => {

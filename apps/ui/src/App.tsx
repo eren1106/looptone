@@ -5,11 +5,13 @@ import { PlayerBar } from "./components/PlayerBar";
 import { QueuePanel } from "./components/QueuePanel";
 import { Sidebar } from "./components/Sidebar";
 import { Toast, useToast } from "./components/Toast";
+import { DownloadsProvider } from "./library/useDownloads";
 import { LibraryProvider } from "./library/useLibrary";
 import { usePlayer } from "./player/usePlayer";
 import { type Navigation, NavigationContext, type Route } from "./route";
 import { AlbumScreen } from "./screens/Album";
 import { ArtistScreen } from "./screens/Artist";
+import { DownloadedScreen } from "./screens/Downloaded";
 import { HomeScreen } from "./screens/Home";
 import { LibraryScreen } from "./screens/Library";
 import { LikedScreen } from "./screens/Liked";
@@ -121,6 +123,8 @@ export function App() {
         return <LibraryScreen player={player} notify={notify} />;
       case "liked":
         return <LikedScreen player={player} nowPlaying={nowPlaying} />;
+      case "downloaded":
+        return <DownloadedScreen player={player} nowPlaying={nowPlaying} />;
       case "playlist":
         return (
           <PlaylistScreen
@@ -152,33 +156,35 @@ export function App() {
 
   return (
     <LibraryProvider notify={notify}>
-      <NavigationContext.Provider value={navigation}>
-        <div className="shell">
-          <div className="shell-body">
-            <Sidebar route={route} onNavigate={(to) => go(() => [to])} />
-            <main ref={main} className="main panel scroll">
-              {history.length > 1 && (
-                <button
-                  type="button"
-                  className="back-btn"
-                  onClick={() => go((h) => h.slice(0, -1))}
-                >
-                  <BackIcon />
-                  Back
-                </button>
-              )}
-              {screen()}
-            </main>
-            {queueOpen && <QueuePanel player={player} onClose={() => setQueueOpen(false)} />}
+      <DownloadsProvider notify={notify}>
+        <NavigationContext.Provider value={navigation}>
+          <div className="shell">
+            <div className="shell-body">
+              <Sidebar route={route} onNavigate={(to) => go(() => [to])} />
+              <main ref={main} className="main panel scroll">
+                {history.length > 1 && (
+                  <button
+                    type="button"
+                    className="back-btn"
+                    onClick={() => go((h) => h.slice(0, -1))}
+                  >
+                    <BackIcon />
+                    Back
+                  </button>
+                )}
+                {screen()}
+              </main>
+              {queueOpen && <QueuePanel player={player} onClose={() => setQueueOpen(false)} />}
+            </div>
+            <PlayerBar
+              player={player}
+              queueOpen={queueOpen}
+              onToggleQueue={() => setQueueOpen((open) => !open)}
+            />
+            <Toast message={toast} onDismiss={dismissToast} />
           </div>
-          <PlayerBar
-            player={player}
-            queueOpen={queueOpen}
-            onToggleQueue={() => setQueueOpen((open) => !open)}
-          />
-          <Toast message={toast} onDismiss={dismissToast} />
-        </div>
-      </NavigationContext.Provider>
+        </NavigationContext.Provider>
+      </DownloadsProvider>
     </LibraryProvider>
   );
 }

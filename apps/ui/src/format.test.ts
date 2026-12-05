@@ -3,6 +3,7 @@ import type { Track, TrackId } from "@looptone/core";
 import {
   artistNames,
   formatAgo,
+  formatBytes,
   formatDuration,
   formatLength,
   formatTime,
@@ -82,4 +83,11 @@ describe("formatAgo", () => {
     expect(formatAgo(at(3, 1), now)).toBe("2 months ago");
     expect(formatAgo(new Date(2025, 5, 1).getTime(), now)).toBe("1 year ago");
   });
+});
+
+test("formatBytes rounds to KB, MB or GB", () => {
+  expect(formatBytes(1)).toBe("1 KB");
+  expect(formatBytes(252_182)).toBe("252 KB");
+  expect(formatBytes(48_400_000)).toBe("48 MB");
+  expect(formatBytes(2_340_000_000)).toBe("2.3 GB");
 });

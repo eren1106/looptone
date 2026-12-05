@@ -1,0 +1,97 @@
+import type { SavedTrack, TrackId } from "@looptone/core";
+import { useState } from "react";
+import { FindBox } from "../components/FindBox";
+import { ListPlayButton, ShufflePlayButton } from "../components/ListActions";
+import { DownloadedCover } from "../components/PlaylistCover";
+import { SongTable } from "../components/SongTable";
+import { formatBytes, formatLength, songCount } from "../format";
+import { useDownloads } from "../library/useDownloads";
+import type { Player } from "../player/usePlayer";
+
+const NAME = "Downloaded";
+
+type Props = { player: Player; nowPlaying: TrackId | null };
+
+/** Songs saved on this computer, newest first, and the ones still on their way. */
+export function DownloadedScreen({ player, nowPlaying }: Props) {
+  const { list } = useDownloads();
+  const [query, setQuery] = useState("");
+  const saved: SavedTrack[] = [];
+  const waiting: SavedTrack[] = [];
+  let bytes = 0;
+  for (const d of list) {
+    if (d.status.state === "done") {
+      saved.push({ track: d.track, addedAt: d.status.savedAt });
+      bytes += d.status.bytes;
+    } else waiting.push({ track: d.track, addedAt: d.requestedAt });
+  }
+  saved.sort((a, b) => b.addedAt - a.addedAt);
+  const tracks = saved.map((s) => s.track);
+  const length = formatLength(tracks.reduce((sum, t) => sum + t.durationMs, 0));
+  const meta = [songCount(tracks.length), length, tracks.length > 0 ? formatBytes(bytes) : ""];
+
+  return (
+    <>
+      <header className="detail-head">
+        <DownloadedCover size={208} radius={10} />
+        <div className="detail-text">
+          <span className="detail-kind">Playlist</span>
+          <h1 className="detail-title playlist-title">{NAME}</h1>
+          <span className="muted">{meta.filter(Boolean).join(" · ")}</span>
+        </div>
+      </header>
+
+      <div className="list-actions">
+        <ListPlayButton player={player} tracks={tracks} name={NAME} />
+        <ShufflePlayButton player={player} tracks={tracks} name={NAME} />
+        <span className="grow" />
+        {tracks.length > 0 && (
+          <FindBox
+            id="find-in-downloaded"
+            label="Find in downloaded songs"
+            value={query}
+            onChange={setQuery}
+          />
+        )}
+      </div>
+
+      {waiting.length > 0 && (
+        <section className="section" aria-labelledby="waiting">
+          <h2 id="waiting" className="section-title">
+            Downloading
+          </h2>
+          <SongTable
+            label="Songs downloading"
+            rows={waiting}
+            nowPlaying={nowPlaying}
+            onPlay={(start) =>
+              player.dispatch({ type: "playNow", tracks: waiting.map((w) => w.track), start })
+            }
+            compact
+          />
+        </section>
+      )}
+
+      {tracks.length > 0 ? (
+        <SongTable
+          label={NAME}
+          rows={saved}
+          nowPlaying={nowPlaying}
+          onPlay={(start) => player.dispatch({ type: "playNow", tracks, start })}
+          query={query}
+          noMatch={`No downloaded songs match "${query.trim()}"`}
+        />
+      ) : (
+        waiting.length === 0 && (
+          <div className="status">
+            <p className="status-title">Songs you download show up here</p>
+            <p className="muted">
+              Press the download button on any song or playlist. Downloaded songs play with no
+              internet connection.
+            </p>
+          </div>
+        )
+      )}
+    </>
+  );
+}

@@ -792,8 +792,11 @@ p {
   opacity: 1;
 }
 
-/* Also always shown: the pink check of a song in a playlist, and a button whose menu is open. */
-.row-tools > :is(.in-playlist, [aria-expanded="true"]) {
+/*
+ * Also always shown: the pink check of a song in a playlist, a button whose menu is open, and a
+ * download that waits, runs or failed.
+ */
+.row-tools > :is(.in-playlist, [aria-expanded="true"], .dl-shown) {
   opacity: 1;
 }
 
@@ -1362,6 +1365,12 @@ p {
   color: var(--text-3);
 }
 
+.pl-cover-icon {
+  place-items: center;
+  background: var(--hover);
+  color: var(--text);
+}
+
 .pl-cover-liked {
   place-items: center;
   background: var(--hover);
@@ -1711,7 +1720,7 @@ p {
 /* Song table: a playlist's or Liked songs' rows */
 
 .songs {
-  --tools: 176px;
+  --tools: 220px;
   display: flex;
   flex-direction: column;
   /* The table sizes its columns by its own width: the sidebar and queue panel squeeze it. */
@@ -2375,4 +2384,49 @@ p {
 .pink-btn:active:not(:disabled),
 .white-btn:active {
   transform: scale(0.97);
+}
+
+/* Downloads */
+
+.dl-ring circle {
+  fill: none;
+  stroke-width: 2.4;
+}
+
+.dl-ring-track {
+  stroke: var(--line);
+}
+
+.dl-ring-fill {
+  stroke: var(--pink);
+  stroke-linecap: round;
+  transition: stroke-dasharray 0.3s;
+}
+
+.dl-ring-wait {
+  stroke: var(--text-3);
+  stroke-dasharray: 2.5 3;
+}
+
+.list-dl {
+  height: 44px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-2);
+  font-size: 14px;
+  font-weight: 600;
+  transition: color 0.15s;
+}
+
+.list-dl:disabled {
+  cursor: default;
+}
+
+.list-dl:hover:not(:disabled) {
+  color: var(--text);
+}
+
+.list-dl[aria-pressed="true"] {
+  color: var(--pink);
 }

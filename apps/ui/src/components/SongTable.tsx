@@ -5,6 +5,7 @@ import { matchesSong } from "../library/find";
 import { dropIndex } from "../library/order";
 import { AddToPlaylist } from "./AddToPlaylist";
 import { Cover } from "./Cover";
+import { DownloadButton } from "./DownloadButton";
 import { GripIcon, PlayIcon, RemoveIcon } from "./Icons";
 import { LikeButton } from "./LikeButton";
 
@@ -167,6 +168,7 @@ export function SongTable(props: Props) {
                 </button>
                 <LikeButton track={track} />
                 <AddToPlaylist track={track} />
+                <DownloadButton track={track} />
                 {onRemove && (
                   <button
                     type="button"

@@ -1,5 +1,6 @@
 import type { TrackId } from "@looptone/core";
 import { useState } from "react";
+import { ListDownloadButton } from "../components/DownloadButton";
 import { FindBox } from "../components/FindBox";
 import { ListPlayButton, ShufflePlayButton } from "../components/ListActions";
 import { LikedCover } from "../components/PlaylistCover";
@@ -34,6 +35,7 @@ export function LikedScreen({ player, nowPlaying }: Props) {
       <div className="list-actions">
         <ListPlayButton player={player} tracks={tracks} name={LIKED_NAME} />
         <ShufflePlayButton player={player} tracks={tracks} name={LIKED_NAME} />
+        <ListDownloadButton tracks={tracks} name={LIKED_NAME} />
         <span className="grow" />
         {count > 0 && (
           <FindBox

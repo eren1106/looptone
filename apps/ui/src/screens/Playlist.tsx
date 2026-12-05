@@ -2,6 +2,7 @@ import type { Playlist, PlaylistId, TrackId } from "@looptone/core";
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { AddSongs } from "../components/AddSongs";
 import { ConfirmDialog } from "../components/ConfirmDialog";
+import { ListDownloadButton } from "../components/DownloadButton";
 import { FindBox } from "../components/FindBox";
 import { CheckIcon, MoreIcon, PenIcon, TrashIcon } from "../components/Icons";
 import { ListPlayButton, ShufflePlayButton } from "../components/ListActions";
@@ -156,6 +157,7 @@ function PlaylistView({ playlist, fresh, player, nowPlaying }: ViewProps) {
       <div className="list-actions">
         <ListPlayButton player={player} tracks={tracks} name={name} />
         <ShufflePlayButton player={player} tracks={tracks} name={name} />
+        <ListDownloadButton tracks={tracks} name={name} />
         <Menu
           label={`More options for ${name}`}
           className="icon-btn"

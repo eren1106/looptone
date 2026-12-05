@@ -192,6 +192,43 @@ export const CheckedIcon = () => (
   </svg>
 );
 
+/** Download: an arrow into a tray. */
+export const DownloadIcon = ({ size }: Size) => (
+  <Stroke {...(size ? { size } : {})}>
+    <path d="M12 4v11M7 10l5 5 5-5M5 20h14" />
+  </Stroke>
+);
+
+/** Download a whole list: an arrow down in a circle. */
+export const DownloadCircleIcon = ({ size }: Size) => (
+  <Stroke {...(size ? { size } : {})}>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M12 7.5v8M8.5 12.5 12 16l3.5-3.5" />
+  </Stroke>
+);
+
+/** Downloaded: a check in a circle. */
+export const DownloadedIcon = ({ size }: Size) => (
+  <Stroke {...(size ? { size } : {})}>
+    <circle cx="12" cy="12" r="9" />
+    <path d="m8 12 3 3 5-6" />
+  </Stroke>
+);
+
+/** Try again: a circling arrow. */
+export const RetryIcon = () => (
+  <Stroke>
+    <path d="M20 12a8 8 0 1 1-2.6-5.9M20 4v5h-5" />
+  </Stroke>
+);
+
+/** Local files: a folder. */
+export const FolderIcon = ({ size }: Size) => (
+  <Stroke {...(size ? { size } : {})}>
+    <path d="M3 7a2 2 0 0 1 2-2h4l2 2.5h8a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+  </Stroke>
+);
+
 export const CheckIcon = ({ size }: Size) => (
   <Stroke {...(size ? { size } : {})}>
     <path d="m5 12 5 5 9-10" />

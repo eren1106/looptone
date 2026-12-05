@@ -5,6 +5,7 @@ import { useAudioState } from "../player/useAudioState";
 import type { Player } from "../player/usePlayer";
 import { AddToPlaylist } from "./AddToPlaylist";
 import { Cover } from "./Cover";
+import { DownloadButton } from "./DownloadButton";
 import {
   NextIcon,
   PauseIcon,
@@ -57,6 +58,7 @@ export function PlayerBar({ player, queueOpen, onToggleQueue }: Props) {
             <span className="player-tools">
               <LikeButton track={track} />
               <AddToPlaylist track={track} />
+              <DownloadButton track={track} />
             </span>
           </>
         )}

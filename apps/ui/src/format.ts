@@ -50,3 +50,10 @@ export function formatAgo(then: number, now: number): string {
   if (days < 365) return plural(Math.floor(days / 30), "month");
   return plural(Math.floor(days / 365), "year");
 }
+
+/** A file size, such as "820 KB" or "48 MB". */
+export function formatBytes(bytes: number): string {
+  if (bytes < 1000 * 1000) return `${Math.max(1, Math.round(bytes / 1000))} KB`;
+  if (bytes < 1000 * 1000 * 1000) return `${Math.round(bytes / (1000 * 1000))} MB`;
+  return `${(bytes / (1000 * 1000 * 1000)).toFixed(1)} GB`;
+}

@@ -3,6 +3,7 @@ import {
   type Album,
   type Artist,
   type Charts,
+  type Download,
   type ImportPreview,
   type ImportRequest,
   isLinkProblem,
@@ -10,6 +11,7 @@ import {
   type Like,
   type LinkProblem,
   type MoveTrack,
+  type NewDownloads,
   type NewPlaylist,
   type Playlist,
   type PlaylistId,
@@ -194,3 +196,9 @@ export const deleteTrack = (id: PlaylistId, position: number, trackId: TrackId) 
   send<Playlist>("DELETE", `/api/playlists/${id}/tracks/${position}?trackId=${trackId}`);
 export const patchTrack = (id: PlaylistId, from: number, move: MoveTrack) =>
   send<Playlist>("PATCH", `/api/playlists/${id}/tracks/${from}`, move);
+
+export const getDownloads = () => get<Download[]>("/api/downloads");
+/** Queue songs to download. Answers with the whole list. */
+export const postDownloads = (request: NewDownloads) =>
+  send<Download[]>("POST", "/api/downloads", request);
+export const deleteDownload = (id: TrackId) => send<void>("DELETE", `/api/downloads/${id}`);

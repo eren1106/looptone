@@ -2,6 +2,7 @@ import type { Track, TrackId } from "@looptone/core";
 import { artistNames, formatDuration } from "../format";
 import { AddToPlaylist } from "./AddToPlaylist";
 import { Cover } from "./Cover";
+import { DownloadButton } from "./DownloadButton";
 import { LikeButton } from "./LikeButton";
 
 type Props = {
@@ -44,6 +45,7 @@ export function TrackList({ tracks, nowPlaying, onPlay, numbered, highlightFirst
             <span className="row-tools">
               <LikeButton track={track} />
               <AddToPlaylist track={track} />
+              <DownloadButton track={track} />
             </span>
           </li>
         );

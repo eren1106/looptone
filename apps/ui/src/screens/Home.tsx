@@ -1,5 +1,5 @@
 import type { Track, VideoId } from "@looptone/core";
-import { getCharts } from "../api";
+import { getCharts, getRecent } from "../api";
 import { AlbumCard } from "../components/AlbumCard";
 import { SearchIcon } from "../components/Icons";
 import { ResumeCard } from "../components/ResumeCard";
@@ -11,6 +11,8 @@ import type { Route } from "../route";
 import { useLoad } from "../useLoad";
 
 const POPULAR_SHOWN = 6;
+const RECENT_SHOWN = 6;
+const loadRecent = () => getRecent(RECENT_SHOWN);
 const RELEASES_SHOWN = 12;
 
 type Props = {
@@ -23,6 +25,9 @@ type Props = {
 
 export function HomeScreen({ player, nowPlaying, onPlay, onNavigate, onOpenSearch }: Props) {
   const [charts, retry] = useLoad("charts", getCharts);
+  // Loaded each time Home opens, so it includes what played since. If the server is down, the
+  // charts below already say so.
+  const [recent] = useLoad("recent", loadRecent);
 
   return (
     <>
@@ -43,6 +48,25 @@ export function HomeScreen({ player, nowPlaying, onPlay, onNavigate, onOpenSearc
         </h1>
         <ResumeCard player={player} />
       </section>
+
+      {recent.status === "ready" && recent.data.length > 0 && (
+        <section className="section" aria-labelledby="jump-back">
+          <h2 id="jump-back" className="section-title">
+            Jump back in
+          </h2>
+          <div className="tile-grid">
+            {recent.data.map((track, i) => (
+              <TrackTile
+                key={track.videoId}
+                track={track}
+                active={track.videoId === nowPlaying}
+                variant="home"
+                onPlay={() => onPlay(recent.data, i)}
+              />
+            ))}
+          </div>
+        </section>
+      )}
 
       {charts.status === "loading" && <Loading />}
       {charts.status === "error" && <LoadError what="what is popular" onRetry={retry} />}

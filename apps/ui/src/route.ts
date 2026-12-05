@@ -8,6 +8,7 @@ export type Route =
   | { name: "library" }
   | { name: "liked" }
   | { name: "downloaded" }
+  | { name: "local" }
   /** `fresh`: the playlist was just made, so its screen asks for a name and songs first. */
   | { name: "playlist"; id: PlaylistId; fresh?: boolean }
   | { name: "artist"; id: string }

@@ -10,7 +10,9 @@ import {
   type LastPlay,
   type Like,
   type LinkProblem,
+  type LocalLibrary,
   type MoveTrack,
+  type MusicFolders,
   type NewDownloads,
   type NewPlaylist,
   type Playlist,
@@ -202,3 +204,26 @@ export const getDownloads = () => get<Download[]>("/api/downloads");
 export const postDownloads = (request: NewDownloads) =>
   send<Download[]>("POST", "/api/downloads", request);
 export const deleteDownload = (id: TrackId) => send<void>("DELETE", `/api/downloads/${id}`);
+
+export const getLocal = () => get<LocalLibrary>("/api/local");
+export const postScan = () => send<LocalLibrary>("POST", "/api/local/scan");
+
+/** The server would not use a music folder. The message says why and what to do. */
+export class FolderRefused extends Error {}
+
+/** Save the music folders, which starts a scan. Throws a FolderRefused for a folder it can't use. */
+export async function putMusicFolders(request: MusicFolders): Promise<LocalLibrary> {
+  const res = await fetch("/api/local/folders", {
+    method: "PUT",
+    headers: JSON_HEADERS,
+    body: JSON.stringify(request),
+  });
+  if (res.status === 400) {
+    const body = (await res.json().catch(() => null)) as { error?: unknown } | null;
+    throw new FolderRefused(
+      typeof body?.error === "string" ? body.error : "That folder can't be used.",
+    );
+  }
+  if (!res.ok) throw new HttpError(res.status, "PUT /api/local/folders");
+  return (await res.json()) as LocalLibrary;
+}

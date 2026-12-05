@@ -15,6 +15,7 @@ import { DownloadedScreen } from "./screens/Downloaded";
 import { HomeScreen } from "./screens/Home";
 import { LibraryScreen } from "./screens/Library";
 import { LikedScreen } from "./screens/Liked";
+import { LocalFilesScreen } from "./screens/LocalFiles";
 import { PlaylistScreen } from "./screens/Playlist";
 import { type FocusRequest, SearchScreen } from "./screens/Search";
 import { Welcome } from "./screens/Welcome";
@@ -125,6 +126,8 @@ export function App() {
         return <LikedScreen player={player} nowPlaying={nowPlaying} />;
       case "downloaded":
         return <DownloadedScreen player={player} nowPlaying={nowPlaying} />;
+      case "local":
+        return <LocalFilesScreen player={player} nowPlaying={nowPlaying} />;
       case "playlist":
         return (
           <PlaylistScreen

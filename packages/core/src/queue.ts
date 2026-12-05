@@ -146,6 +146,16 @@ export function remove(q: Queue, index: number): Queue {
   return { ...q, items, order, position };
 }
 
+/**
+ * Put `track` in place of the current track, as when the user picks another upload of the song.
+ * The play order, the history and what plays next stay as they are.
+ */
+export function replaceCurrent(q: Queue, track: Track): Queue {
+  const item = q.order[q.position];
+  if (item === undefined) return q;
+  return { ...q, items: q.items.map((t, i) => (i === item ? track : t)) };
+}
+
 /** Move the track at play-order index `from` to `to`. The current track stays current. */
 export function move(q: Queue, from: number, to: number): Queue {
   if (from === to || q.order[from] === undefined || to < 0 || to >= q.order.length) return q;

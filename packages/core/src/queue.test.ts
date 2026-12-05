@@ -14,6 +14,7 @@ import {
   previous,
   type Queue,
   remove,
+  replaceCurrent,
   setRepeat,
   setShuffle,
   upcoming,
@@ -134,6 +135,15 @@ describe("editing", () => {
     expect(current(remove(playNow(emptyQueue, [a, b, c], 1), 1))).toBe(c);
     expect(current(remove(playNow(emptyQueue, [a, b], 1), 1))).toBe(a);
     expect(current(remove(playNow(emptyQueue, [a]), 0))).toBeNull();
+  });
+
+  test("replaceCurrent swaps the current track in place under shuffle", () => {
+    const q = next(setShuffle(playNow(emptyQueue, [a, b, c, d]), true, seeded())).queue;
+    const upload = track("upload");
+    const swapped = replaceCurrent(q, upload);
+    expect(current(swapped)).toBe(upload);
+    expect(swapped.order).toEqual(q.order);
+    expect(swapped.position).toBe(q.position);
   });
 
   test("move reorders without changing the current track", () => {

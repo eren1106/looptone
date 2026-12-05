@@ -196,28 +196,15 @@ function UploadList({ track, onPick }: { track: Track; onPick: (upload: Track) =
   );
 }
 
-/**
- * Play `upload` in place of the song that plays, at the same spot in the queue. The player has no
- * action to swap one entry, so the queue is played again from the same songs: what plays next
- * stays, and autoplay's suggestions stay suggestions. Under shuffle the songs already played are
- * left out, so they do not come round again.
- */
+/** Play `upload` in place of the song that plays, at the same spot in the queue. */
 function playUpload(player: Player, upload: Track): void {
-  const { queue, suggested } = player.state;
-  const playing = current(queue);
+  const playing = current(player.state.queue);
   if (!playing) return;
-  const from = queue.shuffle ? queue.position : 0;
-  const order = queue.order.slice(from).flatMap((i) => queue.items[i] ?? []);
-  const at = queue.position - from;
-  const ahead = order.slice(at + 1);
-  const tracks = [...order.slice(0, at), upload, ...ahead.filter((t) => !suggested.has(t))];
   // The same recording at another upload picks up where the song is; another version starts over.
   const fromMs = lengthMatches(upload.durationMs, playing.durationMs)
     ? player.audio.currentTime * 1000
     : 0;
-  player.dispatch({ type: "playNow", tracks, start: at, fromMs });
-  const stillSuggested = ahead.filter((t) => suggested.has(t));
-  if (stillSuggested.length > 0) player.dispatch({ type: "suggestions", tracks: stillSuggested });
+  player.dispatch({ type: "replaceCurrent", track: upload, fromMs });
 }
 
 /** A dark tint of the cover's main colour, or null until it is known or when it can't be read. */

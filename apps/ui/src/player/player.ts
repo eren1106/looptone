@@ -12,6 +12,7 @@ import {
   type Queue,
   type Repeat,
   remove,
+  replaceCurrent,
   type Step,
   setAutoplay,
   setRepeat,
@@ -55,6 +56,8 @@ export type PlayerAction =
   | { type: "ended" }
   | { type: "jumpTo"; index: number }
   | { type: "remove"; index: number }
+  /** Play `track` in place of the current one, from `fromMs`. */
+  | { type: "replaceCurrent"; track: Track; fromMs: number }
   | { type: "shuffle"; on: boolean }
   | { type: "repeat"; repeat: Repeat }
   | { type: "autoplay"; on: boolean }
@@ -90,6 +93,8 @@ export function playerReducer(s: PlayerState, a: PlayerAction): PlayerState {
       return step(s, jumpTo(s.queue, a.index));
     case "remove":
       return withQueue(s, remove(s.queue, a.index));
+    case "replaceCurrent":
+      return start({ ...s, queue: replaceCurrent(s.queue, a.track), failures: 0 }, a.fromMs);
     case "shuffle":
       return withQueue(s, setShuffle(s.queue, a.on));
     case "repeat":

@@ -1,4 +1,4 @@
-import type { Track, VideoId } from "@looptone/core";
+import type { Track, TrackId } from "@looptone/core";
 import { getAlbum } from "../api";
 import { Cover } from "../components/Cover";
 import { PlayButton } from "../components/PlayButton";
@@ -8,7 +8,7 @@ import { useLoad } from "../useLoad";
 
 type Props = {
   id: string;
-  nowPlaying: VideoId | null;
+  nowPlaying: TrackId | null;
   onPlay: (tracks: readonly Track[], start: number) => void;
 };
 

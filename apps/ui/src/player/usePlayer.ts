@@ -1,4 +1,11 @@
-import { current, needsAutoplay, type Track, upcoming, type VideoId } from "@looptone/core";
+import {
+  current,
+  needsAutoplay,
+  type Track,
+  upcoming,
+  type VideoId,
+  videoIdOf,
+} from "@looptone/core";
 import { type Dispatch, useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { getUpNext, prefetch, putPlay, streamUrl } from "../api";
 import { loadVolume, saveVolume } from "../storage";
@@ -70,7 +77,7 @@ export function usePlayer(notify: Notify): Player {
     listen.current = startListen(newListenId(), cue.track, Date.now(), cue.fromMs);
     if (loaded.current !== cue.track || audio.error) {
       loaded.current = cue.track;
-      audio.src = streamUrl(cue.track.videoId);
+      audio.src = streamUrl(cue.track.id);
     }
     audio.currentTime = cue.fromMs / 1000;
     playAudio();
@@ -123,31 +130,32 @@ export function usePlayer(notify: Notify): Player {
     if (state.error) notify(state.error.text, "error");
   }, [state.error, notify]);
 
-  // Warm up the stream URLs of the next 2 songs whenever they change.
+  // Warm up the stream URLs of the next 2 YouTube songs whenever they change.
   const prefetched = useRef("");
   useEffect(() => {
-    const ids = upcoming(state.queue, 2).map((t) => t.videoId);
+    const ids = upcoming(state.queue, 2).flatMap((t) => videoIdOf(t.id) ?? []);
     const key = ids.join();
     if (key && key !== prefetched.current) prefetch(ids);
     prefetched.current = key;
   }, [state.queue]);
 
-  // Fetch suggestions once per current track when the queue is about to run out.
-  const wantsSuggestions = needsAutoplay(state.queue) ? track : null;
+  // Fetch suggestions once per current track when the queue is about to run out. YouTube's
+  // "up next" needs a YouTube song to start from, so a local file gets none.
+  const seed = needsAutoplay(state.queue) && track ? videoIdOf(track.id) : null;
   const askedFor = useRef<VideoId | null>(null);
   useEffect(() => {
-    if (!wantsSuggestions) {
+    if (!seed) {
       askedFor.current = null;
       return;
     }
-    if (askedFor.current === wantsSuggestions.videoId) return;
-    askedFor.current = wantsSuggestions.videoId;
-    getUpNext(wantsSuggestions.videoId).then(
+    if (askedFor.current === seed) return;
+    askedFor.current = seed;
+    getUpNext(seed).then(
       (tracks) => dispatch({ type: "suggestions", tracks }),
       // Autoplay is extra. When it fails, the queue ends as it would with autoplay off.
       () => {},
     );
-  }, [wantsSuggestions]);
+  }, [seed]);
 
   useMediaSession(audio, track, dispatch, playAudio);
 

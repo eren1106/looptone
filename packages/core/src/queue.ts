@@ -181,10 +181,10 @@ export function needsAutoplay(q: Queue, keepAhead = 2): boolean {
 
 /** Append autoplay suggestions, minus the ones already in the queue. */
 export function appendAutoplay(q: Queue, suggestions: readonly Track[]): Queue {
-  const seen = new Set(q.items.map((t) => t.videoId));
+  const seen = new Set(q.items.map((t) => t.id));
   const fresh = suggestions.filter((t) => {
-    if (seen.has(t.videoId)) return false;
-    seen.add(t.videoId);
+    if (seen.has(t.id)) return false;
+    seen.add(t.id);
     return true;
   });
   return append(q, fresh);

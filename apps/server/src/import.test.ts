@@ -18,7 +18,7 @@ import { createStreams } from "./streams";
 
 let next = 0;
 const track = (title: string, extra: Partial<Track> = {}): Track => ({
-  videoId: `mock_${String(next++).padStart(6, "0")}` as VideoId,
+  id: `mock_${String(next++).padStart(6, "0")}` as VideoId,
   title,
   artists: [{ id: "UCmock", name: "Mock Artist" }],
   durationMs: 200_000,
@@ -176,8 +176,8 @@ describe("GET /api/import/preview", () => {
 describe("GET /api/song/:id", () => {
   test("answers with the song, or says it is not on YouTube", async () => {
     const song = video("Mock Song");
-    const { app } = setup({ byId: { [song.videoId]: song } });
-    expect(await (await app.request(`/api/song/${song.videoId}`)).json()).toEqual(song);
+    const { app } = setup({ byId: { [song.id]: song } });
+    expect(await (await app.request(`/api/song/${song.id}`)).json()).toEqual(song);
     const missing = await app.request("/api/song/mock_missin");
     expect(missing.status).toBe(404);
     expect(((await missing.json()) as LinkFailure).problem).toBe("no-song");

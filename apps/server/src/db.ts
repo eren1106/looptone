@@ -115,6 +115,20 @@ export const MIGRATIONS: readonly string[] = [
   ALTER TABLE feedback_next RENAME TO feedback;
   CREATE INDEX feedback_kind_at ON feedback (kind, at);
   `,
+  // One name for a song everywhere: track_id holds a YouTube video id or a local file's id.
+  // RENAME COLUMN also rewrites the foreign keys and indexes that name the column.
+  `
+  ALTER TABLE tracks RENAME COLUMN video_id TO track_id;
+  ALTER TABLE track_artists RENAME COLUMN video_id TO track_id;
+  ALTER TABLE playlist_tracks RENAME COLUMN video_id TO track_id;
+  ALTER TABLE plays RENAME COLUMN video_id TO track_id;
+  ALTER TABLE feedback RENAME COLUMN video_id TO track_id;
+  ALTER TABLE downloads RENAME COLUMN video_id TO track_id;
+  DROP INDEX playlist_tracks_video;
+  CREATE INDEX playlist_tracks_track ON playlist_tracks (track_id);
+  DROP INDEX plays_video;
+  CREATE INDEX plays_track ON plays (track_id, played_at);
+  `,
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.length;

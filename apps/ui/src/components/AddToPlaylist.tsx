@@ -17,8 +17,8 @@ export function AddToPlaylist({ track }: { track: Track }) {
   const library = useLibrary();
   const navigation = useNavigation();
   const { playlists } = library.state;
-  const inside = library.playlistsWith(track.videoId);
-  const liked = library.isLiked(track.videoId);
+  const inside = library.playlistsWith(track.id);
+  const liked = library.isLiked(track.id);
 
   return (
     <Menu
@@ -64,7 +64,7 @@ export function AddToPlaylist({ track }: { track: Track }) {
             <Check on={liked} />
           </button>
           {playlists.map((p) => {
-            const has = p.trackIds.includes(track.videoId);
+            const has = p.trackIds.includes(track.id);
             return (
               <button
                 key={p.id}

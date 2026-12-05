@@ -56,7 +56,7 @@ function ImportReady({
   const [saving, setSaving] = useState<Saving>({ status: "idle" });
   const { tracks } = preview;
   const notes = importNotes(preview);
-  const swappedFrom = new Map(preview.swaps.map((s) => [s.to.videoId, s.from]));
+  const swappedFrom = new Map(preview.swaps.map((s) => [s.to.id, s.from]));
   const covers = [...new Set(tracks.map((t) => t.artworkUrl).filter(Boolean))].slice(0, COVERS);
   const length = formatLength(preview.durationMs);
 
@@ -145,11 +145,11 @@ function ImportReady({
         <div>
           <ol className="import-rows">
             {tracks.slice(0, ROWS_SHOWN).map((track, i) => {
-              const from = swappedFrom.get(track.videoId);
+              const from = swappedFrom.get(track.id);
               return (
-                <li key={track.videoId} className="import-row">
+                <li key={track.id} className="import-row">
                   <span className="track-number">{i + 1}</span>
-                  <Cover src={track.artworkUrl} seed={track.videoId} size={40} radius={4} />
+                  <Cover src={track.artworkUrl} seed={track.id} size={40} radius={4} />
                   <span className="track-text grow">
                     <span className="track-title ellipsis">{track.title}</span>
                     <span className="track-artist ellipsis">{artistNames(track)}</span>

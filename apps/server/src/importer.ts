@@ -36,7 +36,7 @@ async function officialAudio(catalog: Catalog, entry: Track): Promise<Track | nu
   try {
     return pickOfficialAudio(entry, await catalog.searchSongs(swapQuery(entry)));
   } catch (e) {
-    console.warn(`no swap search for ${entry.videoId}:`, (e as Error).message);
+    console.warn(`no swap search for ${entry.id}:`, (e as Error).message);
     return null;
   }
 }

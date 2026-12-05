@@ -6,7 +6,7 @@ import type {
   PlaylistSummary,
   SavedTrack,
   Track,
-  VideoId,
+  TrackId,
 } from "@looptone/core";
 import {
   createContext,
@@ -57,10 +57,10 @@ export type Library = {
   state: LibraryState;
   /** Load the library again after it failed to load. */
   reload: () => void;
-  isLiked: (id: VideoId) => boolean;
+  isLiked: (id: TrackId) => boolean;
   toggleLike: (track: Track) => void;
   /** The playlists a song is in, in sidebar order. */
-  playlistsWith: (id: VideoId) => readonly PlaylistSummary[];
+  playlistsWith: (id: TrackId) => readonly PlaylistSummary[];
   loadPlaylist: (id: PlaylistId) => Promise<PlaylistLoad>;
   /** Make a playlist; the server names it. Null when it could not be made. */
   createPlaylist: (tracks?: readonly Track[]) => Promise<Playlist | null>;
@@ -127,21 +127,21 @@ function useLibraryStore(notify: Notify): Library {
     setAttempt((n) => n + 1);
   }, []);
 
-  const liked = useMemo(() => new Set(state.likes.map((l) => l.track.videoId)), [state.likes]);
+  const liked = useMemo(() => new Set(state.likes.map((l) => l.track.id)), [state.likes]);
 
   const like = useCallback(
     (track: Track, likedAt?: number) => {
       const saved: SavedTrack = { track, addedAt: likedAt ?? Date.now() };
       dispatch({ type: "like", saved });
       writes
-        .run(`like:${track.videoId}`, () =>
+        .run(`like:${track.id}`, () =>
           putLike(likedAt === undefined ? { track } : { track, likedAt }),
         )
         .then((r) => {
           if (!r.last) return;
           if (r.ok) dispatch({ type: "like", saved: r.value });
           else {
-            dispatch({ type: "unlike", videoId: track.videoId });
+            dispatch({ type: "unlike", trackId: track.id });
             notify(`Couldn't add "${track.title}" to Liked songs. ${OFFLINE}`, "error");
           }
         });
@@ -152,13 +152,13 @@ function useLibraryStore(notify: Notify): Library {
   const unlike = useCallback(
     (saved: SavedTrack) => {
       const { track } = saved;
-      dispatch({ type: "unlike", videoId: track.videoId });
+      dispatch({ type: "unlike", trackId: track.id });
       notify(`Removed "${track.title}" from Liked songs`, "info", {
         label: "Undo",
         run: () => like(track, saved.addedAt),
       });
       writes
-        .run(`like:${track.videoId}`, () => deleteLike(track.videoId))
+        .run(`like:${track.id}`, () => deleteLike(track.id))
         .then((r) => {
           if (!r.last || r.ok) return;
           dispatch({ type: "like", saved });
@@ -170,7 +170,7 @@ function useLibraryStore(notify: Notify): Library {
 
   const toggleLike = useCallback(
     (track: Track) => {
-      const saved = latest.current.likes.find((l) => l.track.videoId === track.videoId);
+      const saved = latest.current.likes.find((l) => l.track.id === track.id);
       if (saved) unlike(saved);
       else {
         like(track);
@@ -289,7 +289,7 @@ function useLibraryStore(notify: Notify): Library {
     (id: PlaylistId, tracks: readonly Track[], options: AddOptions = {}) => {
       const p = findPlaylist(latest.current, id);
       if (!p) return;
-      const fresh = tracks.filter((t) => !p.trackIds.includes(t.videoId));
+      const fresh = tracks.filter((t) => !p.trackIds.includes(t.id));
       if (fresh.length === 0) {
         if (!options.quiet)
           notify(`${quoted(tracks)} ${tracks.length === 1 ? "is" : "are"} already in ${p.name}`);
@@ -320,15 +320,15 @@ function useLibraryStore(notify: Notify): Library {
   const removeFromPlaylist = useCallback(
     (id: PlaylistId, track: Track) => {
       const p = findPlaylist(latest.current, id);
-      const position = p ? p.trackIds.indexOf(track.videoId) : -1;
+      const position = p ? p.trackIds.indexOf(track.id) : -1;
       if (!p || position < 0) return;
       const addedAt = latest.current.details
         .get(id)
-        ?.tracks.find((t) => t.track.videoId === track.videoId)?.addedAt;
+        ?.tracks.find((t) => t.track.id === track.id)?.addedAt;
       editPlaylist(
         id,
-        { kind: "remove", position, videoId: track.videoId },
-        () => deleteTrack(id, position, track.videoId),
+        { kind: "remove", position, trackId: track.id },
+        () => deleteTrack(id, position, track.id),
         `Couldn't remove "${track.title}" from ${p.name}.`,
       );
       notify(`Removed "${track.title}" from ${p.name}`, "info", {
@@ -347,12 +347,12 @@ function useLibraryStore(notify: Notify): Library {
   const moveInPlaylist = useCallback(
     (id: PlaylistId, from: number, to: number) => {
       const p = findPlaylist(latest.current, id);
-      const videoId = p?.trackIds[from];
-      if (!p || !videoId || from === to || to < 0 || to >= p.trackIds.length) return;
+      const trackId = p?.trackIds[from];
+      if (!p || !trackId || from === to || to < 0 || to >= p.trackIds.length) return;
       editPlaylist(
         id,
-        { kind: "move", from, to, videoId },
-        () => patchTrack(id, from, { to, videoId }),
+        { kind: "move", from, to, trackId },
+        () => patchTrack(id, from, { to, trackId }),
         `Couldn't move the song in ${p.name}.`,
       );
     },
@@ -365,9 +365,9 @@ function useLibraryStore(notify: Notify): Library {
     () => ({
       state,
       reload,
-      isLiked: (id: VideoId) => liked.has(id),
+      isLiked: (id: TrackId) => liked.has(id),
       toggleLike,
-      playlistsWith: (id: VideoId) => membership.get(id) ?? [],
+      playlistsWith: (id: TrackId) => membership.get(id) ?? [],
       loadPlaylist,
       createPlaylist,
       importPlaylist,

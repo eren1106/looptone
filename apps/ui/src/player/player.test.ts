@@ -1,5 +1,5 @@
 import { describe, expect, spyOn, test } from "bun:test";
-import { current, type Track, type VideoId } from "@looptone/core";
+import { current, type Track, type TrackId } from "@looptone/core";
 import {
   initialPlayer,
   MAX_FAILURES,
@@ -10,7 +10,7 @@ import {
 } from "./player";
 
 const track = (name: string): Track => ({
-  videoId: name.padEnd(11, "_") as VideoId,
+  id: name.padEnd(11, "_") as TrackId,
   title: name,
   artists: [{ id: "", name: "Test Artist" }],
   durationMs: 200_000,

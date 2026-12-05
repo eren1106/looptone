@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import type { Track, VideoId } from "@looptone/core";
+import type { Track, TrackId } from "@looptone/core";
 import {
   artistNames,
   formatAgo,
@@ -29,7 +29,7 @@ test("an unknown length shows as nothing", () => {
 
 test("artistNames joins every artist", () => {
   const track: Track = {
-    videoId: "aaaaaaaaaaa" as VideoId,
+    id: "aaaaaaaaaaa" as TrackId,
     title: "Song",
     artists: [
       { id: "1", name: "First Artist" },

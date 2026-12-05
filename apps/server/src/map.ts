@@ -64,7 +64,7 @@ export function toTrack(node: Node, fallback: Partial<Track> = {}): Track | null
       ? { id: node.album.id, name: node.album.name }
       : fallback.album;
   return {
-    videoId,
+    id: videoId,
     title: text(node.title) || node.name || "",
     artists: artists.length ? artists : (fallback.artists ?? []),
     ...(album ? { album } : {}),
@@ -132,7 +132,7 @@ export function fromFlatPlaylist(json: unknown): YoutubePlaylist {
     );
     return [
       {
-        videoId,
+        id: videoId,
         title,
         artists: name ? [{ id: str(e.channel_id), name }] : [],
         durationMs: Math.round(seconds * 1000),

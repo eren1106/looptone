@@ -34,7 +34,7 @@ export function ResumeCard({ player }: { player: Player }) {
 
   return (
     <div className="resume">
-      <Cover src={track.artworkUrl} seed={track.videoId} size={88} radius={8} />
+      <Cover src={track.artworkUrl} seed={track.id} size={88} radius={8} />
       <div className="resume-text">
         <span className="resume-label">
           {playing ? "Now playing" : "Pick up where you left off"}

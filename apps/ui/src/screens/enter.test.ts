@@ -1,10 +1,10 @@
 import { describe, expect, test } from "bun:test";
-import type { SearchResults, Track, VideoId } from "@looptone/core";
+import type { SearchResults, Track, TrackId } from "@looptone/core";
 import { initialPlayer, playerReducer, queueView } from "../player/player";
 import { enterAction } from "./enter";
 
 const track = (title: string): Track => ({
-  videoId: title.padEnd(11, "_") as VideoId,
+  id: title.padEnd(11, "_") as TrackId,
   title,
   artists: [{ id: "", name: "Test Artist" }],
   durationMs: 0,

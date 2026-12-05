@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { moveItem, type Track, type VideoId } from "@looptone/core";
+import { moveItem, type Track, type TrackId } from "@looptone/core";
 import { dropIndex, isQueued } from "./order";
 
 const rows = ["a", "b", "c", "d"];
@@ -24,7 +24,7 @@ test("dropping a row on itself or next to its own slot changes nothing", () => {
   expect(dropIndex(1, 2, false)).toBe(1);
 });
 
-const song = (id: string) => ({ videoId: id.padEnd(11, "_") as VideoId }) as Track;
+const song = (id: string) => ({ id: id.padEnd(11, "_") as TrackId }) as Track;
 
 test("a list is queued only when the queue holds exactly its songs in order", () => {
   const list = [song("a"), song("b")];

@@ -1,4 +1,4 @@
-import type { SavedTrack, Track, VideoId } from "@looptone/core";
+import type { SavedTrack, Track, TrackId } from "@looptone/core";
 import { type DragEvent, type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
 import { artistNames, formatAgo, formatDuration } from "../format";
 import { matchesSong } from "../library/find";
@@ -12,7 +12,7 @@ type Props = {
   /** The list's accessible name. */
   label: string;
   rows: readonly SavedTrack[];
-  nowPlaying: VideoId | null;
+  nowPlaying: TrackId | null;
   /** Play the whole list from this row. */
   onPlay: (index: number) => void;
   /** A playlist's minus button. Liked songs have none: their heart removes them. */
@@ -36,7 +36,7 @@ export function SongTable(props: Props) {
   const [drag, setDrag] = useState<Drag | null>(null);
   const [announcement, setAnnouncement] = useState("");
   /** The song whose grip gets focus back once a keyboard move has re-rendered the rows. */
-  const [focusId, setFocusId] = useState<VideoId | null>(null);
+  const [focusId, setFocusId] = useState<TrackId | null>(null);
   const list = useRef<HTMLOListElement>(null);
   const keysHint = useId();
   const now = Date.now();
@@ -59,7 +59,7 @@ export function SongTable(props: Props) {
     setAnnouncement(`Moved "${track.title}" to position ${to + 1} of ${rows.length}`);
   };
 
-  const onGripKey = (e: KeyboardEvent<HTMLButtonElement>, index: number, id: VideoId) => {
+  const onGripKey = (e: KeyboardEvent<HTMLButtonElement>, index: number, id: TrackId) => {
     const to = {
       ArrowUp: index - 1,
       ArrowDown: index + 1,
@@ -108,10 +108,10 @@ export function SongTable(props: Props) {
       <ol ref={list} className="song-list">
         {shown.map(({ row, index }) => {
           const { track } = row;
-          const active = track.videoId === nowPlaying;
+          const active = track.id === nowPlaying;
           return (
             <li
-              key={track.videoId}
+              key={track.id}
               className={`song-grid song-row${drag?.from === index ? " dragging" : ""}${dropLine(index)}`}
               draggable={movable}
               onDragStart={(e) => {
@@ -136,17 +136,17 @@ export function SongTable(props: Props) {
                   <button
                     type="button"
                     className="grip"
-                    data-grip={track.videoId}
+                    data-grip={track.id}
                     aria-label={`Move ${track.title}, position ${index + 1} of ${rows.length}`}
                     aria-describedby={keysHint}
-                    onKeyDown={(e) => onGripKey(e, index, track.videoId)}
+                    onKeyDown={(e) => onGripKey(e, index, track.id)}
                   >
                     <GripIcon />
                   </button>
                 )}
               </span>
               <span className="song-title">
-                <Cover src={track.artworkUrl} seed={track.videoId} size={40} radius={4} />
+                <Cover src={track.artworkUrl} seed={track.id} size={40} radius={4} />
                 <span className="track-text">
                   <span className={`track-title ellipsis${active ? " active" : ""}`}>
                     {track.title}

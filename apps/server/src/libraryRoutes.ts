@@ -5,9 +5,9 @@ import {
   type PlayReport,
   parseListId,
   parseTrack,
-  parseVideoId,
+  parseTrackId,
   type Track,
-  type VideoId,
+  type TrackId,
 } from "@looptone/core";
 import { type Context, Hono } from "hono";
 import type { Edit, Library } from "./library";
@@ -62,7 +62,7 @@ const playlistParam = (c: Context): PlaylistId | null => {
   return id && PLAYLIST_ID.test(id) ? (id as PlaylistId) : null;
 };
 
-const videoParam = (c: Context): VideoId | null => parseVideoId(c.req.param("id") ?? "");
+const trackParam = (c: Context): TrackId | null => parseTrackId(c.req.param("id") ?? "");
 
 const answer = (c: Context, edit: Edit) => {
   if (edit.ok) return c.json(edit.playlist);
@@ -77,10 +77,10 @@ export function libraryRoutes(library: Library): Hono {
   api.get("/likes", (c) => c.json(library.likes()));
 
   api.put("/likes/:id", async (c) => {
-    const videoId = videoParam(c);
+    const trackId = trackParam(c);
     const input = await body(c);
     const track = isRecord(input) ? parseTrack(input.track) : null;
-    if (!videoId || !track || track.videoId !== videoId) return bad(c, "song");
+    if (!trackId || !track || track.id !== trackId) return bad(c, "song");
     const likedAt =
       isRecord(input) && input.likedAt !== undefined ? parseCount(input.likedAt) : undefined;
     if (likedAt === null) return bad(c, "likedAt");
@@ -88,9 +88,9 @@ export function libraryRoutes(library: Library): Hono {
   });
 
   api.delete("/likes/:id", (c) => {
-    const videoId = videoParam(c);
-    if (!videoId) return bad(c, "video id");
-    library.unlike(videoId);
+    const trackId = trackParam(c);
+    if (!trackId) return bad(c, "track id");
+    library.unlike(trackId);
     return c.body(null, 204);
   });
 
@@ -159,11 +159,11 @@ export function libraryRoutes(library: Library): Hono {
   api.delete("/playlists/:id/tracks/:position", (c) => {
     const id = playlistParam(c);
     const position = parseIndex(c.req.param("position"));
-    const videoId = parseVideoId(c.req.query("videoId") ?? "");
+    const trackId = parseTrackId(c.req.query("trackId") ?? "");
     if (!id) return bad(c, "playlist id");
     if (position === null) return bad(c, "position");
-    if (!videoId) return bad(c, "video id");
-    return answer(c, library.removeTrack(id, position, videoId));
+    if (!trackId) return bad(c, "track id");
+    return answer(c, library.removeTrack(id, position, trackId));
   });
 
   api.patch("/playlists/:id/tracks/:position", async (c) => {
@@ -171,12 +171,12 @@ export function libraryRoutes(library: Library): Hono {
     const from = parseIndex(c.req.param("position"));
     const input = await body(c);
     const to = isRecord(input) ? parseCount(input.to) : null;
-    const videoId =
-      isRecord(input) && typeof input.videoId === "string" ? parseVideoId(input.videoId) : null;
+    const trackId =
+      isRecord(input) && typeof input.trackId === "string" ? parseTrackId(input.trackId) : null;
     if (!id) return bad(c, "playlist id");
     if (from === null || to === null) return bad(c, "position");
-    if (!videoId) return bad(c, "video id");
-    return answer(c, library.moveTrack(id, from, to, videoId));
+    if (!trackId) return bad(c, "track id");
+    return answer(c, library.moveTrack(id, from, to, trackId));
   });
 
   api.put("/plays/:id", async (c) => {

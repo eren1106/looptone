@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import type { SearchResults, Track, VideoId } from "@looptone/core";
+import type { SearchResults, Track, TrackId, VideoId } from "@looptone/core";
 import { createApp } from "./app";
 import type { Catalog } from "./catalog";
 import { openDatabase } from "./db";
@@ -7,7 +7,7 @@ import { createLibrary } from "./library";
 import { createStreams } from "./streams";
 
 const song = (id: string): Track => ({
-  videoId: id as VideoId,
+  id: id as VideoId,
   title: "Mock Song",
   artists: [],
   durationMs: 1000,
@@ -56,7 +56,7 @@ test("search needs a query and returns songs and artists", async () => {
   const { app } = setup();
   expect((await app.request("/api/search")).status).toBe(400);
   const body = (await (await app.request("/api/search?q=mock")).json()) as SearchResults;
-  expect(body.songs[0]?.videoId).toBe("jNQXAC9IVRw" as VideoId);
+  expect(body.songs[0]?.id).toBe("jNQXAC9IVRw" as TrackId);
   expect(body.artists[0]?.name).toBe("mock");
 });
 
@@ -64,7 +64,7 @@ test("up next rejects a bad video id", async () => {
   const { app } = setup();
   expect((await app.request("/api/up-next/bad")).status).toBe(400);
   const next = (await (await app.request("/api/up-next/jNQXAC9IVRw")).json()) as Track[];
-  expect(next[0]?.videoId).toBe("De6HUC8iR58" as VideoId);
+  expect(next[0]?.id).toBe("De6HUC8iR58" as TrackId);
 });
 
 test("the stream proxy forwards Range, retries a refused URL once, and passes only playback headers", async () => {

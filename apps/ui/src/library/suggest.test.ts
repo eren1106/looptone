@@ -1,23 +1,23 @@
 import { expect, test } from "bun:test";
-import type { Track, VideoId } from "@looptone/core";
+import type { Track, TrackId } from "@looptone/core";
 import { suggestions } from "./suggest";
 
 const song = (n: number) =>
-  ({ videoId: `video_${String(n).padStart(5, "0")}` as VideoId, title: `Mock Song ${n}` }) as Track;
+  ({ id: `video_${String(n).padStart(5, "0")}` as TrackId, title: `Mock Song ${n}` }) as Track;
 const songs = (...ns: number[]) => ns.map(song);
 
 test("recent plays come first, then liked songs, each song once", () => {
   const rows = suggestions(songs(1, 2), songs(2, 3), new Set());
-  expect(rows.map((r) => [r.track.videoId, r.why])).toEqual([
-    [song(1).videoId, "Played recently"],
-    [song(2).videoId, "Played recently"],
-    [song(3).videoId, "In your liked songs"],
+  expect(rows.map((r) => [r.track.id, r.why])).toEqual([
+    [song(1).id, "Played recently"],
+    [song(2).id, "Played recently"],
+    [song(3).id, "In your liked songs"],
   ]);
 });
 
 test("songs already in the playlist are not suggested", () => {
-  const rows = suggestions(songs(1, 2), songs(3), new Set([song(2).videoId, song(3).videoId]));
-  expect(rows.map((r) => r.track.videoId)).toEqual([song(1).videoId]);
+  const rows = suggestions(songs(1, 2), songs(3), new Set([song(2).id, song(3).id]));
+  expect(rows.map((r) => r.track.id)).toEqual([song(1).id]);
 });
 
 test("at most eight songs are suggested", () => {

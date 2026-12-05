@@ -89,11 +89,11 @@ export function AddSongs({ playlist }: { playlist: PlaylistSummary }) {
       ) : (
         <ul className="add-list">
           {rows.map(({ track, why }) => {
-            const added = have.has(track.videoId);
+            const added = have.has(track.id);
             return (
-              <li key={track.videoId} className="add-row">
+              <li key={track.id} className="add-row">
                 <span className="song-title">
-                  <Cover src={track.artworkUrl} seed={track.videoId} size={44} radius={4} />
+                  <Cover src={track.artworkUrl} seed={track.id} size={44} radius={4} />
                   <span className="track-text">
                     <span className="track-title ellipsis">{track.title}</span>
                     <span className="track-artist ellipsis">{artistNames(track)}</span>

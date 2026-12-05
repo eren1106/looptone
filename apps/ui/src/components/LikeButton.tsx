@@ -5,7 +5,7 @@ import { HeartIcon } from "./Icons";
 /** The heart: red and filled when the song is in Liked songs. */
 export function LikeButton({ track }: { track: Track }) {
   const { isLiked, toggleLike } = useLibrary();
-  const liked = isLiked(track.videoId);
+  const liked = isLiked(track.id);
   return (
     <button
       type="button"

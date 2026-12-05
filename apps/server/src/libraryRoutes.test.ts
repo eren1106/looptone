@@ -16,7 +16,7 @@ import { createLibrary } from "./library";
 import { createStreams } from "./streams";
 
 const song = (n: number): Track => ({
-  videoId: `video_${String(n).padStart(5, "0")}` as VideoId,
+  id: `video_${String(n).padStart(5, "0")}` as VideoId,
   title: `Mock Song ${n}`,
   artists: [{ id: `UC${n}`, name: `Mock Artist ${n}` }],
   durationMs: n * 1000,
@@ -54,18 +54,18 @@ const create = (json: ReturnType<typeof setup>["json"], tracks: Track[] = [], na
 describe("likes", () => {
   test("liking, listing and unliking a song", async () => {
     const { call, json } = setup();
-    const liked = await json<SavedTrack>("PUT", `/api/likes/${song(1).videoId}`, {
+    const liked = await json<SavedTrack>("PUT", `/api/likes/${song(1).id}`, {
       track: song(1),
     });
     expect(liked.track).toEqual(song(1));
     expect((await json<SavedTrack[]>("GET", "/api/likes")).map((l) => l.track)).toEqual([song(1)]);
-    expect((await call("DELETE", `/api/likes/${song(1).videoId}`)).status).toBe(204);
+    expect((await call("DELETE", `/api/likes/${song(1).id}`)).status).toBe(204);
     expect(await json<SavedTrack[]>("GET", "/api/likes")).toEqual([]);
   });
 
   test("an undo can restore the date a song was liked", async () => {
     const { json } = setup();
-    const liked = await json<SavedTrack>("PUT", `/api/likes/${song(1).videoId}`, {
+    const liked = await json<SavedTrack>("PUT", `/api/likes/${song(1).id}`, {
       track: song(1),
       likedAt: 1234,
     });
@@ -74,7 +74,7 @@ describe("likes", () => {
 
   test("a like is refused when the body is not a song or names another song", async () => {
     const { call } = setup();
-    const path = `/api/likes/${song(1).videoId}`;
+    const path = `/api/likes/${song(1).id}`;
     expect((await call("PUT", path, { track: song(2) })).status).toBe(400);
     expect((await call("PUT", path, { track: { ...song(1), kind: "remix" } })).status).toBe(400);
     expect((await call("PUT", path, { track: song(1), likedAt: -1 })).status).toBe(400);
@@ -94,7 +94,7 @@ describe("playlists", () => {
     const [newest] = await json<PlaylistSummary[]>("GET", "/api/playlists");
     expect(newest).toMatchObject({
       name: "Road trip",
-      trackIds: [song(1).videoId, song(2).videoId],
+      trackIds: [song(1).id, song(2).id],
       durationMs: 3000,
       covers: [song(1).artworkUrl, song(2).artworkUrl],
     });
@@ -111,9 +111,7 @@ describe("playlists", () => {
     const { call } = setup();
     expect((await call("POST", "/api/playlists", { name: 7 })).status).toBe(400);
     expect((await call("POST", "/api/playlists", { name: "x".repeat(201) })).status).toBe(400);
-    expect((await call("POST", "/api/playlists", { tracks: [{ videoId: "bad" }] })).status).toBe(
-      400,
-    );
+    expect((await call("POST", "/api/playlists", { tracks: [{ id: "bad" }] })).status).toBe(400);
     expect((await call("POST", "/api/playlists", [])).status).toBe(400);
   });
 
@@ -139,13 +137,13 @@ describe("playlists", () => {
     const { id } = await create(json, [song(1)]);
     const path = `/api/playlists/${id}/tracks`;
     const added = await json<Playlist>("POST", path, { tracks: [song(1), song(3)] });
-    expect(added.trackIds).toEqual([song(1).videoId, song(3).videoId]);
+    expect(added.trackIds).toEqual([song(1).id, song(3).id]);
     const inserted = await json<Playlist>("POST", path, {
       tracks: [song(2)],
       position: 1,
       addedAt: 99,
     });
-    expect(inserted.trackIds).toEqual([song(1).videoId, song(2).videoId, song(3).videoId]);
+    expect(inserted.trackIds).toEqual([song(1).id, song(2).id, song(3).id]);
     expect(inserted.tracks[1]?.addedAt).toBe(99);
     expect((await call("POST", path, { tracks: [song(4)], position: -1 })).status).toBe(400);
     expect((await call("POST", path, { tracks: "x" })).status).toBe(400);
@@ -156,22 +154,22 @@ describe("playlists", () => {
     const { call, json } = setup();
     const { id } = await create(json, [song(1), song(2)]);
     const base = `/api/playlists/${id}/tracks`;
-    expect((await call("DELETE", `${base}/0?videoId=${song(2).videoId}`)).status).toBe(409);
+    expect((await call("DELETE", `${base}/0?trackId=${song(2).id}`)).status).toBe(409);
     expect((await call("DELETE", `${base}/0`)).status).toBe(400);
-    expect((await call("DELETE", `${base}/x?videoId=${song(1).videoId}`)).status).toBe(400);
-    const left = await json<Playlist>("DELETE", `${base}/0?videoId=${song(1).videoId}`);
-    expect(left.trackIds).toEqual([song(2).videoId]);
+    expect((await call("DELETE", `${base}/x?trackId=${song(1).id}`)).status).toBe(400);
+    const left = await json<Playlist>("DELETE", `${base}/0?trackId=${song(1).id}`);
+    expect(left.trackIds).toEqual([song(2).id]);
   });
 
   test("moving a song needs the song's id and answers 409 when the playlist changed", async () => {
     const { call, json } = setup();
     const { id } = await create(json, [song(1), song(2), song(3)]);
     const path = `/api/playlists/${id}/tracks/0`;
-    expect((await call("PATCH", path, { to: 2, videoId: song(2).videoId })).status).toBe(409);
-    expect((await call("PATCH", path, { to: 9, videoId: song(1).videoId })).status).toBe(409);
-    expect((await call("PATCH", path, { to: 1.5, videoId: song(1).videoId })).status).toBe(400);
-    const moved = await json<Playlist>("PATCH", path, { to: 2, videoId: song(1).videoId });
-    expect(moved.trackIds).toEqual([song(2).videoId, song(3).videoId, song(1).videoId]);
+    expect((await call("PATCH", path, { to: 2, trackId: song(2).id })).status).toBe(409);
+    expect((await call("PATCH", path, { to: 9, trackId: song(1).id })).status).toBe(409);
+    expect((await call("PATCH", path, { to: 1.5, trackId: song(1).id })).status).toBe(400);
+    const moved = await json<Playlist>("PATCH", path, { to: 2, trackId: song(1).id });
+    expect(moved.trackIds).toEqual([song(2).id, song(3).id, song(1).id]);
   });
 });
 
@@ -208,12 +206,12 @@ describe("plays", () => {
     for (const [i, n] of [1, 2, 1].entries())
       await call("PUT", `/api/plays/play-000${i}`, report(n, (i + 1) * 1_700_000_000_000));
     const first = await json<HistoryPage>("GET", "/api/history?limit=2");
-    expect(first.entries.map((e) => e.track.videoId)).toEqual([song(1).videoId, song(2).videoId]);
+    expect(first.entries.map((e) => e.track.id)).toEqual([song(1).id, song(2).id]);
     const rest = await json<HistoryPage>("GET", `/api/history?limit=2&before=${first.next}`);
     expect(rest.entries.map((e) => e.id)).toEqual(["play-0000"]);
     expect(rest.next).toBeNull();
     const recent = await json<Track[]>("GET", "/api/recent?limit=6");
-    expect(recent.map((t) => t.videoId)).toEqual([song(1).videoId, song(2).videoId]);
+    expect(recent.map((t) => t.id)).toEqual([song(1).id, song(2).id]);
   });
 
   test("a bad play id, report or page is refused", async () => {

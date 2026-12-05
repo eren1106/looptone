@@ -1,4 +1,4 @@
-import type { Playlist, PlaylistId, VideoId } from "@looptone/core";
+import type { Playlist, PlaylistId, TrackId } from "@looptone/core";
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { AddSongs } from "../components/AddSongs";
 import { ConfirmDialog } from "../components/ConfirmDialog";
@@ -18,7 +18,7 @@ const MAX_NAME = 200;
 /** How long the new-playlist name waits after the last key before it is saved. */
 const SAVE_NAME_MS = 500;
 
-type Props = { id: PlaylistId; fresh: boolean; player: Player; nowPlaying: VideoId | null };
+type Props = { id: PlaylistId; fresh: boolean; player: Player; nowPlaying: TrackId | null };
 
 export function PlaylistScreen({ id, fresh, player, nowPlaying }: Props) {
   const { state, loadPlaylist } = useLibrary();
@@ -59,7 +59,7 @@ export function PlaylistScreen({ id, fresh, player, nowPlaying }: Props) {
   return <Loading />;
 }
 
-type ViewProps = { playlist: Playlist; fresh: boolean; player: Player; nowPlaying: VideoId | null };
+type ViewProps = { playlist: Playlist; fresh: boolean; player: Player; nowPlaying: TrackId | null };
 
 function PlaylistView({ playlist, fresh, player, nowPlaying }: ViewProps) {
   const library = useLibrary();

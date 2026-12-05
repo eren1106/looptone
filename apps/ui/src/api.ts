@@ -19,6 +19,7 @@ import {
   type SavedTrack,
   type SearchResults,
   type Track,
+  type TrackId,
   type VideoId,
 } from "@looptone/core";
 
@@ -128,7 +129,7 @@ export function getCharts(): Promise<Charts> {
 export const getArtist = (id: string) => get<Artist>(`/api/artist/${encodeURIComponent(id)}`);
 export const getAlbum = (id: string) => get<Album>(`/api/album/${encodeURIComponent(id)}`);
 export const getUpNext = (id: VideoId) => get<Track[]>(`/api/up-next/${id}`);
-export const streamUrl = (id: VideoId) => `/stream/${id}`;
+export const streamUrl = (id: TrackId) => `/stream/${id}`;
 
 /** Ask the server to get stream URLs ahead of time. Fire and forget. */
 export function prefetch(ids: readonly VideoId[]): void {
@@ -156,9 +157,8 @@ export function putPlay(id: string, report: PlayReport, keepalive = false): void
 export const getLastPlay = () => get<LastPlay | null>("/api/plays/last");
 
 export const getLikes = () => get<SavedTrack[]>("/api/likes");
-export const putLike = (like: Like) =>
-  send<SavedTrack>("PUT", `/api/likes/${like.track.videoId}`, like);
-export const deleteLike = (id: VideoId) => send<void>("DELETE", `/api/likes/${id}`);
+export const putLike = (like: Like) => send<SavedTrack>("PUT", `/api/likes/${like.track.id}`, like);
+export const deleteLike = (id: TrackId) => send<void>("DELETE", `/api/likes/${id}`);
 export const getRecent = (limit: number) => get<Track[]>(`/api/recent?limit=${limit}`);
 
 export const getPlaylists = () => get<PlaylistSummary[]>("/api/playlists");
@@ -180,7 +180,7 @@ export const patchPlaylist = (id: PlaylistId, name: string) =>
 export const deletePlaylist = (id: PlaylistId) => send<void>("DELETE", `/api/playlists/${id}`);
 export const postTracks = (id: PlaylistId, add: AddTracks) =>
   send<Playlist>("POST", `/api/playlists/${id}/tracks`, add);
-export const deleteTrack = (id: PlaylistId, position: number, videoId: VideoId) =>
-  send<Playlist>("DELETE", `/api/playlists/${id}/tracks/${position}?videoId=${videoId}`);
+export const deleteTrack = (id: PlaylistId, position: number, trackId: TrackId) =>
+  send<Playlist>("DELETE", `/api/playlists/${id}/tracks/${position}?trackId=${trackId}`);
 export const patchTrack = (id: PlaylistId, from: number, move: MoveTrack) =>
   send<Playlist>("PATCH", `/api/playlists/${id}/tracks/${from}`, move);

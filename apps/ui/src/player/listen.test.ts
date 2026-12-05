@@ -1,9 +1,9 @@
 import { expect, test } from "bun:test";
-import type { Track, VideoId } from "@looptone/core";
+import type { Track, TrackId } from "@looptone/core";
 import { finished, heard, type Listen, newListenId, seeked, startListen, toReport } from "./listen";
 
 const song: Track = {
-  videoId: "aaaaaaaaaaa" as VideoId,
+  id: "aaaaaaaaaaa" as TrackId,
   title: "Mock Song",
   artists: [{ id: "", name: "Mock Artist" }],
   durationMs: 200_000,

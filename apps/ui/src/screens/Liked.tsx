@@ -1,4 +1,4 @@
-import type { VideoId } from "@looptone/core";
+import type { TrackId } from "@looptone/core";
 import { useState } from "react";
 import { FindBox } from "../components/FindBox";
 import { ListPlayButton, ShufflePlayButton } from "../components/ListActions";
@@ -10,7 +10,7 @@ import { LIKED_NAME } from "../library/arrange";
 import { useLibrary } from "../library/useLibrary";
 import type { Player } from "../player/usePlayer";
 
-type Props = { player: Player; nowPlaying: VideoId | null };
+type Props = { player: Player; nowPlaying: TrackId | null };
 
 /** Every liked song, newest first. The heart on a row removes it, with Undo. */
 export function LikedScreen({ player, nowPlaying }: Props) {

@@ -21,7 +21,7 @@ import {
 import type { Track, VideoId } from "./types";
 
 const track = (id: string): Track => ({
-  videoId: id.padEnd(11, "x") as VideoId,
+  id: id.padEnd(11, "x") as VideoId,
   title: id,
   artists: [{ id: "a", name: "Mock Artist" }],
   durationMs: 180_000,

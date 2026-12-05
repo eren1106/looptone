@@ -56,7 +56,7 @@ export const songKey = (track: Track): string =>
   `${normalize(artistNames(track))}|${normalize(track.title)}`;
 
 /**
- * Keep the first of each song, in order: a song is the same video id, or the same artists and
+ * Keep the first of each song, in order: a song is the same id, or the same artists and
  * title. `track` picks the song out of each item.
  */
 export function mergeDuplicates<T>(
@@ -66,7 +66,7 @@ export function mergeDuplicates<T>(
   const seen = new Set<string>();
   const kept = items.filter((item) => {
     const t = track(item);
-    const keys = [t.videoId, ...(normalize(t.title) ? [songKey(t)] : [])];
+    const keys = [t.id, ...(normalize(t.title) ? [songKey(t)] : [])];
     if (keys.some((k) => seen.has(k))) return false;
     for (const k of keys) seen.add(k);
     return true;
@@ -116,7 +116,7 @@ export function pickOfficialAudio(entry: Track, candidates: readonly Track[]): T
     candidates.find(
       (c) =>
         c.kind === "official-audio" &&
-        c.videoId !== entry.videoId &&
+        c.id !== entry.id &&
         lengthMatches(c.durationMs, entry.durationMs) &&
         versionWords(c.title).join() === versions &&
         hasWords(entryWords, normalize(versions ? c.title : coreTitle(c.title))) &&

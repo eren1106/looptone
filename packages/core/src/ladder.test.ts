@@ -11,7 +11,7 @@ import type { Track, VideoId } from "./types";
 
 let next = 0;
 const track = (extra: Partial<Track> = {}): Track => ({
-  videoId: `mock_${String(next++).padStart(6, "0")}` as VideoId,
+  id: `mock_${String(next++).padStart(6, "0")}` as VideoId,
   title: "Mock Song",
   artists: [{ id: "UCmock", name: "Mock Artist" }],
   durationMs: 200_000,

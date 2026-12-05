@@ -23,7 +23,7 @@ const HOME: Route = { name: "home" };
 export function App() {
   const [toast, notify, dismissToast] = useToast();
   const player = usePlayer(notify);
-  const nowPlaying = current(player.state.queue)?.videoId ?? null;
+  const nowPlaying = current(player.state.queue)?.id ?? null;
   const [queueOpen, setQueueOpen] = useState(true);
 
   /** A song has played on this device, ever. Until then the first-launch screen shows. */

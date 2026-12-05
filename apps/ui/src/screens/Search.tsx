@@ -4,7 +4,7 @@ import {
   problemText,
   type SearchResults,
   type Track,
-  type VideoId,
+  type TrackId,
   type YoutubeLink,
 } from "@looptone/core";
 import { type KeyboardEvent, useEffect, useRef } from "react";
@@ -33,7 +33,7 @@ type Props = {
   query: string;
   onQuery: (query: string) => void;
   focus: FocusRequest;
-  nowPlaying: VideoId | null;
+  nowPlaying: TrackId | null;
   dispatch: (action: PlayerAction) => void;
   onNavigate: (route: Route) => void;
   notify: Notify;
@@ -213,7 +213,7 @@ function SongFromLink({
   onPlay,
 }: {
   link: Extract<YoutubeLink, { kind: "song" }>;
-  nowPlaying: VideoId | null;
+  nowPlaying: TrackId | null;
   onPlay: (track: Track) => void;
 }) {
   const [song, retry] = useLoad(link.videoId, getSong);
@@ -265,7 +265,7 @@ function TopResult({
         {heading}
       </h2>
       <div className="top-card">
-        <Cover src={track.artworkUrl} seed={track.videoId} size={96} radius={8} />
+        <Cover src={track.artworkUrl} seed={track.id} size={96} radius={8} />
         <div className="top-card-row">
           <span className="track-text">
             <span className="top-title">{track.title}</span>

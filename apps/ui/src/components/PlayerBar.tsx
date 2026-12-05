@@ -49,7 +49,7 @@ export function PlayerBar({ player, queueOpen, onToggleQueue }: Props) {
       <div className="player-track">
         {track && (
           <>
-            <Cover src={track.artworkUrl} seed={track.videoId} size={56} />
+            <Cover src={track.artworkUrl} seed={track.id} size={56} />
             <span className="track-text">
               <span className="track-title ellipsis">{track.title}</span>
               <span className="track-artist ellipsis">{artistNames(track)}</span>

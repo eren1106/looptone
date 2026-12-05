@@ -14,6 +14,6 @@ export function isQueued(queued: readonly Track[], tracks: readonly Track[]): bo
   return (
     queued.length > 0 &&
     queued.length === tracks.length &&
-    queued.every((t, i) => t.videoId === tracks[i]?.videoId)
+    queued.every((t, i) => t.id === tracks[i]?.id)
   );
 }

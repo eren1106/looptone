@@ -7,7 +7,7 @@ import {
   type PlaylistSummary,
   removeAt,
   type SavedTrack,
-  type VideoId,
+  type TrackId,
 } from "@looptone/core";
 
 /** The library as the UI shows it: the server's copy, with the user's latest edits already applied. */
@@ -25,8 +25,8 @@ export type LibraryState = {
 export type PlaylistEdit =
   | { kind: "rename"; name: string }
   | { kind: "add"; tracks: readonly SavedTrack[]; position?: number }
-  | { kind: "remove"; position: number; videoId: VideoId }
-  | { kind: "move"; from: number; to: number; videoId: VideoId };
+  | { kind: "remove"; position: number; trackId: TrackId }
+  | { kind: "move"; from: number; to: number; trackId: TrackId };
 
 /** What a playlist looked like before an edit, to put back when the edit fails. */
 export type Snapshot = { summary?: PlaylistSummary; detail?: Playlist; index: number };
@@ -38,7 +38,7 @@ export type LibraryAction =
   | { type: "reloading" }
   /** Add or replace a liked song. Its date decides its place. */
   | { type: "like"; saved: SavedTrack }
-  | { type: "unlike"; videoId: VideoId }
+  | { type: "unlike"; trackId: TrackId }
   /** The server's copy of one playlist. A playlist not listed yet is new and goes first. */
   | { type: "playlist"; playlist: Playlist }
   | { type: "edit"; id: PlaylistId; edit: PlaylistEdit }
@@ -61,11 +61,11 @@ export function libraryReducer(s: LibraryState, a: LibraryAction): LibraryState 
     case "reloading":
       return { ...s, status: "loading" };
     case "like": {
-      const others = s.likes.filter((l) => l.track.videoId !== a.saved.track.videoId);
+      const others = s.likes.filter((l) => l.track.id !== a.saved.track.id);
       return { ...s, likes: [...others, a.saved].sort((x, y) => y.addedAt - x.addedAt) };
     }
     case "unlike":
-      return { ...s, likes: s.likes.filter((l) => l.track.videoId !== a.videoId) };
+      return { ...s, likes: s.likes.filter((l) => l.track.id !== a.trackId) };
     case "playlist": {
       const { tracks: _, ...summary } = a.playlist;
       const listed = s.playlists.some((p) => p.id === summary.id);
@@ -109,8 +109,8 @@ export function libraryReducer(s: LibraryState, a: LibraryAction): LibraryState 
 /** For each song, the playlists that hold it, in list order: the + button's check and label. */
 export function playlistsByTrack(
   playlists: readonly PlaylistSummary[],
-): ReadonlyMap<VideoId, readonly PlaylistSummary[]> {
-  const byTrack = new Map<VideoId, PlaylistSummary[]>();
+): ReadonlyMap<TrackId, readonly PlaylistSummary[]> {
+  const byTrack = new Map<TrackId, PlaylistSummary[]>();
   for (const p of playlists)
     for (const id of p.trackIds) {
       const list = byTrack.get(id);
@@ -140,12 +140,12 @@ function editList<T>(
     case "add":
       return insertNew(list, add, id, edit.position);
     case "remove":
-      return list[edit.position] !== undefined && id(list[edit.position] as T) === edit.videoId
+      return list[edit.position] !== undefined && id(list[edit.position] as T) === edit.trackId
         ? removeAt(list, edit.position)
         : [...list];
     case "move":
       return list[edit.from] !== undefined &&
-        id(list[edit.from] as T) === edit.videoId &&
+        id(list[edit.from] as T) === edit.trackId &&
         inRange(list, edit.to)
         ? moveItem(list, edit.from, edit.to)
         : [...list];
@@ -156,7 +156,7 @@ const addedTracks = (edit: PlaylistEdit) => (edit.kind === "add" ? edit.tracks :
 
 function editSummary(p: PlaylistSummary, edit: PlaylistEdit): PlaylistSummary {
   if (edit.kind === "rename") return { ...p, name: edit.name };
-  const added = addedTracks(edit).map((t) => t.track.videoId);
+  const added = addedTracks(edit).map((t) => t.track.id);
   return { ...p, trackIds: editList(p.trackIds, edit, added, (v) => v) };
 }
 
@@ -165,6 +165,6 @@ function editDetail(p: Playlist, edit: PlaylistEdit): Playlist {
   return {
     ...p,
     ...summary,
-    tracks: editList(p.tracks, edit, addedTracks(edit), (t) => t.track.videoId),
+    tracks: editList(p.tracks, edit, addedTracks(edit), (t) => t.track.id),
   };
 }

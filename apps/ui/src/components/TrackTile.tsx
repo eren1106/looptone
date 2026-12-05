@@ -16,7 +16,7 @@ export function TrackTile({ track, active, onPlay, variant }: Props) {
     >
       <Cover
         src={track.artworkUrl}
-        seed={track.videoId}
+        seed={track.id}
         size={variant === "home" ? 64 : 60}
         radius={0}
       />

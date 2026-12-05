@@ -158,7 +158,7 @@ export const youtubeMusic: Catalog = {
   async upNext(videoId) {
     const panel = await (await innertube()).music.getUpNext(videoId);
     // The first entry is the song itself.
-    return toTracks(panel.contents as unknown as Node[]).filter((t) => t.videoId !== videoId);
+    return toTracks(panel.contents as unknown as Node[]).filter((t) => t.id !== videoId);
   },
 
   /** youtubei.js reads YouTube Music's view of the playlist; yt-dlp is the fallback. */
@@ -176,7 +176,7 @@ export const youtubeMusic: Catalog = {
     try {
       const panel = await (await innertube()).music.getUpNext(videoId, false);
       const track = toTrack((panel.contents?.[0] ?? {}) as unknown as Node);
-      return track?.videoId === videoId ? track : null;
+      return track?.id === videoId ? track : null;
     } catch (e) {
       if (/queue was empty/i.test((e as Error).message)) return null;
       throw e;

@@ -17,7 +17,7 @@ test("a song maps to an official-audio track with its artists, album and length"
     },
   });
   expect(track).toEqual({
-    videoId: "kAw9xGI8vgk" as never,
+    id: "kAw9xGI8vgk" as never,
     title: "Mock Song",
     artists: [{ id: "UC1", name: "Mock Artist" }],
     album: { id: "MPREb_1", name: "Mock Album" },
@@ -91,7 +91,7 @@ test("a playlist page counts greyed-out rows and rows the header has but the pag
     [row("kAw9xGI8vgk", "Mock Song One"), greyed, row("jNQXAC9IVRw", "Mock Song Two")],
   );
   expect(playlist.name).toBe("Mock Mix");
-  expect(playlist.tracks.map((t) => [t.videoId, t.title, t.kind])).toEqual([
+  expect(playlist.tracks.map((t) => [t.id, t.title, t.kind])).toEqual([
     ["kAw9xGI8vgk", "Mock Song One", "music-video"],
     ["jNQXAC9IVRw", "Mock Song Two", "music-video"],
   ]);
@@ -124,7 +124,7 @@ test("yt-dlp's flat playlist maps to videos, and deleted or private entries coun
     name: "Mock Mix",
     tracks: [
       {
-        videoId: "kAw9xGI8vgk" as never,
+        id: "kAw9xGI8vgk" as never,
         title: "Mock Artist - Mock Song [Official Video]",
         artists: [{ id: "UC1", name: "Mock Artist" }],
         durationMs: 201_400,
@@ -132,7 +132,7 @@ test("yt-dlp's flat playlist maps to videos, and deleted or private entries coun
         kind: "music-video",
       },
       {
-        videoId: "dQw4w9WgXcQ" as never,
+        id: "dQw4w9WgXcQ" as never,
         title: "Mock Song Two",
         artists: [{ id: "", name: "Mock Uploader" }],
         durationMs: 90_000,

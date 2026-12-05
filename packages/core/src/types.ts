@@ -7,22 +7,52 @@ export function parseVideoId(value: string): VideoId | null {
   return VIDEO_ID.test(value) ? (value as VideoId) : null;
 }
 
+/** A song file in one of the user's music folders: "local:" and a hash of the file's path. */
+export type LocalId = string & { readonly brand: "LocalId" };
+
+export const LOCAL_PREFIX = "local:";
+const LOCAL_ID = /^local:[0-9a-f]{16}$/;
+
+/** Parse untrusted input into a LocalId. Returns null when the shape is wrong. */
+export function parseLocalId(value: string): LocalId | null {
+  return LOCAL_ID.test(value) ? (value as LocalId) : null;
+}
+
+/**
+ * Which song, from either source: a VideoId plays from YouTube (or from its download), a LocalId
+ * from a file on this computer. The two never collide: a video id has no colon.
+ */
+export type TrackId = VideoId | LocalId;
+
+/** Parse untrusted input into a TrackId. Returns null when it is neither shape. */
+export function parseTrackId(value: string): TrackId | null {
+  return parseVideoId(value) ?? parseLocalId(value);
+}
+
+export const isLocalId = (id: TrackId): id is LocalId => id.startsWith(LOCAL_PREFIX);
+
+/** The YouTube video a song plays from, or null for a local file. */
+export const videoIdOf = (id: TrackId): VideoId | null => (isLocalId(id) ? null : id);
+
+/** The upload a YouTube song comes from (see the source ladder), or "local-file" for a local song. */
 const TRACK_KINDS = [
   "official-audio",
   "official-lyric-video",
   "fan-lyric-video",
   "music-video",
   "live",
+  "local-file",
 ] as const;
 
 export type TrackKind = (typeof TRACK_KINDS)[number];
 
 export type Track = {
-  videoId: VideoId;
+  id: TrackId;
   title: string;
   artists: { id: string; name: string }[];
   album?: { id: string; name: string };
   durationMs: number;
+  /** A web URL, a path on the Looptone server (a local file's cover), or "" for none. */
   artworkUrl: string;
   kind: TrackKind;
 };
@@ -33,21 +63,24 @@ const isRecord = (v: unknown): v is Record<string, unknown> =>
 const isNamed = (v: unknown): v is { id: string; name: string } =>
   isRecord(v) && typeof v.id === "string" && typeof v.name === "string";
 
-const WEB_URL = /^https?:\/\//;
+/** A web URL, or a path on this server. Never "//host" or another scheme such as javascript:. */
+const ARTWORK_URL = /^(?:https?:\/\/|\/(?!\/))/;
 
 /** Parse untrusted JSON into a Track. Returns null when any field has the wrong shape. */
 export function parseTrack(value: unknown): Track | null {
   if (!isRecord(value)) return null;
   const { title, artists, album, durationMs, artworkUrl, kind } = value;
-  const videoId = typeof value.videoId === "string" ? parseVideoId(value.videoId) : null;
-  if (!videoId || typeof title !== "string") return null;
+  const id = typeof value.id === "string" ? parseTrackId(value.id) : null;
+  if (!id || typeof title !== "string") return null;
   if (!Array.isArray(artists) || !artists.every(isNamed)) return null;
   if (album !== undefined && !(isNamed(album) && album.id)) return null;
   if (typeof durationMs !== "number" || !Number.isFinite(durationMs) || durationMs < 0) return null;
-  if (typeof artworkUrl !== "string" || (artworkUrl && !WEB_URL.test(artworkUrl))) return null;
+  if (typeof artworkUrl !== "string" || (artworkUrl && !ARTWORK_URL.test(artworkUrl))) return null;
   if (!TRACK_KINDS.includes(kind as TrackKind)) return null;
+  // A local file is "local-file", and only a local file is.
+  if (isLocalId(id) !== (kind === "local-file")) return null;
   return {
-    videoId,
+    id,
     title,
     artists: artists.map((a) => ({ id: a.id, name: a.name })),
     ...(album ? { album: { id: album.id, name: album.name } } : {}),
@@ -59,11 +92,11 @@ export function parseTrack(value: unknown): Track | null {
 
 export type StreamUrl = { videoId: VideoId; url: string; expiresAt: number };
 
-export type Play = { videoId: VideoId; playedAt: number; msListened: number };
+export type Play = { trackId: TrackId; playedAt: number; msListened: number };
 
 /** "import": the song came in with an imported playlist, a weak like for recommendations. */
 export type Feedback = {
-  videoId: VideoId;
+  trackId: TrackId;
   kind: "like" | "dislike" | "hide" | "import";
   at: number;
 };
@@ -100,7 +133,7 @@ export type PlaylistSummary = {
   id: PlaylistId;
   name: string;
   /** The songs in playlist order. Gives the count, and which songs the playlist holds. */
-  trackIds: VideoId[];
+  trackIds: TrackId[];
   /** The sum of the known song lengths. */
   durationMs: number;
   /** Artwork for the cover: up to 4 different images, in playlist order. */
@@ -123,9 +156,9 @@ export type AddTracks = { tracks: Track[]; position?: number; addedAt?: number }
 
 /**
  * PATCH /api/playlists/:id/tracks/:position moves that song to `to`.
- * `videoId` is the song the UI believes is at the position; the server refuses the move when it is not.
+ * `trackId` is the song the UI believes is at the position; the server refuses the move when it is not.
  */
-export type MoveTrack = { to: number; videoId: VideoId };
+export type MoveTrack = { to: number; trackId: TrackId };
 
 /** PUT /api/likes/:id. `likedAt` lets an undo restore a song's place in Liked songs. */
 export type Like = { track: Track; likedAt?: number };

@@ -17,8 +17,8 @@ export function suggestions(
   const seen = new Set(have);
   const take = (tracks: readonly Track[], why: string) => {
     for (const track of tracks) {
-      if (rows.length >= SHOWN || seen.has(track.videoId)) continue;
-      seen.add(track.videoId);
+      if (rows.length >= SHOWN || seen.has(track.id)) continue;
+      seen.add(track.id);
       rows.push({ track, why });
     }
   };

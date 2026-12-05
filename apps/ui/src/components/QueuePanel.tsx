@@ -103,7 +103,7 @@ function Row({
 function TrackText({ track, active = false }: { track: Track; active?: boolean }) {
   return (
     <>
-      <Cover src={track.artworkUrl} seed={track.videoId} size={44} />
+      <Cover src={track.artworkUrl} seed={track.id} size={44} />
       <span className="track-text">
         <span className={`track-title ellipsis${active ? " active" : ""}`}>{track.title}</span>
         <span className="track-artist ellipsis">{artistNames(track)}</span>

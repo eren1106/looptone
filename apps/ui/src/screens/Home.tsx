@@ -1,4 +1,4 @@
-import type { Track, VideoId } from "@looptone/core";
+import type { Track, TrackId } from "@looptone/core";
 import { getCharts, getRecent } from "../api";
 import { AlbumCard } from "../components/AlbumCard";
 import { SearchIcon } from "../components/Icons";
@@ -17,7 +17,7 @@ const RELEASES_SHOWN = 12;
 
 type Props = {
   player: Player;
-  nowPlaying: VideoId | null;
+  nowPlaying: TrackId | null;
   onPlay: (tracks: readonly Track[], start: number) => void;
   onNavigate: (route: Route) => void;
   onOpenSearch: () => void;
@@ -57,9 +57,9 @@ export function HomeScreen({ player, nowPlaying, onPlay, onNavigate, onOpenSearc
           <div className="tile-grid">
             {recent.data.map((track, i) => (
               <TrackTile
-                key={track.videoId}
+                key={track.id}
                 track={track}
-                active={track.videoId === nowPlaying}
+                active={track.id === nowPlaying}
                 variant="home"
                 onPlay={() => onPlay(recent.data, i)}
               />
@@ -78,9 +78,9 @@ export function HomeScreen({ player, nowPlaying, onPlay, onNavigate, onOpenSearc
           <div className="tile-grid">
             {charts.data.trending.slice(0, POPULAR_SHOWN).map((track, i) => (
               <TrackTile
-                key={track.videoId}
+                key={track.id}
                 track={track}
-                active={track.videoId === nowPlaying}
+                active={track.id === nowPlaying}
                 variant="home"
                 onPlay={() => onPlay(charts.data.trending, i)}
               />

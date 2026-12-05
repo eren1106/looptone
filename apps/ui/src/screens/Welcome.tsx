@@ -67,7 +67,7 @@ export function Welcome({ onType, onPlay }: Props) {
                         .slice(0, TILES)
                         .map((track, i) => (
                           <TrackTile
-                            key={track.videoId}
+                            key={track.id}
                             track={track}
                             active={false}
                             variant="welcome"

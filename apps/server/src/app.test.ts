@@ -2,6 +2,8 @@ import { expect, test } from "bun:test";
 import type { SearchResults, Track, VideoId } from "@looptone/core";
 import { createApp } from "./app";
 import type { Catalog } from "./catalog";
+import { openDatabase } from "./db";
+import { createLibrary } from "./library";
 import { createStreams } from "./streams";
 
 const song = (id: string): Track => ({
@@ -43,7 +45,8 @@ function setup() {
       },
     });
   }) as typeof fetch;
-  return { app: createApp({ catalog, streams, fetch: fakeFetch }), seen };
+  const library = createLibrary(openDatabase(":memory:"));
+  return { app: createApp({ catalog, streams, library, fetch: fakeFetch }), seen };
 }
 
 test("search needs a query and returns songs and artists", async () => {

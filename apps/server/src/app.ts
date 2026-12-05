@@ -1,22 +1,26 @@
 import { parseVideoId, type VideoId } from "@looptone/core";
 import { Hono } from "hono";
 import type { Catalog } from "./catalog";
+import type { Library } from "./library";
+import { libraryRoutes } from "./libraryRoutes";
 import type { Streams } from "./streams";
 
-export type Deps = { catalog: Catalog; streams: Streams; fetch?: typeof fetch };
+export type Deps = { catalog: Catalog; streams: Streams; library: Library; fetch?: typeof fetch };
 
 /** Response headers the browser needs to play and seek. */
 const PASS_HEADERS = ["content-type", "content-length", "content-range", "accept-ranges"];
 /** At most this many songs warm up per prefetch call: the next 2, plus one spare. */
 const MAX_PREFETCH = 3;
 
-export function createApp({ catalog, streams, fetch: fetchFn = fetch }: Deps) {
+export function createApp({ catalog, streams, library, fetch: fetchFn = fetch }: Deps) {
   const app = new Hono();
 
   app.onError((e, c) => {
     console.error(e);
     return c.json({ error: e.message }, 502);
   });
+
+  app.route("/api", libraryRoutes(library));
 
   const videoParam = (raw: string): VideoId | null => parseVideoId(raw);
 

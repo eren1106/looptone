@@ -51,8 +51,9 @@ describe("likes", () => {
     expect(s.likes).toEqual([saved(1, 100)]);
   });
 
-  test("a library that failed to load says so", () => {
+  test("a library that failed to load says so, and loads again on retry", () => {
     expect(run({ type: "failed" }).status).toBe("error");
+    expect(run({ type: "failed" }, { type: "reloading" }).status).toBe("loading");
   });
 });
 

@@ -7,37 +7,40 @@ type Props = {
   songs: number;
   /** Picks the tile colour when no song has artwork. */
   seed: string;
-  size: number;
+  /** Pixels. Without it the cover fills its container's width. */
+  size?: number;
   radius?: number;
 };
 
+const box = (size: number | undefined, radius: number) =>
+  size ? { width: size, height: size, borderRadius: radius } : { borderRadius: radius };
+const fill = (size: number | undefined) => (size ? "" : " pl-cover-fill");
+
 /** A playlist's cover: four artworks once it has four different ones, else the first. */
 export function PlaylistCover({ covers, songs, seed, size, radius = 6 }: Props) {
-  const style = { width: size, height: size, borderRadius: radius };
+  const style = box(size, radius);
   if (covers.length >= 4)
     return (
-      <span className="pl-cover pl-cover-grid" style={style}>
+      <span className={`pl-cover pl-cover-grid${fill(size)}`} style={style}>
         {covers.slice(0, 4).map((src) => (
           <Cover key={src} src={src} seed={seed} radius={0} />
         ))}
       </span>
     );
-  if (songs > 0) return <Cover src={covers[0] ?? ""} seed={seed} size={size} radius={radius} />;
+  if (songs > 0)
+    return <Cover src={covers[0] ?? ""} seed={seed} radius={radius} {...(size ? { size } : {})} />;
   return (
-    <span className="pl-cover pl-cover-empty" style={style}>
-      <NoteIcon size={Math.max(18, Math.round(size * 0.28))} />
+    <span className={`pl-cover pl-cover-empty${fill(size)}`} style={style}>
+      <NoteIcon size={size ? Math.max(18, Math.round(size * 0.28)) : 48} />
     </span>
   );
 }
 
 /** Liked songs: a red heart on a dark tile. Red marks liked songs and nothing else. */
-export function LikedCover({ size, radius = 6 }: { size: number; radius?: number }) {
+export function LikedCover({ size, radius = 6 }: { size?: number; radius?: number }) {
   return (
-    <span
-      className="pl-cover pl-cover-liked"
-      style={{ width: size, height: size, borderRadius: radius }}
-    >
-      <HeartIcon filled size={Math.max(18, Math.round(size * 0.36))} />
+    <span className={`pl-cover pl-cover-liked${fill(size)}`} style={box(size, radius)}>
+      <HeartIcon filled size={size ? Math.max(18, Math.round(size * 0.36)) : 56} />
     </span>
   );
 }

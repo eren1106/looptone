@@ -11,6 +11,8 @@ import { type Navigation, NavigationContext, type Route } from "./route";
 import { AlbumScreen } from "./screens/Album";
 import { ArtistScreen } from "./screens/Artist";
 import { HomeScreen } from "./screens/Home";
+import { LibraryScreen } from "./screens/Library";
+import { LikedScreen } from "./screens/Liked";
 import { PlaylistScreen } from "./screens/Playlist";
 import { type FocusRequest, SearchScreen } from "./screens/Search";
 import { Welcome } from "./screens/Welcome";
@@ -50,7 +52,7 @@ export function App() {
       forget: (id) =>
         go((h) => {
           const kept = h.filter((r) => !(r.name === "playlist" && r.id === id));
-          return kept.length > 0 ? kept : [HOME];
+          return kept.length > 0 ? kept : [{ name: "library" }];
         }),
     }),
     [go],
@@ -115,6 +117,10 @@ export function App() {
         );
       case "album":
         return <AlbumScreen key={route.id} id={route.id} nowPlaying={nowPlaying} onPlay={play} />;
+      case "library":
+        return <LibraryScreen player={player} notify={notify} />;
+      case "liked":
+        return <LikedScreen player={player} nowPlaying={nowPlaying} />;
       case "playlist":
         return (
           <PlaylistScreen

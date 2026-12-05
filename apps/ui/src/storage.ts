@@ -5,6 +5,7 @@
 const KEY = {
   started: "looptone.started",
   volume: "looptone.volume",
+  libraryView: "looptone.libraryView",
 } as const;
 
 function read(key: string): unknown {
@@ -33,3 +34,9 @@ export function loadVolume(): number {
 }
 
 export const saveVolume = (volume: number): void => write(KEY.volume, volume);
+
+export type LibraryView = "grid" | "list";
+
+export const loadLibraryView = (): LibraryView =>
+  read(KEY.libraryView) === "list" ? "list" : "grid";
+export const saveLibraryView = (view: LibraryView): void => write(KEY.libraryView, view);

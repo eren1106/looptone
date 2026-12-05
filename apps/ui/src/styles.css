@@ -1300,9 +1300,15 @@ p {
 }
 
 .sidebar-note {
-  padding: 4px 12px;
+  padding: 4px 12px 8px;
   font-size: 13px;
   color: var(--text-3);
+}
+
+.link-btn {
+  color: var(--text);
+  font-weight: 700;
+  text-decoration: underline;
 }
 
 .nav.nav-playlist {
@@ -1515,6 +1521,191 @@ p {
 
 .find-input:focus {
   border-color: var(--text);
+}
+
+/* Library */
+
+.library-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.library-title {
+  font-size: 32px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.white-pill {
+  height: 44px;
+  padding: 0 20px 0 16px;
+  border-radius: 999px;
+  background: var(--text);
+  color: #000000;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+  font-size: 15px;
+  transition: transform 0.1s;
+}
+
+.white-pill:hover {
+  transform: scale(1.03);
+}
+
+.library-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: -12px;
+}
+
+.chip-btn {
+  height: 40px;
+  padding: 0 12px;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  transition: background 0.15s;
+}
+
+.chip-btn:hover {
+  background: var(--surface);
+}
+
+.view-toggle {
+  display: flex;
+  gap: 2px;
+  margin: 0;
+  padding: 2px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--surface);
+}
+
+.view-toggle > button {
+  width: 40px;
+  height: 36px;
+  border-radius: 6px;
+  display: grid;
+  place-items: center;
+  color: var(--text-2);
+}
+
+.view-toggle > button[aria-pressed="true"] {
+  background: var(--line);
+  color: var(--text);
+}
+
+.lib-new {
+  margin: 12px;
+  aspect-ratio: 1;
+  border-radius: 8px;
+  border: 2px dashed #4a4242;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  color: var(--text-2);
+  font-weight: 700;
+  font-size: 15px;
+  transition:
+    border-color 0.15s,
+    color 0.15s;
+}
+
+.lib-new:hover {
+  border-color: var(--text-2);
+  color: var(--text);
+}
+
+/* The play button sits on the cover's lower right corner. The cover is the card's width less its
+   12px padding on each side, and a margin in % is a share of that width. */
+.lib-card {
+  display: grid;
+  min-width: 0;
+}
+
+.lib-open,
+.lib-play {
+  grid-area: 1 / 1;
+}
+
+.lib-play {
+  align-self: start;
+  justify-self: end;
+  width: 48px;
+  height: 48px;
+  margin: calc(100% - 70px) 22px 0 0;
+  border-radius: 50%;
+  background: var(--pink);
+  color: #000000;
+  display: grid;
+  place-items: center;
+  box-shadow: 0 8px 16px rgba(0, 0, 0, 0.35);
+  opacity: 0;
+  transform: translateY(6px);
+  transition:
+    opacity 0.15s,
+    transform 0.15s;
+}
+
+.lib-card:is(:hover, :focus-within) .lib-play {
+  opacity: 1;
+  transform: none;
+}
+
+.pl-cover-fill {
+  width: 100%;
+  aspect-ratio: 1;
+}
+
+.lib-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 140px 120px 140px;
+  align-items: center;
+  gap: 12px;
+  padding: 0 12px;
+}
+
+.lib-head {
+  padding-bottom: 8px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-2);
+}
+
+.lib-list {
+  list-style: none;
+  margin: 0;
+  padding: 8px 0 0;
+}
+
+.lib-row {
+  width: 100%;
+  height: 60px;
+  border-radius: 6px;
+  text-align: left;
+  transition: background 0.12s;
+}
+
+.lib-row:hover {
+  background: var(--surface);
+}
+
+.lib-meta {
+  font-size: 14px;
+  color: var(--text-2);
 }
 
 /* Song table: a playlist's or Liked songs' rows */
@@ -1886,6 +2077,14 @@ p {
 
   .song-grid {
     grid-template-columns: 40px minmax(0, 1fr) 56px var(--tools);
+  }
+
+  .lib-meta {
+    display: none;
+  }
+
+  .lib-grid {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .playlist-title,

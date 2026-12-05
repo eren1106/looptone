@@ -34,6 +34,8 @@ export type Snapshot = { summary?: PlaylistSummary; detail?: Playlist; index: nu
 export type LibraryAction =
   | { type: "loaded"; likes: readonly SavedTrack[]; playlists: readonly PlaylistSummary[] }
   | { type: "failed" }
+  /** Trying again after a failed load. */
+  | { type: "reloading" }
   /** Add or replace a liked song. Its date decides its place. */
   | { type: "like"; saved: SavedTrack }
   | { type: "unlike"; videoId: VideoId }
@@ -56,6 +58,8 @@ export function libraryReducer(s: LibraryState, a: LibraryAction): LibraryState 
       return { ...s, status: "ready", likes: a.likes, playlists: a.playlists };
     case "failed":
       return { ...s, status: "error" };
+    case "reloading":
+      return { ...s, status: "loading" };
     case "like": {
       const others = s.likes.filter((l) => l.track.videoId !== a.saved.track.videoId);
       return { ...s, likes: [...others, a.saved].sort((x, y) => y.addedAt - x.addedAt) };

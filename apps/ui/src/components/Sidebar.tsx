@@ -1,13 +1,13 @@
 import { songCount } from "../format";
 import { useLibrary } from "../library/useLibrary";
 import type { Route } from "../route";
-import { HomeIcon, Logo, PlusIcon, SearchIcon } from "./Icons";
-import { PlaylistCover } from "./PlaylistCover";
+import { HomeIcon, LibraryIcon, Logo, PlusIcon, SearchIcon } from "./Icons";
+import { LikedCover, PlaylistCover } from "./PlaylistCover";
 
 type Props = { route: Route; onNavigate: (route: Route) => void };
 
 export function Sidebar({ route, onNavigate }: Props) {
-  const { state, createPlaylist } = useLibrary();
+  const { state, createPlaylist, reload } = useLibrary();
   const current = (name: Route["name"]) => (route.name === name ? "page" : undefined);
   const newPlaylist = async () => {
     const playlist = await createPlaylist();
@@ -39,6 +39,15 @@ export function Sidebar({ route, onNavigate }: Props) {
         <span className="grow">Search</span>
         <kbd className="key">Ctrl K</kbd>
       </button>
+      <button
+        type="button"
+        className="nav"
+        aria-current={current("library")}
+        onClick={() => onNavigate({ name: "library" })}
+      >
+        <LibraryIcon />
+        Library
+      </button>
 
       <hr className="sidebar-divider" />
       <div className="sidebar-head">
@@ -55,9 +64,24 @@ export function Sidebar({ route, onNavigate }: Props) {
       </div>
       {state.status === "error" && (
         <p className="sidebar-note">
-          Couldn't load your playlists. Is the Looptone server running?
+          Couldn't load your library.{" "}
+          <button type="button" className="link-btn" onClick={reload}>
+            Try again
+          </button>
         </p>
       )}
+      <button
+        type="button"
+        className="nav nav-playlist"
+        aria-current={current("liked")}
+        onClick={() => onNavigate({ name: "liked" })}
+      >
+        <LikedCover size={44} />
+        <span className="nav-text">
+          <span className="nav-name ellipsis">Liked songs</span>
+          <span className="nav-sub">{songCount(state.likes.length)}</span>
+        </span>
+      </button>
       {state.playlists.map((p) => {
         const here = route.name === "playlist" && route.id === p.id;
         return (

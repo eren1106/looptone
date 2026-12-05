@@ -53,6 +53,8 @@ export type AddOptions = { position?: number; addedAt?: number; quiet?: boolean 
 
 export type Library = {
   state: LibraryState;
+  /** Load the library again after it failed to load. */
+  reload: () => void;
   isLiked: (id: VideoId) => boolean;
   toggleLike: (track: Track) => void;
   /** The playlists a song is in, in sidebar order. */
@@ -104,6 +106,8 @@ function useLibraryStore(notify: Notify): Library {
   const latest = useRef(state);
   latest.current = state;
 
+  const [attempt, setAttempt] = useState(0);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `attempt` is the retry
   useEffect(() => {
     let live = true;
     Promise.all([getLikes(), getPlaylists()]).then(
@@ -113,6 +117,10 @@ function useLibraryStore(notify: Notify): Library {
     return () => {
       live = false;
     };
+  }, [attempt]);
+  const reload = useCallback(() => {
+    dispatch({ type: "reloading" });
+    setAttempt((n) => n + 1);
   }, []);
 
   const liked = useMemo(() => new Set(state.likes.map((l) => l.track.videoId)), [state.likes]);
@@ -338,6 +346,7 @@ function useLibraryStore(notify: Notify): Library {
   return useMemo(
     () => ({
       state,
+      reload,
       isLiked: (id: VideoId) => liked.has(id),
       toggleLike,
       playlistsWith: (id: VideoId) => membership.get(id) ?? [],
@@ -351,6 +360,7 @@ function useLibraryStore(notify: Notify): Library {
     }),
     [
       state,
+      reload,
       liked,
       toggleLike,
       membership,

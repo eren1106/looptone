@@ -5,6 +5,8 @@ import { createContext, useContext } from "react";
 export type Route =
   | { name: "home" }
   | { name: "search" }
+  | { name: "library" }
+  | { name: "liked" }
   /** `fresh`: the playlist was just made, so its screen asks for a name and songs first. */
   | { name: "playlist"; id: PlaylistId; fresh?: boolean }
   | { name: "artist"; id: string }

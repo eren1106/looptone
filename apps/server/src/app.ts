@@ -112,8 +112,18 @@ export function createApp(deps: Deps) {
       .flatMap((v) => (typeof v === "string" ? (parseVideoId(v) ?? []) : []))
       .filter((id) => !downloads.file(id))
       .slice(0, MAX_PREFETCH);
-    for (const id of ids) streams.get(id).catch((e) => console.warn(`prefetch ${id}:`, e.message));
+    for (const id of ids) {
+      streams.get(id).catch((e) => console.warn(`prefetch ${id}:`, e.message));
+      streams.loudness(id);
+    }
     return c.body(null, 202);
+  });
+
+  /** How loud YouTube measured a song, for volume normalization. */
+  app.get("/api/loudness/:id", async (c) => {
+    const id = videoParam(c.req.param("id"));
+    if (!id) return c.json({ error: "Bad video id" }, 400);
+    return c.json({ loudnessDb: await streams.loudness(id) });
   });
 
   /** A song's audio: its file when it is on this computer (downloaded or local), else from YouTube. */

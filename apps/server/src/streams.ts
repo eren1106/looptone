@@ -1,4 +1,5 @@
 import type { StreamUrl, VideoId } from "@looptone/core";
+import type { Innertube } from "youtubei.js";
 
 /** A way to get a direct audio URL. Throws when it cannot. */
 export type Resolver = (videoId: VideoId) => Promise<string>;
@@ -75,10 +76,33 @@ export function expiresAt(url: string, now: number): number {
   return Number.isFinite(expire) && expire > 0 ? expire * 1000 : now + 3_600_000;
 }
 
-/** Stream URLs in memory only, reused until shortly before they expire. */
-export function createStreams(resolvers: Resolver[], now: () => number = Date.now) {
+/** A song's loudness in dB against YouTube's reference level (about -14 LUFS), or null if unknown. */
+export type Loudness = (videoId: VideoId) => Promise<number | null>;
+
+/**
+ * The loudness YouTube's own player uses to even out volume. yt-dlp's JSON does not carry it, so
+ * it comes from the InnerTube player response: about 100 ms. The Android client answers with
+ * `loudness_db`; others give only `perceptual_loudness_db`, which is the same value minus 14.
+ */
+export const youtubeLoudness =
+  (client: () => Promise<Innertube>): Loudness =>
+  async (videoId) => {
+    const info = await (await client()).getBasicInfo(videoId, { client: "ANDROID" });
+    const audio = info.player_config?.audio_config;
+    if (audio?.loudness_db !== undefined) return audio.loudness_db;
+    if (audio?.perceptual_loudness_db !== undefined) return audio.perceptual_loudness_db + 14;
+    return null;
+  };
+
+/** Stream URLs in memory only, reused until shortly before they expire. Loudness stays. */
+export function createStreams(
+  resolvers: Resolver[],
+  now: () => number = Date.now,
+  lookLoudness: Loudness = async () => null,
+) {
   const cache = new Map<VideoId, StreamUrl>();
   const pending = new Map<VideoId, Promise<StreamUrl>>();
+  const loudness = new Map<VideoId, Promise<number | null>>();
 
   async function resolve(videoId: VideoId): Promise<StreamUrl> {
     const errors: string[] = [];
@@ -111,6 +135,18 @@ export function createStreams(resolvers: Resolver[], now: () => number = Date.no
     /** Forget a URL that YouTube refused, so that the next get makes a new one. */
     drop(videoId: VideoId): void {
       cache.delete(videoId);
+    },
+    /** Null when YouTube does not know or cannot be reached; a failure is asked again next time. */
+    loudness(videoId: VideoId): Promise<number | null> {
+      const known = loudness.get(videoId);
+      if (known) return known;
+      const job = lookLoudness(videoId).catch((e) => {
+        loudness.delete(videoId);
+        console.warn(`loudness ${videoId}:`, (e as Error).message);
+        return null;
+      });
+      loudness.set(videoId, job);
+      return job;
     },
   };
 }

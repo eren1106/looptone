@@ -1,12 +1,12 @@
 import { join } from "node:path";
 import { createApp } from "./app";
-import { youtubeMusic } from "./catalog";
+import { innertube, youtubeMusic } from "./catalog";
 import { dataDir, openDatabase } from "./db";
 import { createDownloads } from "./downloads";
 import { createLibrary } from "./library";
 import { createLocalFiles } from "./local";
 import { createLyrics, lyricsRoutes } from "./lyrics";
-import { createStreams, ytDlp } from "./streams";
+import { createStreams, youtubeLoudness, ytDlp } from "./streams";
 import { serveUi } from "./ui";
 
 const port = Number(process.env.LOOPTONE_PORT ?? 4517);
@@ -24,7 +24,7 @@ const downloads = createDownloads({
 const local = createLocalFiles({ db, library });
 const app = createApp({
   catalog: youtubeMusic,
-  streams: createStreams([ytDlp]),
+  streams: createStreams([ytDlp], Date.now, youtubeLoudness(innertube)),
   library,
   downloads,
   local,

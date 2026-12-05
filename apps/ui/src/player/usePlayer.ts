@@ -37,9 +37,12 @@ export function usePlayer(notify: Notify): Player {
     });
   }, [audio, notify]);
 
-  // The audio element follows the cue.
+  // The audio element follows the cue, once per cue.
+  const applied = useRef(0);
   useEffect(() => {
     const cue = state.cue;
+    if (cue.seq === applied.current) return;
+    applied.current = cue.seq;
     if (cue.kind === "stop") {
       audio.pause();
       return;

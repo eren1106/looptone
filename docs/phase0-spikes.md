@@ -8,13 +8,30 @@ IPv4 and IPv6. Versions: youtubei.js 18.3.0, yt-dlp 2026.08.19 (run with
 Test videos: `jNQXAC9IVRw` (a short talking video) and `dQw4w9WgXcQ` (a music
 video).
 
-## 1. A proxied URL plays in a Tauri webview
+## 1 and 2. Playback and Web Audio in Tauri's webview
 
-Not run yet. This check needs a running server and a browser window.
+Script: `spikes/webview-audio.ts`, with the small `wry` program in
+`spikes/webview-audio/`. Tauri draws its window with `wry` on WebView2, so this
+tests the same engine (WebView2 158) without a Tauri project. The page plays
+3 s of each case through `MediaElementSource → analyser → gain 0.5 → analyser
+→ gain 0`, so nothing is heard. Measured 2026-12-05:
 
-## 2. Web Audio on the proxied audio is not muted
+| Case | Plays | Peak before gain | Peak after gain 0.5 |
+| --- | --- | --- | --- |
+| Page and `/stream` on one origin | yes | 0.912 | 0.456 |
+| Different origins, `crossorigin` + CORS header | yes | 0.912 | 0.456 |
+| Different origins, no CORS | yes | 0 | 0 |
 
-Not run yet. Same reason as spike 1.
+Result: the proxied URL plays, and Web Audio works on it, but only when the
+audio is same-origin or CORS-approved. Without CORS, the audio plays and Web
+Audio hears silence.
+
+Decision: the desktop window loads the UI from the Looptone server itself
+(`http://127.0.0.1:<port>`), so the page and `/stream` share one origin. This
+also matches the Phase 5 web mode, where the server serves the UI build.
+
+The spike passes `--autoplay-policy=no-user-gesture-required` because it has
+no click. The real app plays after a click or a key press.
 
 ## 3. The URL and a different IP address
 

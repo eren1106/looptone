@@ -1,0 +1,11 @@
+[package]
+name = "webview-audio"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+# Spikes 1 and 2: Tauri draws its window with wry on WebView2. This opens one wry window at a URL
+# and prints each message the page sends through window.ipc.postMessage, until "DONE".
+[dependencies]
+wry = "0.58"
+tao = "0.38"

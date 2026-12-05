@@ -13,24 +13,26 @@ type Props = {
   src: string;
   /** Picks the tile colour when there is no artwork. */
   seed: string;
-  size: number;
+  /** Pixels. Without it the cover fills its container's width. */
+  size?: number;
   radius?: number | string;
 };
 
 /** Album artwork, or a flat colour tile when there is none or it fails to load. */
 export function Cover({ src, seed, size, radius = 6 }: Props) {
   const [failed, setFailed] = useState<string | null>(null);
-  const style = { width: size, height: size, borderRadius: radius };
+  const className = size ? "cover" : "cover cover-fill";
+  const style = size
+    ? { width: size, height: size, borderRadius: radius }
+    : { borderRadius: radius };
   if (!src || failed === src)
-    return <span className="cover" style={{ ...style, background: tileFor(seed) }} />;
+    return <span className={className} style={{ ...style, background: tileFor(seed) }} />;
   return (
     <img
-      className="cover"
+      className={className}
       style={style}
       src={src}
       alt=""
-      width={size}
-      height={size}
       loading="lazy"
       referrerPolicy="no-referrer"
       onError={() => setFailed(src)}

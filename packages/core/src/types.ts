@@ -7,12 +7,15 @@ export function parseVideoId(value: string): VideoId | null {
   return VIDEO_ID.test(value) ? (value as VideoId) : null;
 }
 
-export type TrackKind =
-  | "official-audio"
-  | "official-lyric-video"
-  | "fan-lyric-video"
-  | "music-video"
-  | "live";
+const TRACK_KINDS = [
+  "official-audio",
+  "official-lyric-video",
+  "fan-lyric-video",
+  "music-video",
+  "live",
+] as const;
+
+export type TrackKind = (typeof TRACK_KINDS)[number];
 
 export type Track = {
   videoId: VideoId;
@@ -24,14 +27,37 @@ export type Track = {
   kind: TrackKind;
 };
 
-export type StreamUrl = { videoId: VideoId; url: string; expiresAt: number };
+const isRecord = (v: unknown): v is Record<string, unknown> =>
+  typeof v === "object" && v !== null && !Array.isArray(v);
 
-export type Playlist = {
-  id: string;
-  name: string;
-  trackIds: VideoId[];
-  importedFrom?: { youtubePlaylistId: string; importedAt: number };
-};
+const isNamed = (v: unknown): v is { id: string; name: string } =>
+  isRecord(v) && typeof v.id === "string" && typeof v.name === "string";
+
+const WEB_URL = /^https?:\/\//;
+
+/** Parse untrusted JSON into a Track. Returns null when any field has the wrong shape. */
+export function parseTrack(value: unknown): Track | null {
+  if (!isRecord(value)) return null;
+  const { title, artists, album, durationMs, artworkUrl, kind } = value;
+  const videoId = typeof value.videoId === "string" ? parseVideoId(value.videoId) : null;
+  if (!videoId || typeof title !== "string") return null;
+  if (!Array.isArray(artists) || !artists.every(isNamed)) return null;
+  if (album !== undefined && !(isNamed(album) && album.id)) return null;
+  if (typeof durationMs !== "number" || !Number.isFinite(durationMs) || durationMs < 0) return null;
+  if (typeof artworkUrl !== "string" || (artworkUrl && !WEB_URL.test(artworkUrl))) return null;
+  if (!TRACK_KINDS.includes(kind as TrackKind)) return null;
+  return {
+    videoId,
+    title,
+    artists: artists.map((a) => ({ id: a.id, name: a.name })),
+    ...(album ? { album: { id: album.id, name: album.name } } : {}),
+    durationMs: Math.round(durationMs),
+    artworkUrl,
+    kind: kind as TrackKind,
+  };
+}
+
+export type StreamUrl = { videoId: VideoId; url: string; expiresAt: number };
 
 export type Play = { videoId: VideoId; playedAt: number; msListened: number };
 
@@ -56,3 +82,72 @@ export type Album = AlbumSummary & { artist: string; tracks: Track[] };
 export type SearchResults = { songs: Track[]; artists: ArtistSummary[] };
 
 export type Charts = { trending: Track[]; newReleases: AlbumSummary[] };
+
+// The library: liked songs, playlists and listening history, kept by the server.
+
+export type PlaylistId = string & { readonly brand: "PlaylistId" };
+
+/** A song in a collection, and when it went in. */
+export type SavedTrack = { track: Track; addedAt: number };
+
+/** A playlist without its songs: what the sidebar, the library and the add-to-playlist menu need. */
+export type PlaylistSummary = {
+  id: PlaylistId;
+  name: string;
+  /** The songs in playlist order. Gives the count, and which songs the playlist holds. */
+  trackIds: VideoId[];
+  /** The sum of the known song lengths. */
+  durationMs: number;
+  /** Artwork for the cover: up to 4 different images, in playlist order. */
+  covers: string[];
+  importedFrom?: { youtubePlaylistId: string; importedAt: number };
+  createdAt: number;
+  updatedAt: number;
+};
+
+export type Playlist = PlaylistSummary & { tracks: SavedTrack[] };
+
+/** POST /api/playlists. A missing or blank name gets "My playlist #N". */
+export type NewPlaylist = { name?: string; tracks?: Track[] };
+
+/**
+ * POST /api/playlists/:id/tracks. Songs already in the playlist are left out.
+ * `position` and `addedAt` let an undo put a removed song back where and as it was.
+ */
+export type AddTracks = { tracks: Track[]; position?: number; addedAt?: number };
+
+/**
+ * PATCH /api/playlists/:id/tracks/:position moves that song to `to`.
+ * `videoId` is the song the UI believes is at the position; the server refuses the move when it is not.
+ */
+export type MoveTrack = { to: number; videoId: VideoId };
+
+/** PUT /api/likes/:id. `likedAt` lets an undo restore a song's place in Liked songs. */
+export type Like = { track: Track; likedAt?: number };
+
+/** PUT /api/plays/:id. The UI sends one report per listen, again as it goes on; the last one wins. */
+export type PlayReport = {
+  track: Track;
+  /** When the listen started. */
+  playedAt: number;
+  /** Time actually heard. Seeking does not count. */
+  msListened: number;
+  /** Where the song is now, for the resume card. */
+  positionMs: number;
+  /** The song played to its end. */
+  ended: boolean;
+};
+
+export type HistoryEntry = {
+  id: string;
+  track: Track;
+  playedAt: number;
+  msListened: number;
+  ended: boolean;
+};
+
+/** GET /api/history. `next` is the `before` value for the next page, null on the last page. */
+export type HistoryPage = { entries: HistoryEntry[]; next: number | null };
+
+/** GET /api/plays/last: the song to offer on the resume card. */
+export type LastPlay = { track: Track; playedAt: number; positionMs: number };

@@ -38,6 +38,8 @@ export type ListDownload = {
   /** YouTube songs downloaded, of `total`. */
   done: number;
   total: number;
+  /** YouTube songs waiting to download or downloading now. */
+  active: number;
   /** The songs that a press of Download would queue: not downloaded and not on their way. */
   missing: Track[];
 };
@@ -48,16 +50,16 @@ export function listDownload(
 ): ListDownload {
   let done = 0;
   let total = 0;
-  let active = false;
+  let active = 0;
   const missing: Track[] = [];
   for (const track of tracks) {
     if (isLocalId(track.id)) continue;
     total++;
     const state = statusOf(track.id)?.state;
     if (state === "done") done++;
-    else if (state === "queued" || state === "downloading") active = true;
+    else if (state === "queued" || state === "downloading") active++;
     else missing.push(track);
   }
-  const state = active ? "active" : done === total ? "done" : done > 0 ? "partial" : "none";
-  return { state, done, total, missing };
+  const state = active > 0 ? "active" : done === total ? "done" : done > 0 ? "partial" : "none";
+  return { state, done, total, active, missing };
 }

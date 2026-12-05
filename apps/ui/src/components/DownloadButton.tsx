@@ -87,12 +87,12 @@ export function ListDownloadButton({ tracks, name }: { tracks: readonly Track[];
   const [confirming, setConfirming] = useState(false);
   const list = listDownload(tracks, statusOf);
   if (list.total === 0) return null;
-  const { state, done, total } = list;
+  const { state, done, total, active } = list;
   const text =
     state === "done"
       ? "Downloaded"
       : state === "active"
-        ? `Downloading ${done} of ${total}`
+        ? `Downloading ${active} ${active === 1 ? "song" : "songs"}`
         : state === "partial"
           ? `Download ${total - done} more`
           : "Download";
@@ -109,7 +109,7 @@ export function ListDownloadButton({ tracks, name }: { tracks: readonly Track[];
         {state === "done" ? (
           <DownloadedIcon size={26} />
         ) : state === "active" ? (
-          <ProgressRing percent={(done / total) * 100} />
+          <ProgressRing percent={0} waiting />
         ) : (
           <DownloadCircleIcon size={26} />
         )}

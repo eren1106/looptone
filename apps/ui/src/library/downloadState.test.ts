@@ -51,11 +51,12 @@ test("a playlist's download state counts YouTube songs and lists what is missing
     state: "partial",
     done: 1,
     total: 3,
+    active: 0,
     missing: [song(2), song(3)],
   });
   expect(listDownload([song(1), local], of)).toMatchObject({ state: "done", done: 1, total: 1 });
   expect(listDownload([song(3)], of)).toMatchObject({ state: "none", missing: [song(3)] });
   states.set(song(3).id, { state: "queued" });
-  expect(listDownload([song(1), song(3)], of).state).toBe("active");
+  expect(listDownload([song(1), song(3)], of)).toMatchObject({ state: "active", active: 1 });
   expect(listDownload([local], of)).toMatchObject({ state: "done", total: 0 });
 });

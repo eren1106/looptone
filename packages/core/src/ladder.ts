@@ -75,14 +75,14 @@ export function mergeDuplicates<T>(
 }
 
 /** A title without what sits in brackets or after a bar: "Song (Official Video) | Label" is "Song". */
-const bareTitle = (title: string): string =>
+export const bareTitle = (title: string): string =>
   (title.replace(/[([【][^)\]】]*[)\]】]/g, " ").split("|")[0] ?? "").replace(/\s+/g, " ").trim();
 
 /** A song's title without brackets or a " - Remastered" style ending. */
 const coreTitle = (title: string): string => bareTitle(title).split(" - ")[0] ?? "";
 
 /** An artist as YouTube names a channel: "Mock Artist - Topic" and "MockArtistVEVO" are "Mock Artist". */
-const bareArtist = (name: string): string =>
+export const bareArtist = (name: string): string =>
   name
     .replace(/\s*-\s*Topic$/i, "")
     .replace(/VEVO$/, "")

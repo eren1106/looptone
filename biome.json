@@ -7,6 +7,7 @@
       "!**/dist",
       "!spikes",
       "!design",
+      "!**/*.md",
       "!**/src-tauri/target",
       "!**/src-tauri/gen"
     ]

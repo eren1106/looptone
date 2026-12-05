@@ -95,6 +95,29 @@ export function swapQuery(entry: Track): string {
   return !artist || hasWords(normalize(title), normalize(artist)) ? title : `${artist} ${title}`;
 }
 
+/** Whether one of a track's artists is named in `words`, spaces ignored: "MockArtist" names "Mock Artist". */
+const namedIn = (words: string) => {
+  const letters = words.replaceAll(" ", "");
+  return (track: Track) =>
+    track.artists.some((a) => {
+      const name = normalize(a.name).replaceAll(" ", "");
+      return name !== "" && letters.includes(name);
+    });
+};
+
+/**
+ * Other uploads of the song `entry` among search results, in their order: the bare title and one
+ * artist of each are named in the entry's artists and title. Live and remixed versions count.
+ */
+export function otherUploads(entry: Track, candidates: readonly Track[]): Track[] {
+  const entryWords = normalize(`${artistNames(entry)} ${entry.title}`);
+  const named = namedIn(entryWords);
+  const same = candidates.filter(
+    (c) => c.id !== entry.id && hasWords(entryWords, normalize(coreTitle(c.title))) && named(c),
+  );
+  return mergeDuplicates(same, (c) => c).kept;
+}
+
 /**
  * The official audio to play instead of `entry`, from search results, or null to keep the entry.
  * A candidate qualifies when it is official audio, its length is within ±3 s of the entry's, it
@@ -105,13 +128,8 @@ export function swapQuery(entry: Track): string {
 export function pickOfficialAudio(entry: Track, candidates: readonly Track[]): Track | null {
   if (entry.kind === "official-audio") return null;
   const entryWords = normalize(`${artistNames(entry)} ${entry.title}`);
-  const entryLetters = entryWords.replaceAll(" ", "");
   const versions = versionWords(entry.title).join();
-  const named = (c: Track) =>
-    c.artists.some((a) => {
-      const letters = normalize(a.name).replaceAll(" ", "");
-      return letters !== "" && entryLetters.includes(letters);
-    });
+  const named = namedIn(entryWords);
   return (
     candidates.find(
       (c) =>

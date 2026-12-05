@@ -1,0 +1,8 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "What the UI, served by the local Looptone server, may call.",
+  "windows": ["main", "mini"],
+  "remote": { "urls": ["http://127.0.0.1:*"] },
+  "permissions": ["allow-open-mini-player"]
+}

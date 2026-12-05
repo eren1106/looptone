@@ -1,0 +1,13 @@
+{
+  "name": "@looptone/desktop",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "bun run scripts/tauri.ts dev",
+    "build": "bun run scripts/tauri.ts build",
+    "typecheck": "tsc --noEmit -p ."
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.13.0"
+  }
+}

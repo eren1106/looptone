@@ -1,0 +1,63 @@
+# Looptone desktop
+
+A Tauri 2 shell around the Looptone server. On start the app runs the server
+(`looptone-server.exe`, compiled with `bun build --compile`) on
+`127.0.0.1:4517`, waits until it answers, then loads the UI from it. The page
+and `/stream` share one origin, so Web Audio works (Phase 0, spike 2). Quitting
+the app stops the server. On Windows a job object also stops it, and any
+yt-dlp it started, if the app crashes.
+
+## Run and build
+
+From the repository root:
+
+```sh
+bun run desktop:dev     # debug build, then opens the app
+bun run desktop:build   # release build and the NSIS installer
+```
+
+Both compile the server, build the UI, then run the Tauri CLI. Extra
+arguments go to the CLI, for example `bun run desktop:build --no-bundle` or
+`bun run desktop:build --debug`.
+
+- The app: `src-tauri/target/release/looptone.exe` (`debug/` for dev builds),
+  with `looptone-server.exe` and the `ui/` folder next to it.
+- The installer: `src-tauri/target/release/bundle/nsis/`. The first bundled
+  build downloads NSIS into Tauri's cache.
+
+For UI work, `bun run --filter @looptone/ui dev` in a browser is faster: the
+desktop app shows the UI build, not Vite.
+
+## yt-dlp and deno
+
+The server needs yt-dlp, and yt-dlp needs deno for YouTube. Without bundled
+copies the app uses the ones on the PATH. To ship them inside the app, put
+them in `src-tauri/binaries/` with the target triple in the name (`rustc
+--print host-tuple` prints it):
+
+```
+src-tauri/binaries/yt-dlp-x86_64-pc-windows-msvc.exe   # yt-dlp.exe from github.com/yt-dlp/yt-dlp/releases
+src-tauri/binaries/deno-x86_64-pc-windows-msvc.exe     # deno.exe from github.com/denoland/deno/releases
+```
+
+Then build again. The build script adds each one it finds to
+`bundle.externalBin`, and the app passes the bundled yt-dlp to the server as
+`LOOPTONE_YTDLP`, with the app's folder first on the PATH so yt-dlp finds
+deno. The folder is ignored by git.
+
+## Details
+
+- Port: 4517 every launch, because the UI keeps its settings in
+  localStorage, which belongs to one origin. If the port is taken the window
+  says so. `LOOPTONE_PORT` overrides it.
+- Data: the server's default folder, `%APPDATA%\Looptone`, the same one
+  `bun run start` uses.
+- Server log: `%LOCALAPPDATA%\app.looptone.desktop\logs\server.log`.
+- Mini player: the UI calls
+  `window.__TAURI_INTERNALS__.invoke("open_mini_player")`. It opens, or
+  focuses, a 360×120 always-on-top window at `/mini`. The server URL is a
+  remote URL to Tauri, so `capabilities/default.json` grants the command to
+  `http://127.0.0.1:*`.
+- Windows: `dragDropEnabled: false` on every window, or Tauri takes over drag
+  and drop and the playlist can't be reordered.
+- Closing the main window quits the app, the mini player included.

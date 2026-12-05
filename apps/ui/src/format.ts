@@ -22,3 +22,31 @@ export function greeting(hour: number): string {
   if (hour >= 12 && hour < 18) return "Good afternoon";
   return "Good evening";
 }
+
+export const songCount = (n: number): string => (n === 1 ? "1 song" : `${n} songs`);
+
+/** A playlist's length: "41 min", "1 hr 5 min". Nothing when no song length is known. */
+export function formatLength(ms: number): string {
+  if (!(ms > 0)) return "";
+  const minutes = Math.max(1, Math.round(ms / 60_000));
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  if (hours === 0) return `${minutes} min`;
+  return rest === 0 ? `${hours} hr` : `${hours} hr ${rest} min`;
+}
+
+const DAY_MS = 86_400_000;
+const plural = (n: number, unit: string) => `${n} ${unit}${n === 1 ? "" : "s"} ago`;
+
+/** When something was added, the way people say it: "Just now", "Yesterday", "3 weeks ago". */
+export function formatAgo(then: number, now: number): string {
+  if (now - then < 5 * 60_000) return "Just now";
+  const startOfDay = (t: number) => new Date(t).setHours(0, 0, 0, 0);
+  const days = Math.round((startOfDay(now) - startOfDay(then)) / DAY_MS);
+  if (days <= 0) return "Today";
+  if (days === 1) return "Yesterday";
+  if (days < 14) return `${days} days ago`;
+  if (days < 56) return plural(Math.floor(days / 7), "week");
+  if (days < 365) return plural(Math.floor(days / 30), "month");
+  return plural(Math.floor(days / 365), "year");
+}

@@ -1,6 +1,29 @@
+import type { PlaylistId } from "@looptone/core";
+import { createContext, useContext } from "react";
+
 /** The screen in the main area. The app keeps it in state; there are no URLs. */
 export type Route =
   | { name: "home" }
   | { name: "search" }
+  /** `fresh`: the playlist was just made, so its screen asks for a name and songs first. */
+  | { name: "playlist"; id: PlaylistId; fresh?: boolean }
   | { name: "artist"; id: string }
   | { name: "album"; id: string };
+
+export type Navigation = {
+  /** Open a screen on top of the current one. Back returns. */
+  open: (to: Route) => void;
+  /** Swap the current screen for another, as Done does on a new playlist. */
+  replace: (to: Route) => void;
+  /** A playlist was deleted: its screens leave the history. */
+  forget: (id: PlaylistId) => void;
+};
+
+export const NavigationContext = createContext<Navigation | null>(null);
+
+/** For menus and buttons deep in the tree that open a screen. */
+export function useNavigation(): Navigation {
+  const navigation = useContext(NavigationContext);
+  if (!navigation) throw new Error("useNavigation needs a NavigationContext");
+  return navigation;
+}

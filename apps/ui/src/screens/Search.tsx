@@ -1,5 +1,5 @@
 import type { ArtistSummary, SearchResults, Track, VideoId } from "@looptone/core";
-import { type KeyboardEvent, useEffect, useRef, useState } from "react";
+import { type KeyboardEvent, useEffect, useRef } from "react";
 import { search } from "../api";
 import { Cover } from "../components/Cover";
 import { CloseIcon, SearchIcon } from "../components/Icons";
@@ -9,10 +9,10 @@ import { artistNames } from "../format";
 import type { PlayerAction } from "../player/player";
 import type { Notify } from "../player/usePlayer";
 import type { Route } from "../route";
+import { useSearchResults } from "../useSearchResults";
 import { enterAction, SONGS_SHOWN } from "./enter";
 
 const ARTISTS_SHOWN = 6;
-const DEBOUNCE_MS = 250;
 const SEARCH_FAILED = "Search isn't working. Check that the Looptone server is running.";
 
 /** A request to focus the search box. A new object each time, so the same request twice still runs. */
@@ -221,33 +221,4 @@ function Artists({
       </div>
     </section>
   );
-}
-
-type Results = { query: string; data: SearchResults };
-
-/** Debounced search. Keeps the last results on screen while the next ones load. */
-function useSearchResults(query: string): { results: Results | null; failed: boolean } {
-  const [results, setResults] = useState<Results | null>(null);
-  const [failedQuery, setFailedQuery] = useState<string | null>(null);
-  useEffect(() => {
-    if (!query) return;
-    let live = true;
-    const timer = setTimeout(() => {
-      search(query).then(
-        (data) => {
-          if (!live) return;
-          setResults({ query, data });
-          setFailedQuery(null);
-        },
-        () => {
-          if (live) setFailedQuery(query);
-        },
-      );
-    }, DEBOUNCE_MS);
-    return () => {
-      live = false;
-      clearTimeout(timer);
-    };
-  }, [query]);
-  return { results, failed: failedQuery === query };
 }

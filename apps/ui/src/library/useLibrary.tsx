@@ -1,4 +1,12 @@
-import type { SavedTrack, Track, VideoId } from "@looptone/core";
+import type {
+  AddTracks,
+  Playlist,
+  PlaylistId,
+  PlaylistSummary,
+  SavedTrack,
+  Track,
+  VideoId,
+} from "@looptone/core";
 import {
   createContext,
   type ReactNode,
@@ -10,17 +18,52 @@ import {
   useRef,
   useState,
 } from "react";
-import { deleteLike, getLikes, putLike } from "../api";
+import {
+  deleteLike,
+  deletePlaylist as deletePlaylistRequest,
+  deleteTrack,
+  getLikes,
+  getPlaylist,
+  getPlaylists,
+  HttpError,
+  patchPlaylist,
+  patchTrack,
+  postPlaylist,
+  postTracks,
+  putLike,
+} from "../api";
 import type { Notify } from "../player/usePlayer";
-import { initialLibrary, type LibraryState, libraryReducer } from "./state";
+import {
+  initialLibrary,
+  type LibraryState,
+  libraryReducer,
+  type PlaylistEdit,
+  snapshot,
+} from "./state";
 import { createWrites } from "./writes";
 
 const OFFLINE = "Check that the Looptone server is running.";
+
+/** How opening a playlist went. Its songs are in `state.details` once it is "ready". */
+export type PlaylistLoad = "ready" | "missing" | "error";
+
+/** `position` and `addedAt` put a song back as it was; `quiet` skips the message. */
+export type AddOptions = { position?: number; addedAt?: number; quiet?: boolean };
 
 export type Library = {
   state: LibraryState;
   isLiked: (id: VideoId) => boolean;
   toggleLike: (track: Track) => void;
+  /** The playlists a song is in, in sidebar order. */
+  playlistsWith: (id: VideoId) => readonly PlaylistSummary[];
+  loadPlaylist: (id: PlaylistId) => Promise<PlaylistLoad>;
+  /** Make a playlist; the server names it. Null when it could not be made. */
+  createPlaylist: (tracks?: readonly Track[]) => Promise<Playlist | null>;
+  renamePlaylist: (id: PlaylistId, name: string) => void;
+  deletePlaylist: (id: PlaylistId) => void;
+  addToPlaylist: (id: PlaylistId, tracks: readonly Track[], options?: AddOptions) => void;
+  removeFromPlaylist: (id: PlaylistId, track: Track) => void;
+  moveInPlaylist: (id: PlaylistId, from: number, to: number) => void;
 };
 
 const LibraryContext = createContext<Library | null>(null);
@@ -36,6 +79,19 @@ export function LibraryProvider({ notify, children }: { notify: Notify; children
   return <LibraryContext.Provider value={library}>{children}</LibraryContext.Provider>;
 }
 
+const quoted = (tracks: readonly Track[]) =>
+  tracks.length === 1 ? `"${tracks[0]?.title}"` : `${tracks.length} songs`;
+
+const findPlaylist = (s: LibraryState, id: PlaylistId) => s.playlists.find((p) => p.id === id);
+
+/** Why a playlist edit failed, in words. */
+function editFailure(error: unknown): string {
+  if (error instanceof HttpError && error.status === 404) return "The playlist was deleted.";
+  if (error instanceof HttpError && error.status === 409)
+    return "It changed in another window, so it was reloaded.";
+  return OFFLINE;
+}
+
 /**
  * The library, loaded once and edited optimistically: each edit shows at once, goes to the server
  * in order with the other edits of the same thing, and is undone with a message if it fails.
@@ -49,8 +105,8 @@ function useLibraryStore(notify: Notify): Library {
 
   useEffect(() => {
     let live = true;
-    getLikes().then(
-      (likes) => live && dispatch({ type: "loaded", likes }),
+    Promise.all([getLikes(), getPlaylists()]).then(
+      ([likes, playlists]) => live && dispatch({ type: "loaded", likes, playlists }),
       () => live && dispatch({ type: "failed" }),
     );
     return () => {
@@ -111,8 +167,204 @@ function useLibraryStore(notify: Notify): Library {
     [like, unlike, notify],
   );
 
+  /** Show the server's copy of a playlist, or drop it when the server no longer has it. */
+  const show = useCallback((id: PlaylistId, playlist: Playlist | null) => {
+    if (playlist) dispatch({ type: "playlist", playlist });
+    else dispatch({ type: "deleted", id });
+  }, []);
+
+  /**
+   * Show an edit at once and send it. When the last edit in line fails, the playlist is fetched
+   * again so the screen matches what is stored; if even that fails, it goes back to how it was
+   * before this edit.
+   */
+  const editPlaylist = useCallback(
+    (id: PlaylistId, edit: PlaylistEdit, write: () => Promise<Playlist>, failed: string) => {
+      const before = snapshot(latest.current, id);
+      dispatch({ type: "edit", id, edit });
+      writes.run(`playlist:${id}`, write).then((r) => {
+        if (r.ok) {
+          if (r.last) dispatch({ type: "playlist", playlist: r.value });
+          return;
+        }
+        notify(`${failed} ${editFailure(r.error)}`, "error");
+        if (!r.last) return;
+        writes
+          .run(`playlist:${id}`, () => getPlaylist(id))
+          .then((again) => {
+            if (!again.last) return;
+            if (again.ok) show(id, again.value);
+            else dispatch({ type: "restore", id, snapshot: before });
+          });
+      });
+    },
+    [writes, notify, show],
+  );
+
+  const loadPlaylist = useCallback(
+    async (id: PlaylistId): Promise<PlaylistLoad> => {
+      // In line with the edits, so an older copy never replaces an edit still on its way.
+      const r = await writes.run(`playlist:${id}`, () => getPlaylist(id));
+      if (!r.ok) return "error";
+      if (r.last) show(id, r.value);
+      return r.value ? "ready" : "missing";
+    },
+    [writes, show],
+  );
+
+  const createPlaylist = useCallback(
+    async (tracks: readonly Track[] = []): Promise<Playlist | null> => {
+      try {
+        const playlist = await postPlaylist({ tracks: [...tracks] });
+        dispatch({ type: "playlist", playlist });
+        return playlist;
+      } catch {
+        notify(`Couldn't make a new playlist. ${OFFLINE}`, "error");
+        return null;
+      }
+    },
+    [notify],
+  );
+
+  const renamePlaylist = useCallback(
+    (id: PlaylistId, name: string) => {
+      const p = findPlaylist(latest.current, id);
+      const trimmed = name.trim();
+      if (!p || !trimmed || trimmed === p.name) return;
+      editPlaylist(
+        id,
+        { kind: "rename", name: trimmed },
+        () => patchPlaylist(id, trimmed),
+        `Couldn't rename "${p.name}".`,
+      );
+    },
+    [editPlaylist],
+  );
+
+  const deletePlaylist = useCallback(
+    (id: PlaylistId) => {
+      const before = snapshot(latest.current, id);
+      const name = before.summary?.name ?? "the playlist";
+      dispatch({ type: "deleted", id });
+      notify(`Deleted "${name}"`);
+      writes
+        .run(`playlist:${id}`, () => deletePlaylistRequest(id))
+        .then((r) => {
+          if (r.ok) return;
+          dispatch({ type: "restore", id, snapshot: before });
+          notify(`Couldn't delete "${name}". ${OFFLINE}`, "error");
+        });
+    },
+    [writes, notify],
+  );
+
+  const addToPlaylist = useCallback(
+    (id: PlaylistId, tracks: readonly Track[], options: AddOptions = {}) => {
+      const p = findPlaylist(latest.current, id);
+      if (!p) return;
+      const fresh = tracks.filter((t) => !p.trackIds.includes(t.videoId));
+      if (fresh.length === 0) {
+        if (!options.quiet)
+          notify(`${quoted(tracks)} ${tracks.length === 1 ? "is" : "are"} already in ${p.name}`);
+        return;
+      }
+      const { position, addedAt } = options;
+      const add: AddTracks = {
+        tracks: fresh,
+        ...(position === undefined ? {} : { position }),
+        ...(addedAt === undefined ? {} : { addedAt }),
+      };
+      const savedAt = addedAt ?? Date.now();
+      editPlaylist(
+        id,
+        {
+          kind: "add",
+          tracks: fresh.map((track) => ({ track, addedAt: savedAt })),
+          ...(position === undefined ? {} : { position }),
+        },
+        () => postTracks(id, add),
+        `Couldn't add ${quoted(fresh)} to ${p.name}.`,
+      );
+      if (!options.quiet) notify(`Added ${quoted(fresh)} to ${p.name}`);
+    },
+    [editPlaylist, notify],
+  );
+
+  const removeFromPlaylist = useCallback(
+    (id: PlaylistId, track: Track) => {
+      const p = findPlaylist(latest.current, id);
+      const position = p ? p.trackIds.indexOf(track.videoId) : -1;
+      if (!p || position < 0) return;
+      const addedAt = latest.current.details
+        .get(id)
+        ?.tracks.find((t) => t.track.videoId === track.videoId)?.addedAt;
+      editPlaylist(
+        id,
+        { kind: "remove", position, videoId: track.videoId },
+        () => deleteTrack(id, position, track.videoId),
+        `Couldn't remove "${track.title}" from ${p.name}.`,
+      );
+      notify(`Removed "${track.title}" from ${p.name}`, "info", {
+        label: "Undo",
+        run: () =>
+          addToPlaylist(id, [track], {
+            position,
+            quiet: true,
+            ...(addedAt === undefined ? {} : { addedAt }),
+          }),
+      });
+    },
+    [editPlaylist, addToPlaylist, notify],
+  );
+
+  const moveInPlaylist = useCallback(
+    (id: PlaylistId, from: number, to: number) => {
+      const p = findPlaylist(latest.current, id);
+      const videoId = p?.trackIds[from];
+      if (!p || !videoId || from === to || to < 0 || to >= p.trackIds.length) return;
+      editPlaylist(
+        id,
+        { kind: "move", from, to, videoId },
+        () => patchTrack(id, from, { to, videoId }),
+        `Couldn't move the song in ${p.name}.`,
+      );
+    },
+    [editPlaylist],
+  );
+
+  const membership = useMemo(() => {
+    const byTrack = new Map<VideoId, PlaylistSummary[]>();
+    for (const p of state.playlists)
+      for (const id of p.trackIds) byTrack.set(id, [...(byTrack.get(id) ?? []), p]);
+    return byTrack;
+  }, [state.playlists]);
+
   return useMemo(
-    () => ({ state, isLiked: (id: VideoId) => liked.has(id), toggleLike }),
-    [state, liked, toggleLike],
+    () => ({
+      state,
+      isLiked: (id: VideoId) => liked.has(id),
+      toggleLike,
+      playlistsWith: (id: VideoId) => membership.get(id) ?? [],
+      loadPlaylist,
+      createPlaylist,
+      renamePlaylist,
+      deletePlaylist,
+      addToPlaylist,
+      removeFromPlaylist,
+      moveInPlaylist,
+    }),
+    [
+      state,
+      liked,
+      toggleLike,
+      membership,
+      loadPlaylist,
+      createPlaylist,
+      renamePlaylist,
+      deletePlaylist,
+      addToPlaylist,
+      removeFromPlaylist,
+      moveInPlaylist,
+    ],
   );
 }

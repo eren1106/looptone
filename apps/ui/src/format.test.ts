@@ -1,6 +1,14 @@
-import { expect, test } from "bun:test";
+import { describe, expect, test } from "bun:test";
 import type { Track, VideoId } from "@looptone/core";
-import { artistNames, formatDuration, formatTime, greeting } from "./format";
+import {
+  artistNames,
+  formatAgo,
+  formatDuration,
+  formatLength,
+  formatTime,
+  greeting,
+  songCount,
+} from "./format";
 
 test("formatTime shows minutes and seconds, and hours from one hour up", () => {
   expect(formatTime(0)).toBe("0:00");
@@ -41,4 +49,37 @@ test("greeting follows the time of day", () => {
   expect(greeting(17)).toBe("Good afternoon");
   expect(greeting(18)).toBe("Good evening");
   expect(greeting(2)).toBe("Good evening");
+});
+
+test("songCount uses the singular for one song", () => {
+  expect(songCount(0)).toBe("0 songs");
+  expect(songCount(1)).toBe("1 song");
+  expect(songCount(12)).toBe("12 songs");
+});
+
+test("formatLength gives minutes, then hours and minutes", () => {
+  expect(formatLength(0)).toBe("");
+  expect(formatLength(20_000)).toBe("1 min");
+  expect(formatLength(41 * 60_000)).toBe("41 min");
+  expect(formatLength(65 * 60_000)).toBe("1 hr 5 min");
+  expect(formatLength(120 * 60_000)).toBe("2 hr");
+});
+
+describe("formatAgo", () => {
+  const now = new Date(2026, 5, 15, 18, 0).getTime();
+  const at = (month: number, day: number, hour = 12) => new Date(2026, month, day, hour).getTime();
+
+  test("the same moment, the same day and the day before", () => {
+    expect(formatAgo(now - 60_000, now)).toBe("Just now");
+    expect(formatAgo(at(5, 15, 1), now)).toBe("Today");
+    expect(formatAgo(at(5, 14, 23), now)).toBe("Yesterday");
+  });
+
+  test("days, then weeks, months and years", () => {
+    expect(formatAgo(at(5, 12), now)).toBe("3 days ago");
+    expect(formatAgo(at(5, 3), now)).toBe("12 days ago");
+    expect(formatAgo(at(4, 25), now)).toBe("3 weeks ago");
+    expect(formatAgo(at(3, 1), now)).toBe("2 months ago");
+    expect(formatAgo(new Date(2025, 5, 1).getTime(), now)).toBe("1 year ago");
+  });
 });

@@ -117,6 +117,116 @@ export const HeartIcon = ({ filled = false, size }: { filled?: boolean } & Size)
   </Stroke>
 );
 
+export const LibraryIcon = () => (
+  <Stroke>
+    <path d="M5 4v16M10 4v16M14.5 5l4.5 15" />
+  </Stroke>
+);
+
+export const PlusIcon = ({ size }: Size) => (
+  <Stroke {...(size ? { size } : {})}>
+    <path d="M12 5v14M5 12h14" />
+  </Stroke>
+);
+
+export const PenIcon = ({ size }: Size) => (
+  <Stroke {...(size ? { size } : {})}>
+    <path d="M4 20h4L19 9l-4-4L4 16z" />
+    <path d="m13.5 6.5 4 4" />
+  </Stroke>
+);
+
+export const TrashIcon = ({ size }: Size) => (
+  <Stroke {...(size ? { size } : {})}>
+    <path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" />
+  </Stroke>
+);
+
+export const MoreIcon = () => (
+  <Fill size={24}>
+    <circle cx="5" cy="12" r="1.8" />
+    <circle cx="12" cy="12" r="1.8" />
+    <circle cx="19" cy="12" r="1.8" />
+  </Fill>
+);
+
+export const GripIcon = () => (
+  <Fill size={18}>
+    <circle cx="9" cy="6" r="1.6" />
+    <circle cx="15" cy="6" r="1.6" />
+    <circle cx="9" cy="12" r="1.6" />
+    <circle cx="15" cy="12" r="1.6" />
+    <circle cx="9" cy="18" r="1.6" />
+    <circle cx="15" cy="18" r="1.6" />
+  </Fill>
+);
+
+/** Remove from a playlist: a minus in a circle. */
+export const RemoveIcon = () => (
+  <Stroke>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M8 12h8" />
+  </Stroke>
+);
+
+/** Add to a playlist: a plus in a circle. */
+export const AddCircleIcon = () => (
+  <Stroke>
+    <circle cx="12" cy="12" r="9.5" />
+    <path d="M12 8v8M8 12h8" />
+  </Stroke>
+);
+
+/** In a playlist: a pink circle with a black check. */
+export const CheckedIcon = () => (
+  <svg viewBox="0 0 24 24" width={20} height={20} aria-hidden="true">
+    <circle cx="12" cy="12" r="10" fill="var(--pink)" />
+    <path
+      d="m7.5 12.5 3 3 6-6.5"
+      fill="none"
+      stroke="#000000"
+      strokeWidth="2.2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </svg>
+);
+
+export const CheckIcon = ({ size }: Size) => (
+  <Stroke {...(size ? { size } : {})}>
+    <path d="m5 12 5 5 9-10" />
+  </Stroke>
+);
+
+export const NoteIcon = ({ size }: Size) => (
+  <Stroke {...(size ? { size } : {})}>
+    <path d="M9 18V5l11-2v13" />
+    <circle cx="6" cy="18" r="3" />
+    <circle cx="17" cy="16" r="3" />
+  </Stroke>
+);
+
+export const GridIcon = () => (
+  <Stroke size={18}>
+    <rect x="4" y="4" width="7" height="7" rx="1" />
+    <rect x="13" y="4" width="7" height="7" rx="1" />
+    <rect x="4" y="13" width="7" height="7" rx="1" />
+    <rect x="13" y="13" width="7" height="7" rx="1" />
+  </Stroke>
+);
+
+export const ListIcon = () => (
+  <Stroke size={18}>
+    <path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01" />
+  </Stroke>
+);
+
+export const SortIcon = () => (
+  <Stroke size={18}>
+    <path d="M4 7h11M4 12h8M4 17h5M18 6v12M15 15l3 3 3-3" />
+  </Stroke>
+);
+
 export function Logo() {
   return (
     <span className="logo">

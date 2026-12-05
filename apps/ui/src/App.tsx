@@ -1,5 +1,5 @@
 import { current, type Track } from "@looptone/core";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { BackIcon } from "./components/Icons";
 import { PlayerBar } from "./components/PlayerBar";
 import { QueuePanel } from "./components/QueuePanel";
@@ -7,10 +7,11 @@ import { Sidebar } from "./components/Sidebar";
 import { Toast, useToast } from "./components/Toast";
 import { LibraryProvider } from "./library/useLibrary";
 import { usePlayer } from "./player/usePlayer";
-import type { Route } from "./route";
+import { type Navigation, NavigationContext, type Route } from "./route";
 import { AlbumScreen } from "./screens/Album";
 import { ArtistScreen } from "./screens/Artist";
 import { HomeScreen } from "./screens/Home";
+import { PlaylistScreen } from "./screens/Playlist";
 import { type FocusRequest, SearchScreen } from "./screens/Search";
 import { Welcome } from "./screens/Welcome";
 import { hasStarted, markStarted } from "./storage";
@@ -38,11 +39,23 @@ export function App() {
   const [history, setHistory] = useState<Route[]>([HOME]);
   const route = history.at(-1) ?? HOME;
   const main = useRef<HTMLElement>(null);
-  const go = (next: (history: Route[]) => Route[]) => {
+  const go = useCallback((next: (history: Route[]) => Route[]) => {
     setHistory(next);
     main.current?.scrollTo(0, 0);
-  };
-  const navigate = (to: Route) => go((h) => [...h, to]);
+  }, []);
+  const navigation = useMemo<Navigation>(
+    () => ({
+      open: (to) => go((h) => [...h, to]),
+      replace: (to) => setHistory((h) => [...h.slice(0, -1), to]),
+      forget: (id) =>
+        go((h) => {
+          const kept = h.filter((r) => !(r.name === "playlist" && r.id === id));
+          return kept.length > 0 ? kept : [HOME];
+        }),
+    }),
+    [go],
+  );
+  const navigate = navigation.open;
 
   /** Kept here so that the search survives a visit to an artist or an album. */
   const [query, setQuery] = useState("");
@@ -102,6 +115,16 @@ export function App() {
         );
       case "album":
         return <AlbumScreen key={route.id} id={route.id} nowPlaying={nowPlaying} onPlay={play} />;
+      case "playlist":
+        return (
+          <PlaylistScreen
+            key={route.id}
+            id={route.id}
+            fresh={route.fresh === true}
+            player={player}
+            nowPlaying={nowPlaying}
+          />
+        );
     }
   };
 
@@ -123,27 +146,33 @@ export function App() {
 
   return (
     <LibraryProvider notify={notify}>
-      <div className="shell">
-        <div className="shell-body">
-          <Sidebar route={route} onNavigate={(to) => go(() => [to])} />
-          <main ref={main} className="main panel scroll">
-            {history.length > 1 && (
-              <button type="button" className="back-btn" onClick={() => go((h) => h.slice(0, -1))}>
-                <BackIcon />
-                Back
-              </button>
-            )}
-            {screen()}
-          </main>
-          {queueOpen && <QueuePanel player={player} onClose={() => setQueueOpen(false)} />}
+      <NavigationContext.Provider value={navigation}>
+        <div className="shell">
+          <div className="shell-body">
+            <Sidebar route={route} onNavigate={(to) => go(() => [to])} />
+            <main ref={main} className="main panel scroll">
+              {history.length > 1 && (
+                <button
+                  type="button"
+                  className="back-btn"
+                  onClick={() => go((h) => h.slice(0, -1))}
+                >
+                  <BackIcon />
+                  Back
+                </button>
+              )}
+              {screen()}
+            </main>
+            {queueOpen && <QueuePanel player={player} onClose={() => setQueueOpen(false)} />}
+          </div>
+          <PlayerBar
+            player={player}
+            queueOpen={queueOpen}
+            onToggleQueue={() => setQueueOpen((open) => !open)}
+          />
+          <Toast message={toast} onDismiss={dismissToast} />
         </div>
-        <PlayerBar
-          player={player}
-          queueOpen={queueOpen}
-          onToggleQueue={() => setQueueOpen((open) => !open)}
-        />
-        <Toast message={toast} onDismiss={dismissToast} />
-      </div>
+      </NavigationContext.Provider>
     </LibraryProvider>
   );
 }

@@ -1,9 +1,15 @@
 import type {
+  AddTracks,
   Album,
   Artist,
   Charts,
   LastPlay,
   Like,
+  MoveTrack,
+  NewPlaylist,
+  Playlist,
+  PlaylistId,
+  PlaylistSummary,
   PlayReport,
   SavedTrack,
   SearchResults,
@@ -19,13 +25,23 @@ async function get<T>(path: string): Promise<T> {
 
 const JSON_HEADERS = { "content-type": "application/json" };
 
-/** A library write. Throws when the server refuses or cannot be reached. */
+/** The server answered, and refused. `status` tells a playlist that changed (409) from one that is gone (404). */
+export class HttpError extends Error {
+  constructor(
+    readonly status: number,
+    what: string,
+  ) {
+    super(`${what} answered ${status}`);
+  }
+}
+
+/** A library write. Throws an HttpError when the server refuses, a TypeError when it cannot be reached. */
 async function send<T>(method: string, path: string, body?: unknown): Promise<T> {
   const res = await fetch(path, {
     method,
     ...(body === undefined ? {} : { headers: JSON_HEADERS, body: JSON.stringify(body) }),
   });
-  if (!res.ok) throw new Error(`${method} ${path} answered ${res.status}`);
+  if (!res.ok) throw new HttpError(res.status, `${method} ${path}`);
   return (res.status === 204 ? undefined : await res.json()) as T;
 }
 
@@ -88,3 +104,27 @@ export const putLike = (like: Like) =>
   send<SavedTrack>("PUT", `/api/likes/${like.track.videoId}`, like);
 export const deleteLike = (id: VideoId) => send<void>("DELETE", `/api/likes/${id}`);
 export const getRecent = (limit: number) => get<Track[]>(`/api/recent?limit=${limit}`);
+
+export const getPlaylists = () => get<PlaylistSummary[]>("/api/playlists");
+
+/** One playlist with its songs, or null when it was deleted. */
+export async function getPlaylist(id: PlaylistId): Promise<Playlist | null> {
+  try {
+    return await send<Playlist>("GET", `/api/playlists/${id}`);
+  } catch (e) {
+    if (e instanceof HttpError && e.status === 404) return null;
+    throw e;
+  }
+}
+
+export const postPlaylist = (playlist: NewPlaylist) =>
+  send<Playlist>("POST", "/api/playlists", playlist);
+export const patchPlaylist = (id: PlaylistId, name: string) =>
+  send<Playlist>("PATCH", `/api/playlists/${id}`, { name });
+export const deletePlaylist = (id: PlaylistId) => send<void>("DELETE", `/api/playlists/${id}`);
+export const postTracks = (id: PlaylistId, add: AddTracks) =>
+  send<Playlist>("POST", `/api/playlists/${id}/tracks`, add);
+export const deleteTrack = (id: PlaylistId, position: number, videoId: VideoId) =>
+  send<Playlist>("DELETE", `/api/playlists/${id}/tracks/${position}?videoId=${videoId}`);
+export const patchTrack = (id: PlaylistId, from: number, move: MoveTrack) =>
+  send<Playlist>("PATCH", `/api/playlists/${id}/tracks/${from}`, move);

@@ -82,9 +82,18 @@ type Options = {
   dir: string;
   ytDlp?: YtDlp;
   now?: () => number;
+  /** A song's file is in place: fetch what else it needs offline, such as its lyrics. */
+  onSaved?: (id: VideoId) => void;
 };
 
-export function createDownloads({ db, library, dir, ytDlp = runYtDlp, now = Date.now }: Options) {
+export function createDownloads({
+  db,
+  library,
+  dir,
+  ytDlp = runYtDlp,
+  now = Date.now,
+  onSaved,
+}: Options) {
   const columns = "track_id, requested_at, path, bytes, saved_at, failure";
   const q = {
     all: db.prepare<Row, []>(
@@ -181,6 +190,7 @@ export function createDownloads({ db, library, dir, ytDlp = runYtDlp, now = Date
               .changes > 0;
           // Removed while it finished: the file goes too.
           if (!saved) removeQuietly(file);
+          else onSaved?.(id);
         },
         (e: unknown) => {
           if (closed || job.stop.signal.aborted || e instanceof Cancelled) return;

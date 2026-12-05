@@ -165,6 +165,15 @@ export const MIGRATIONS: readonly string[] = [
   ) WITHOUT ROWID;
   CREATE INDEX local_files_found ON local_files (found_at);
   `,
+  // LRCLIB's answer per song: record is its JSON (instrumental, plainLyrics, syncedLyrics), or null
+  // when LRCLIB had none at checked_at. No foreign key: a song can show lyrics before it is saved.
+  `
+  CREATE TABLE lyrics (
+    track_id TEXT PRIMARY KEY,
+    record TEXT,
+    checked_at INTEGER NOT NULL
+  ) WITHOUT ROWID;
+  `,
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.length;

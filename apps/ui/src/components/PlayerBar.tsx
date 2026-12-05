@@ -1,6 +1,5 @@
 import { current, type Repeat } from "@looptone/core";
-import { type CSSProperties, useState } from "react";
-import { artistNames, formatDuration, formatTime } from "../format";
+import { artistNames } from "../format";
 import { useAudioState } from "../player/useAudioState";
 import type { Player } from "../player/usePlayer";
 import { AddToPlaylist } from "./AddToPlaylist";
@@ -17,6 +16,7 @@ import {
   VolumeIcon,
 } from "./Icons";
 import { LikeButton } from "./LikeButton";
+import { SeekBar, sliderFill } from "./SeekBar";
 
 const NEXT_REPEAT: Record<Repeat, Repeat> = { off: "all", all: "one", one: "off" };
 const REPEAT_LABEL: Record<Repeat, string> = {
@@ -45,19 +45,8 @@ export function PlayerBar({ player, queueOpen, onToggleQueue, lyricsOpen, onTogg
   const { state, dispatch, audio, togglePlay, previous } = player;
   const track = current(state.queue);
   const now = useAudioState(audio);
-  const durationMs = now.durationMs || track?.durationMs || 0;
-  /** Where the user is dragging the progress bar. The seek happens on release. */
-  const [dragMs, setDragMs] = useState<number | null>(null);
-  const shownMs = dragMs ?? now.currentMs;
-  const seek = () => {
-    if (dragMs === null) return;
-    audio.currentTime = dragMs / 1000;
-    setDragMs(null);
-  };
   const { shuffle, repeat } = state.queue;
   const volume = now.muted ? 0 : now.volume;
-  const fill = (part: number): CSSProperties =>
-    ({ "--fill": `${Math.min(100, part * 100)}%` }) as CSSProperties;
 
   return (
     <footer className="player">
@@ -129,27 +118,14 @@ export function PlayerBar({ player, queueOpen, onToggleQueue, lyricsOpen, onTogg
             {repeat === "one" && <span className="badge">1</span>}
           </button>
         </div>
-        <div className="progress">
-          <span className="time time-now">{track ? formatTime(shownMs) : ""}</span>
-          <input
-            type="range"
-            className="slider"
-            aria-label="Song position"
-            aria-valuetext={`${formatTime(shownMs)} of ${formatDuration(durationMs) || "unknown"}`}
-            min={0}
-            max={durationMs || 1}
-            step={1000}
-            value={Math.min(shownMs, durationMs)}
-            disabled={!track || !durationMs}
-            style={fill(durationMs ? shownMs / durationMs : 0)}
-            onChange={(e) => setDragMs(Number(e.target.value))}
-            onPointerDown={(e) => e.currentTarget.setPointerCapture(e.pointerId)}
-            onPointerUp={seek}
-            onKeyUp={seek}
-            onBlur={seek}
-          />
-          <span className="time">{track ? formatDuration(durationMs) : ""}</span>
-        </div>
+        <SeekBar
+          active={track !== null}
+          positionMs={now.currentMs}
+          durationMs={now.durationMs || track?.durationMs || 0}
+          onSeek={(ms) => {
+            audio.currentTime = ms / 1000;
+          }}
+        />
       </div>
 
       <div className="player-side">
@@ -191,7 +167,7 @@ export function PlayerBar({ player, queueOpen, onToggleQueue, lyricsOpen, onTogg
             min={0}
             max={100}
             value={Math.round(volume * 100)}
-            style={fill(volume)}
+            style={sliderFill(volume)}
             onChange={(e) => {
               audio.volume = Number(e.target.value) / 100;
               audio.muted = false;

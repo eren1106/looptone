@@ -1,5 +1,5 @@
 import { current, type Track } from "@looptone/core";
-import { useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { BackIcon } from "./components/Icons";
 import { PlayerBar } from "./components/PlayerBar";
 import { QueuePanel } from "./components/QueuePanel";
@@ -9,6 +9,7 @@ import { usePlayer } from "./player/usePlayer";
 import type { Route } from "./route";
 import { AlbumScreen } from "./screens/Album";
 import { ArtistScreen } from "./screens/Artist";
+import { type FocusRequest, SearchScreen } from "./screens/Search";
 
 const HOME: Route = { name: "home" };
 
@@ -28,14 +29,44 @@ export function App() {
   };
   const navigate = (to: Route) => go((h) => [...h, to]);
 
+  /** Kept here so that the search survives a visit to an artist or an album. */
+  const [query, setQuery] = useState("");
+  const [searchFocus, setSearchFocus] = useState<FocusRequest>({ selectAll: false });
+  const openSearch = useCallback((selectAll: boolean) => {
+    setHistory((h) => (h.at(-1)?.name === "search" ? h : [...h, { name: "search" }]));
+    setSearchFocus({ selectAll });
+    main.current?.scrollTo(0, 0);
+  }, []);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        openSearch(true);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [openSearch]);
+
   const play = (tracks: readonly Track[], start: number) =>
     player.dispatch({ type: "playNow", tracks, start });
 
   const screen = () => {
     switch (route.name) {
       case "home":
-      case "search":
         return null;
+      case "search":
+        return (
+          <SearchScreen
+            query={query}
+            onQuery={setQuery}
+            focus={searchFocus}
+            nowPlaying={nowPlaying}
+            dispatch={player.dispatch}
+            onNavigate={navigate}
+            notify={notify}
+          />
+        );
       case "artist":
         return (
           <ArtistScreen

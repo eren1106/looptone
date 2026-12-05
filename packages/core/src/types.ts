@@ -231,3 +231,28 @@ export type Download = { track: Track; requestedAt: number; status: DownloadStat
  * again. Local files are on this computer already, so they are refused.
  */
 export type NewDownloads = { tracks: Track[] };
+
+// Local files: songs in the user's own music folders, read by the server.
+
+/** One finished scan of the music folders. */
+export type LocalScan = {
+  finishedAt: number;
+  /** Songs in the folders after the scan. */
+  songs: number;
+  added: number;
+  removed: number;
+  /** Folders that could not be read, such as a drive that is not plugged in. Their songs are kept. */
+  unreadable: string[];
+};
+
+/** GET /api/local: the music folders, how scanning goes, and every song found, newest first. */
+export type LocalLibrary = {
+  folders: string[];
+  /** Songs found so far while a scan runs; null when none runs. */
+  scanning: { found: number } | null;
+  lastScan: LocalScan | null;
+  tracks: SavedTrack[];
+};
+
+/** PUT /api/local/folders: absolute paths of folders on the server's computer. Saving starts a scan. */
+export type MusicFolders = { folders: string[] };

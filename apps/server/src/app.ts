@@ -16,6 +16,7 @@ import { serveFile } from "./files";
 import { previewImport } from "./importer";
 import type { Library } from "./library";
 import { libraryRoutes } from "./libraryRoutes";
+import type { LocalFiles } from "./local";
 import type { Streams } from "./streams";
 
 export type Deps = {
@@ -23,6 +24,7 @@ export type Deps = {
   streams: Streams;
   library: Library;
   downloads: Downloads;
+  local: LocalFiles;
   fetch?: typeof fetch;
 };
 
@@ -46,7 +48,8 @@ const LINK_STATUS: Record<LinkProblem, ContentfulStatusCode> = {
 const linkFailure = (c: Context, problem: LinkProblem) =>
   c.json<LinkFailure>({ error: problemText(problem), problem }, LINK_STATUS[problem]);
 
-export function createApp({ catalog, streams, library, downloads, fetch: fetchFn = fetch }: Deps) {
+export function createApp(deps: Deps) {
+  const { catalog, streams, library, downloads, local, fetch: fetchFn = fetch } = deps;
   const app = new Hono();
 
   app.onError((e, c) => {
@@ -54,7 +57,7 @@ export function createApp({ catalog, streams, library, downloads, fetch: fetchFn
     return c.json({ error: e.message }, 502);
   });
 
-  app.route("/api", libraryRoutes(library, downloads));
+  app.route("/api", libraryRoutes({ library, downloads, local }));
 
   const videoParam = (raw: string): VideoId | null => parseVideoId(raw);
 
@@ -113,13 +116,13 @@ export function createApp({ catalog, streams, library, downloads, fetch: fetchFn
     return c.body(null, 202);
   });
 
-  /** A song's audio: its file when it is on this computer, else proxied from YouTube. */
+  /** A song's audio: its file when it is on this computer (downloaded or local), else from YouTube. */
   app.get("/stream/:id", async (c) => {
     const trackId = parseTrackId(c.req.param("id"));
     if (!trackId) return c.json({ error: "Bad track id" }, 400);
-    const file = downloads.file(trackId);
-    const local = file && (await serveFile(file, c.req.header("range")));
-    if (local) return local;
+    const file = downloads.file(trackId) ?? local.file(trackId);
+    const fromDisk = file && (await serveFile(file, c.req.header("range")));
+    if (fromDisk) return fromDisk;
     const id = videoIdOf(trackId);
     if (!id) return c.json({ error: "This song's file is gone" }, 404);
     const range = c.req.header("range") ?? "bytes=0-";

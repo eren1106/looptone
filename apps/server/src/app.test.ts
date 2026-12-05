@@ -49,9 +49,9 @@ function setup() {
       },
     });
   }) as typeof fetch;
-  const { library, downloads, runs } = memoryLibrary();
+  const { library, downloads, local, runs } = memoryLibrary();
   return {
-    app: createApp({ catalog, streams, library, downloads, fetch: fakeFetch }),
+    app: createApp({ catalog, streams, library, downloads, local, fetch: fakeFetch }),
     seen,
     downloads,
     runs,

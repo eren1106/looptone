@@ -151,6 +151,20 @@ export const MIGRATIONS: readonly string[] = [
   ALTER TABLE downloads_next RENAME TO downloads;
   CREATE INDEX downloads_requested ON downloads (requested_at);
   `,
+  // Songs found in the user's music folders. Each file is a track whose id is "local:" and a hash
+  // of its path, so likes and playlists find it again after a rescan. bytes and modified_at let a
+  // rescan skip files that did not change. found_at is when the song first showed up.
+  `
+  CREATE TABLE local_files (
+    track_id TEXT PRIMARY KEY REFERENCES tracks (track_id),
+    path TEXT NOT NULL UNIQUE,
+    folder TEXT NOT NULL,
+    bytes INTEGER NOT NULL,
+    modified_at INTEGER NOT NULL,
+    found_at INTEGER NOT NULL
+  ) WITHOUT ROWID;
+  CREATE INDEX local_files_found ON local_files (found_at);
+  `,
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.length;

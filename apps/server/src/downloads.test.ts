@@ -189,8 +189,8 @@ describe("downloads", () => {
 
 describe("the downloads API", () => {
   function api() {
-    const { library, downloads, runs } = memoryLibrary();
-    const app = libraryRoutes(library, downloads);
+    const { library, downloads, local, runs } = memoryLibrary();
+    const app = libraryRoutes({ library, downloads, local });
     const call = (method: string, path: string, body?: unknown) =>
       app.request(path, {
         method,

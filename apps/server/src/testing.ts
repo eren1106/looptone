@@ -5,6 +5,7 @@ import { dirname, join } from "node:path";
 import { openDatabase } from "./db";
 import { createDownloads } from "./downloads";
 import { createLibrary } from "./library";
+import { createLocalFiles } from "./local";
 import type { YtDlp, YtDlpOptions, YtDlpResult } from "./streams";
 
 const temps: string[] = [];
@@ -62,7 +63,8 @@ export function memoryLibrary() {
   const library = createLibrary(db);
   const fake = fakeYtDlp();
   const downloads = createDownloads({ db, library, dir: tempDir(), ytDlp: fake.ytDlp });
-  return { db, library, downloads, runs: fake.runs };
+  const local = createLocalFiles({ db, library });
+  return { db, library, downloads, local, runs: fake.runs };
 }
 
 /** Wait until `check` passes, for up to 2 s. For work that runs on its own, like downloads. */

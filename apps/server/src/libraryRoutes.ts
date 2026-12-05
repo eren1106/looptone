@@ -1,10 +1,13 @@
 // The library API. This is the boundary: every path parameter and body is parsed here, and the
 // storage below trusts its types.
+import { stat } from "node:fs/promises";
+import { isAbsolute, resolve } from "node:path";
 import {
   isLocalId,
   type PlaylistId,
   type PlayReport,
   parseListId,
+  parseLocalId,
   parseTrack,
   parseTrackId,
   type Track,
@@ -13,6 +16,7 @@ import {
 import { type Context, Hono } from "hono";
 import type { Downloads } from "./downloads";
 import type { Edit, Library } from "./library";
+import type { LocalFiles } from "./local";
 
 const MAX_NAME = 200;
 const MAX_TRACKS = 1000;
@@ -21,6 +25,9 @@ const MAX_IMPORT = 5000;
 const MAX_PAGE = 200;
 const PLAYLIST_ID = /^[A-Za-z0-9_-]{1,64}$/;
 const PLAY_ID = /^[A-Za-z0-9_-]{8,64}$/;
+const MAX_FOLDERS = 20;
+/** Picture types a cover is served as. A tag can claim any type; only these reach the browser. */
+const COVER_TYPES = new Set(["image/jpeg", "image/png", "image/gif", "image/webp", "image/bmp"]);
 const INDEX = /^\d{1,15}$/;
 
 const isRecord = (v: unknown): v is Record<string, unknown> =>
@@ -56,6 +63,26 @@ const parsePlayReport = (v: unknown): PlayReport | null => {
   return { track, playedAt, msListened, positionMs, ended: v.ended };
 };
 
+/**
+ * Music folders from the UI: full paths of folders that exist on this computer, each once.
+ * A string is what to tell the user about the first one that is not.
+ */
+async function parseFolders(v: unknown): Promise<string[] | string> {
+  if (!Array.isArray(v) || v.length > MAX_FOLDERS) return `Add up to ${MAX_FOLDERS} folders.`;
+  const folders: string[] = [];
+  for (const item of v) {
+    const raw = typeof item === "string" ? item.trim() : "";
+    if (!raw || raw.length > 1000 || !isAbsolute(raw))
+      return `"${raw.slice(0, 100)}" isn't a full path. Start it from the drive or the root, such as C:\\Songs or /home/you/Songs.`;
+    const folder = resolve(raw);
+    const info = await stat(folder).catch(() => null);
+    if (!info?.isDirectory())
+      return `There is no folder at ${folder} on the computer that runs Looptone.`;
+    if (!folders.some((f) => f.toLowerCase() === folder.toLowerCase())) folders.push(folder);
+  }
+  return folders;
+}
+
 const body = (c: Context): Promise<unknown> => c.req.json().catch(() => null);
 const bad = (c: Context, what: string) => c.json({ error: `Bad ${what}` }, 400);
 
@@ -73,7 +100,11 @@ const answer = (c: Context, edit: Edit) => {
     : c.json({ error: "The playlist changed. Reload it and try again." }, 409);
 };
 
-export function libraryRoutes(library: Library, downloads: Downloads): Hono {
+type Stores = { library: Library; downloads: Downloads; local: LocalFiles };
+
+const logScanError = (e: unknown) => console.error("music folder scan failed:", e);
+
+export function libraryRoutes({ library, downloads, local }: Stores): Hono {
   const api = new Hono();
 
   api.get("/likes", (c) => c.json(library.likes()));
@@ -219,6 +250,41 @@ export function libraryRoutes(library: Library, downloads: Downloads): Hono {
     if (!trackId) return bad(c, "track id");
     downloads.remove(trackId);
     return c.body(null, 204);
+  });
+
+  api.get("/local", (c) => c.json(local.state()));
+
+  /** Save the music folders. The scan runs on; GET /api/local shows how it goes. */
+  api.put("/local/folders", async (c) => {
+    const input = await body(c);
+    const folders = await parseFolders(isRecord(input) ? input.folders : null);
+    if (typeof folders === "string") return c.json({ error: folders }, 400);
+    local.setFolders(folders).catch(logScanError);
+    return c.json(local.state(), 202);
+  });
+
+  api.post("/local/scan", (c) => {
+    local.scan().catch(logScanError);
+    return c.json(local.state(), 202);
+  });
+
+  api.get("/local/:id/cover", async (c) => {
+    const id = parseLocalId(c.req.param("id"));
+    if (!id) return bad(c, "track id");
+    const picture = await local.cover(id);
+    if (!picture) return c.json({ error: "This song has no cover" }, 404);
+    const type = picture.format
+      .toLowerCase()
+      .replace(/^(?!image\/)/, "image/")
+      .replace("jpg", "jpeg");
+    return new Response(picture.data, {
+      headers: {
+        "content-type": COVER_TYPES.has(type) ? type : "image/jpeg",
+        "x-content-type-options": "nosniff",
+        // The URL changes with the file, so a cover never changes under one URL.
+        "cache-control": "private, max-age=31536000, immutable",
+      },
+    });
   });
 
   api.get("/recent", (c) => {

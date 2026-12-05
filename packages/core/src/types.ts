@@ -156,3 +156,27 @@ export type HistoryPage = { entries: HistoryEntry[]; next: number | null };
 
 /** GET /api/plays/last: the song to offer on the resume card. */
 export type LastPlay = { track: Track; playedAt: number; positionMs: number };
+
+// Importing a YouTube playlist.
+
+/** A music video swapped for the official audio of the same song. */
+export type ImportSwap = { from: Track; to: Track };
+
+/** GET /api/import/preview?url=: what importing a YouTube playlist would save. */
+export type ImportPreview = {
+  youtubePlaylistId: string;
+  /** The playlist's name on YouTube. */
+  name: string;
+  /** The songs to save in playlist order, after the swaps, each song once. */
+  tracks: Track[];
+  /** The sum of the known song lengths. */
+  durationMs: number;
+  swaps: ImportSwap[];
+  /** Deleted or blocked videos, left out. */
+  skipped: number;
+  /** Videos left out because the same song came earlier in the playlist. */
+  duplicates: number;
+};
+
+/** POST /api/import: save the songs of a preview as a new playlist. */
+export type ImportRequest = { youtubePlaylistId: string; name: string; tracks: Track[] };

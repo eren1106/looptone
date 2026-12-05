@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { LINK_PROBLEMS, parseYoutubeLink, problemText } from "./link";
+import { isLinkProblem, LINK_PROBLEMS, parseListId, parseYoutubeLink, problemText } from "./link";
 import type { VideoId } from "./types";
 
 const LIST = "PLmockPlaylist0123456789abcdefABCD";
@@ -121,4 +121,19 @@ test("every problem reads as one line: why, then what to do", () => {
   expect(problemText("private")).toBe(
     "This playlist is private. Make it unlisted on YouTube, then paste the link again.",
   );
+});
+
+test("parseListId accepts a readable playlist id and nothing else", () => {
+  expect(parseListId(LIST)).toBe(LIST);
+  expect(parseListId("RDCLAK5uy_mockCuratedPlaylist")).toBe("RDCLAK5uy_mockCuratedPlaylist");
+  for (const bad of ["", "P", "PL mock", "PL/mock", "RDMM", "LL", "LM", "x".repeat(129)]) {
+    expect(parseListId(bad)).toBeNull();
+  }
+});
+
+test("isLinkProblem knows every problem and nothing else", () => {
+  for (const problem of Object.keys(LINK_PROBLEMS)) expect(isLinkProblem(problem)).toBe(true);
+  for (const other of ["", "toString", "constructor", 42, null, undefined]) {
+    expect(isLinkProblem(other)).toBe(false);
+  }
 });

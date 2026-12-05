@@ -1,0 +1,51 @@
+import { useEffect, useState } from "react";
+
+export type AudioState = {
+  paused: boolean;
+  /** Asked to play, but waiting for audio data. */
+  loading: boolean;
+  currentMs: number;
+  /** 0 until the stream reports its length. */
+  durationMs: number;
+  volume: number;
+  muted: boolean;
+};
+
+const EVENTS = [
+  "play",
+  "pause",
+  "playing",
+  "waiting",
+  "canplay",
+  "timeupdate",
+  "durationchange",
+  "volumechange",
+  "seeked",
+  "loadstart",
+  "emptied",
+  "error",
+];
+
+function snapshot(audio: HTMLAudioElement): AudioState {
+  return {
+    paused: audio.paused,
+    loading: !audio.paused && !audio.error && audio.readyState < HTMLMediaElement.HAVE_FUTURE_DATA,
+    currentMs: audio.currentTime * 1000,
+    durationMs: Number.isFinite(audio.duration) ? audio.duration * 1000 : 0,
+    volume: audio.volume,
+    muted: audio.muted,
+  };
+}
+
+/** Re-render with the audio element's state as it plays. */
+export function useAudioState(audio: HTMLAudioElement): AudioState {
+  const [state, setState] = useState(() => snapshot(audio));
+  useEffect(() => {
+    const update = () => setState(snapshot(audio));
+    for (const name of EVENTS) audio.addEventListener(name, update);
+    return () => {
+      for (const name of EVENTS) audio.removeEventListener(name, update);
+    };
+  }, [audio]);
+  return state;
+}

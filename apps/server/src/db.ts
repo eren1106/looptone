@@ -1,0 +1,162 @@
+import { Database } from "bun:sqlite";
+import { mkdirSync } from "node:fs";
+import { homedir } from "node:os";
+import { dirname, join } from "node:path";
+
+/** The folder that holds the database: LOOPTONE_DATA_DIR, else the platform's app data folder. */
+export function dataDir(
+  env: Record<string, string | undefined> = process.env,
+  platform: NodeJS.Platform = process.platform,
+  home: string = homedir(),
+): string {
+  if (env.LOOPTONE_DATA_DIR) return env.LOOPTONE_DATA_DIR;
+  if (platform === "win32")
+    return join(env.APPDATA || join(home, "AppData", "Roaming"), "Looptone");
+  if (platform === "darwin") return join(home, "Library", "Application Support", "Looptone");
+  return join(env.XDG_DATA_HOME || join(home, ".local", "share"), "looptone");
+}
+
+/**
+ * One entry per schema version: entry N moves a database from version N to N + 1.
+ * Append new entries; never edit one that has shipped.
+ */
+const MIGRATIONS: readonly string[] = [
+  `
+  CREATE TABLE artists (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL
+  ) WITHOUT ROWID;
+
+  CREATE TABLE albums (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL
+  ) WITHOUT ROWID;
+
+  CREATE TABLE tracks (
+    video_id TEXT PRIMARY KEY,
+    title TEXT NOT NULL,
+    album_id TEXT REFERENCES albums (id),
+    duration_ms INTEGER NOT NULL,
+    artwork_url TEXT NOT NULL,
+    kind TEXT NOT NULL
+  ) WITHOUT ROWID;
+
+  -- A track's credited artists in order. artist_id is null when YouTube gave only a name.
+  CREATE TABLE track_artists (
+    video_id TEXT NOT NULL REFERENCES tracks (video_id),
+    position INTEGER NOT NULL,
+    artist_id TEXT REFERENCES artists (id),
+    name TEXT NOT NULL,
+    PRIMARY KEY (video_id, position)
+  ) WITHOUT ROWID;
+  CREATE INDEX track_artists_artist ON track_artists (artist_id);
+
+  CREATE TABLE playlists (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    imported_from TEXT,
+    imported_at INTEGER,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+  ) WITHOUT ROWID;
+
+  CREATE TABLE playlist_tracks (
+    playlist_id TEXT NOT NULL REFERENCES playlists (id) ON DELETE CASCADE,
+    position INTEGER NOT NULL,
+    video_id TEXT NOT NULL REFERENCES tracks (video_id),
+    added_at INTEGER NOT NULL,
+    PRIMARY KEY (playlist_id, position)
+  ) WITHOUT ROWID;
+  CREATE INDEX playlist_tracks_video ON playlist_tracks (video_id);
+
+  -- One row per listen. ended = 1 when the song played to its end.
+  CREATE TABLE plays (
+    id TEXT PRIMARY KEY,
+    video_id TEXT NOT NULL REFERENCES tracks (video_id),
+    played_at INTEGER NOT NULL,
+    ms_listened INTEGER NOT NULL,
+    position_ms INTEGER NOT NULL,
+    ended INTEGER NOT NULL CHECK (ended IN (0, 1))
+  );
+  CREATE INDEX plays_played_at ON plays (played_at);
+  CREATE INDEX plays_video ON plays (video_id, played_at);
+
+  CREATE TABLE feedback (
+    video_id TEXT NOT NULL REFERENCES tracks (video_id),
+    kind TEXT NOT NULL CHECK (kind IN ('like', 'dislike', 'hide')),
+    at INTEGER NOT NULL,
+    PRIMARY KEY (video_id, kind)
+  ) WITHOUT ROWID;
+  CREATE INDEX feedback_kind_at ON feedback (kind, at);
+
+  CREATE TABLE downloads (
+    video_id TEXT PRIMARY KEY REFERENCES tracks (video_id),
+    path TEXT NOT NULL,
+    bytes INTEGER NOT NULL,
+    saved_at INTEGER NOT NULL
+  ) WITHOUT ROWID;
+
+  CREATE TABLE settings (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+  ) WITHOUT ROWID;
+  `,
+];
+
+export const SCHEMA_VERSION = MIGRATIONS.length;
+
+/** Open (or create) the database at `path` and bring its schema up to date. ":memory:" for tests. */
+export function openDatabase(path: string): Database {
+  if (path !== ":memory:") mkdirSync(dirname(path), { recursive: true });
+  const db = new Database(path, { create: true, strict: true });
+  db.exec("PRAGMA journal_mode = WAL");
+  db.exec("PRAGMA synchronous = NORMAL");
+  db.exec("PRAGMA foreign_keys = ON");
+  db.exec("PRAGMA busy_timeout = 5000");
+  try {
+    migrate(db);
+  } catch (e) {
+    db.close();
+    throw e;
+  }
+  return db;
+}
+
+export const schemaVersion = (db: Database): number =>
+  (db.query("PRAGMA user_version").get() as { user_version: number }).user_version;
+
+/**
+ * Apply each missing migration with its version bump in one transaction. The version is read again
+ * under the write lock, so a second server starting at the same moment skips what the first applied.
+ */
+function migrate(db: Database): void {
+  const found = schemaVersion(db);
+  if (found > SCHEMA_VERSION)
+    throw new Error(
+      `The database has schema ${found}, but this Looptone knows only up to ${SCHEMA_VERSION}. Update Looptone.`,
+    );
+  for (let version = found; version < SCHEMA_VERSION; version++) {
+    transaction(db, () => {
+      if (schemaVersion(db) !== version) return;
+      db.exec(MIGRATIONS[version] as string);
+      db.exec(`PRAGMA user_version = ${version + 1}`);
+    });
+  }
+}
+
+/**
+ * Run `fn` in one write transaction, or inside the caller's when one is open.
+ * Not db.transaction(): its statements stay open, and on Windows close() then keeps the file locked.
+ */
+export function transaction<T>(db: Database, fn: () => T): T {
+  if (db.inTransaction) return fn();
+  db.exec("BEGIN IMMEDIATE");
+  try {
+    const result = fn();
+    db.exec("COMMIT");
+    return result;
+  } catch (e) {
+    db.exec("ROLLBACK");
+    throw e;
+  }
+}

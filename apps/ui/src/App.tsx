@@ -9,7 +9,10 @@ import { usePlayer } from "./player/usePlayer";
 import type { Route } from "./route";
 import { AlbumScreen } from "./screens/Album";
 import { ArtistScreen } from "./screens/Artist";
+import { HomeScreen } from "./screens/Home";
 import { type FocusRequest, SearchScreen } from "./screens/Search";
+import { Welcome } from "./screens/Welcome";
+import { hasStarted, markStarted } from "./storage";
 
 const HOME: Route = { name: "home" };
 
@@ -18,6 +21,17 @@ export function App() {
   const player = usePlayer(notify);
   const nowPlaying = current(player.state.queue)?.videoId ?? null;
   const [queueOpen, setQueueOpen] = useState(true);
+
+  /** A song has played on this device, ever. Until then the first-launch screen shows. */
+  const [started, setStarted] = useState(hasStarted);
+  /** The user typed on the first-launch screen and moved on to Search, this visit only. */
+  const [typed, setTyped] = useState(false);
+  useEffect(() => {
+    if (started || !nowPlaying) return;
+    markStarted();
+    setStarted(true);
+  }, [started, nowPlaying]);
+  const showWelcome = !started && !typed && !nowPlaying;
 
   /** Screens the user opened, newest last. The sidebar starts a new history; Back pops one. */
   const [history, setHistory] = useState<Route[]>([HOME]);
@@ -39,14 +53,14 @@ export function App() {
   }, []);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
-        e.preventDefault();
-        openSearch(true);
-      }
+      if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== "k") return;
+      e.preventDefault();
+      if (showWelcome) document.getElementById("welcome-search")?.focus();
+      else openSearch(true);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [openSearch]);
+  }, [openSearch, showWelcome]);
 
   const play = (tracks: readonly Track[], start: number) =>
     player.dispatch({ type: "playNow", tracks, start });
@@ -54,7 +68,15 @@ export function App() {
   const screen = () => {
     switch (route.name) {
       case "home":
-        return null;
+        return (
+          <HomeScreen
+            player={player}
+            nowPlaying={nowPlaying}
+            onPlay={play}
+            onNavigate={navigate}
+            onOpenSearch={() => openSearch(false)}
+          />
+        );
       case "search":
         return (
           <SearchScreen
@@ -81,6 +103,22 @@ export function App() {
         return <AlbumScreen key={route.id} id={route.id} nowPlaying={nowPlaying} onPlay={play} />;
     }
   };
+
+  if (showWelcome)
+    return (
+      <>
+        <Welcome
+          onPlay={play}
+          onType={(text) => {
+            setTyped(true);
+            setQuery(text);
+            go(() => [{ name: "search" }]);
+            setSearchFocus({ selectAll: false });
+          }}
+        />
+        <Toast message={toast} />
+      </>
+    );
 
   return (
     <div className="shell">

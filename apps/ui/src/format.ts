@@ -15,3 +15,10 @@ export function formatTime(ms: number): string {
 export const formatDuration = (ms: number): string => (ms > 0 ? formatTime(ms) : "");
 
 export const artistNames = (track: Track): string => track.artists.map((a) => a.name).join(", ");
+
+/** The Home greeting for an hour of the day, 0 to 23. */
+export function greeting(hour: number): string {
+  if (hour >= 5 && hour < 12) return "Good morning";
+  if (hour >= 12 && hour < 18) return "Good afternoon";
+  return "Good evening";
+}

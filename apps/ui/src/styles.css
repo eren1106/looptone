@@ -941,6 +941,273 @@ p {
   color: var(--text-3);
 }
 
+/* First launch */
+
+.welcome {
+  min-height: 100vh;
+  padding: 32px;
+  display: flex;
+  flex-direction: column;
+}
+
+.welcome-main {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 48px 0;
+}
+
+.welcome-inner {
+  width: 100%;
+  max-width: 720px;
+  display: flex;
+  flex-direction: column;
+  gap: 40px;
+}
+
+.welcome-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 24px;
+  text-align: center;
+}
+
+.welcome-title {
+  font-size: 52px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.05;
+  text-wrap: balance;
+}
+
+.welcome-search {
+  position: relative;
+  width: 100%;
+  max-width: 600px;
+  display: flex;
+  align-items: center;
+}
+
+.welcome-search > .ic {
+  position: absolute;
+  left: 22px;
+  pointer-events: none;
+}
+
+.welcome-input {
+  width: 100%;
+  height: 62px;
+  padding: 0 24px 0 58px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 2px solid var(--line);
+  font-size: 18px;
+  appearance: none;
+}
+
+.welcome-input::placeholder {
+  color: var(--text-3);
+}
+
+.welcome-input::-webkit-search-cancel-button {
+  appearance: none;
+}
+
+.welcome-input:focus {
+  outline: none;
+  border-color: var(--text);
+}
+
+.welcome-line {
+  max-width: 480px;
+  font-size: 16px;
+  line-height: 1.5;
+  color: var(--text-2);
+  text-wrap: pretty;
+}
+
+.welcome-popular {
+  gap: 14px;
+}
+
+.welcome-subtitle {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text-2);
+}
+
+.welcome-foot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--text-3);
+}
+
+/* Song tiles */
+
+.tile-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr));
+  gap: 8px;
+}
+
+.tile-grid-welcome {
+  grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr));
+}
+
+.tile {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  height: 64px;
+  padding-right: 12px;
+  border-radius: 8px;
+  background: var(--surface);
+  overflow: hidden;
+  text-align: left;
+  transition: background 0.15s;
+}
+
+.tile-welcome {
+  gap: 12px;
+  height: 60px;
+  padding-right: 10px;
+  background: var(--panel);
+}
+
+.tile:hover {
+  background: var(--hover);
+}
+
+.tile-placeholder {
+  display: block;
+}
+
+.tile-title {
+  font-weight: 700;
+  font-size: 15px;
+}
+
+.tile-welcome .tile-title {
+  font-size: 14px;
+}
+
+.tile-title.active {
+  color: var(--pink);
+}
+
+.tile-play {
+  width: 40px;
+  height: 40px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--pink);
+  color: #000000;
+  display: grid;
+  place-items: center;
+  opacity: 0;
+  transform: translateY(4px);
+  transition:
+    opacity 0.15s,
+    transform 0.15s;
+}
+
+.tile:hover .tile-play,
+.tile:focus-visible .tile-play {
+  opacity: 1;
+  transform: none;
+}
+
+/* Home */
+
+.search-link {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  max-width: 480px;
+  height: 48px;
+  padding: 0 16px;
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text-3);
+  font-size: 15px;
+  text-align: left;
+}
+
+.search-link > .ic {
+  color: var(--text-2);
+}
+
+.greeting {
+  font-size: 32px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.resume {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  max-width: 720px;
+  padding: 16px;
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.resume-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.resume-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-2);
+}
+
+.resume-title {
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.resume-progress {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 6px;
+}
+
+.mini-bar {
+  flex: 1;
+  max-width: 280px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--line);
+  overflow: hidden;
+}
+
+.mini-bar > span {
+  display: block;
+  height: 100%;
+  background: var(--text);
+}
+
+.time-inline {
+  font-size: 12px;
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+
 /* Phone width: the main area and the player bar only. */
 
 @media (max-width: 900px) {

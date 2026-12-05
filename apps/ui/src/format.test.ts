@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import type { Track, VideoId } from "@looptone/core";
-import { artistNames, formatDuration, formatTime } from "./format";
+import { artistNames, formatDuration, formatTime, greeting } from "./format";
 
 test("formatTime shows minutes and seconds, and hours from one hour up", () => {
   expect(formatTime(0)).toBe("0:00");
@@ -32,4 +32,13 @@ test("artistNames joins every artist", () => {
     kind: "official-audio",
   };
   expect(artistNames(track)).toBe("First Artist, Second Artist");
+});
+
+test("greeting follows the time of day", () => {
+  expect(greeting(5)).toBe("Good morning");
+  expect(greeting(11)).toBe("Good morning");
+  expect(greeting(12)).toBe("Good afternoon");
+  expect(greeting(17)).toBe("Good afternoon");
+  expect(greeting(18)).toBe("Good evening");
+  expect(greeting(2)).toBe("Good evening");
 });

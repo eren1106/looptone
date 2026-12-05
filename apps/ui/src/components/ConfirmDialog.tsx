@@ -33,6 +33,10 @@ export function ConfirmDialog({ open, title, body, confirmLabel, onConfirm, onCa
         e.preventDefault();
         onCancel();
       }}
+      // The browser can close a dialog itself, as on a repeated Escape: keep the screen in step.
+      onClose={() => {
+        if (open) onCancel();
+      }}
     >
       <h2 id="confirm-title" className="dialog-title">
         {title}

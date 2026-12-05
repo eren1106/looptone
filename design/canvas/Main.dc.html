@@ -1,0 +1,298 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Looptone · Home</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0F0C0C}
+a{color:#FFFFFF;text-decoration:none}a:hover{color:#FFFFFF}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+a:focus-visible,button:focus-visible{outline:2px solid #FF4E6B;outline-offset:2px}
+.ic{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.nav{transition:background .15s,color .15s}
+.nav:hover{background:#231D1D;color:#FFFFFF}
+.tile{transition:background .15s}
+.tile:hover{background:#2C2525}
+.tplay{opacity:0;transform:translateY(4px);transition:opacity .15s,transform .15s}
+.tile:hover .tplay,.tile:focus-visible .tplay{opacity:1;transform:none}
+.card{transition:background .15s}
+.card:hover{background:#231D1D}
+.row{transition:background .15s}
+.row:hover{background:#231D1D}
+.ract{opacity:0;transition:opacity .15s}
+.row:hover .ract,.row:focus-within .ract{opacity:1}
+.iconbtn{color:#B5ADAD;transition:color .15s,transform .1s}
+.iconbtn:hover{color:#FFFFFF}
+.iconbtn:active,.pbtn:active{transform:scale(.94)}
+.pbtn{transition:transform .1s}
+.pbtn:hover{transform:scale(1.04)}
+.scroll{scrollbar-width:thin;scrollbar-color:#2C2525 transparent}
+@media (max-width:900px){.side,.queue{display:none !important}.vol{display:none !important}}
+</style>
+</helmet>
+<div style="height: 100vh; min-height: 640px; box-sizing: border-box; padding: 8px; display: flex; flex-direction: column; gap: 8px; background: #0F0C0C; color: #FFFFFF; font-family: Figtree, ui-sans-serif, system-ui, sans-serif">
+  <div style="flex: 1; min-height: 0; display: flex; gap: 8px">
+
+    <nav class="side scroll" aria-label="Main" style="flex: 0 0 248px; box-sizing: border-box; background: #191414; border-radius: 12px; padding: 20px 12px; display: flex; flex-direction: column; gap: 2px; overflow: auto">
+      <div style="display: flex; align-items: center; gap: 10px; padding: 0 12px 20px">
+        <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="14" fill="#FF4E6B"></circle><rect x="8" y="11" width="3" height="8" rx="1.5" fill="#000"></rect><rect x="12.5" y="7" width="3" height="14" rx="1.5" fill="#000"></rect><rect x="17" y="10" width="3" height="9" rx="1.5" fill="#000"></rect></svg>
+        <span style="font-weight: 800; font-size: 20px; letter-spacing: -0.02em">Looptone</span>
+      </div>
+      <a class="nav" href="Main.dc.html" aria-current="page" style="display: flex; align-items: center; gap: 14px; height: 44px; padding: 0 12px; border-radius: 8px; color: #FFFFFF; font-weight: 700; font-size: 15px">
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"></path></svg>Home
+      </a>
+      <a class="nav" href="Search.dc.html" style="display: flex; align-items: center; gap: 14px; height: 44px; padding: 0 12px; border-radius: 8px; color: #B5ADAD; font-weight: 600; font-size: 15px">
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg><span style="flex: 1">Search</span>
+        <kbd style="font-family: inherit; font-size: 12px; font-weight: 600; color: #B5ADAD; background: #2C2525; border-radius: 4px; padding: 2px 6px">Ctrl K</kbd>
+      </a>
+      <a class="nav" href="Library.dc.html" style="display: flex; align-items: center; gap: 14px; height: 44px; padding: 0 12px; border-radius: 8px; color: #B5ADAD; font-weight: 600; font-size: 15px">
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4v16M10 4v16M14.5 5l4.5 15"></path></svg>Library
+      </a>
+      <div style="height: 1px; background: rgba(255,255,255,0.07); margin: 14px 12px"></div>
+      <div style="display: flex; align-items: center; justify-content: space-between; padding: 0 4px 6px 12px">
+        <span style="font-size: 13px; font-weight: 700; color: #B5ADAD">Playlists</span>
+        <a class="iconbtn" href="NewPlaylist.dc.html" aria-label="New playlist" style="width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center">
+          <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>
+        </a>
+      </div>
+      <a class="nav" href="Playlist.dc.html" style="display: flex; align-items: center; gap: 12px; padding: 6px 12px; border-radius: 8px; color: #FFFFFF">
+        <span style="width: 44px; height: 44px; border-radius: 6px; background: #2C2525; display: grid; place-items: center; color: #FF4E6B; flex: none">
+          <svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="fill: currentColor"><path d="M12 20.5s-7.5-4.6-9.3-9.2C1.6 8.3 3.6 5 6.9 5c2 0 3.3 1 5.1 3 1.8-2 3.1-3 5.1-3 3.3 0 5.3 3.3 4.2 6.3-1.8 4.6-9.3 9.2-9.3 9.2z"></path></svg>
+        </span>
+        <span style="display: flex; flex-direction: column; min-width: 0"><span style="font-weight: 600; font-size: 15px">Liked songs</span><span style="font-size: 13px; color: #B5ADAD">214 songs</span></span>
+      </a>
+      <a class="nav" href="Playlist.dc.html" style="display: flex; align-items: center; gap: 12px; padding: 6px 12px; border-radius: 8px; color: #FFFFFF">
+        <span style="width: 44px; height: 44px; border-radius: 6px; background: #2C2525; display: grid; place-items: center; color: #FFFFFF; flex: none">
+          <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"></path></svg>
+        </span>
+        <span style="display: flex; flex-direction: column; min-width: 0"><span style="font-weight: 600; font-size: 15px">Downloaded</span><span style="font-size: 13px; color: #B5ADAD">86 songs · plays offline</span></span>
+      </a>
+      <sc-for list="{{ playlists }}" as="p" hint-placeholder-count="4">
+        <a class="nav" href="Playlist.dc.html" style="display: flex; align-items: center; gap: 12px; padding: 6px 12px; border-radius: 8px; color: #FFFFFF">
+          <span style="width: 44px; height: 44px; border-radius: 6px; background: {{p.color}}; flex: none; position: relative; overflow: hidden"><span style="position: absolute; width: 36px; height: 36px; border-radius: 50%; right: -10px; bottom: -10px; background: rgba(0,0,0,0.22)"></span></span>
+          <span style="display: flex; flex-direction: column; min-width: 0"><span style="font-weight: 600; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{p.name}}</span><span style="font-size: 13px; color: #B5ADAD">{{p.sub}}</span></span>
+        </a>
+      </sc-for>
+    </nav>
+
+    <main class="scroll" style="flex: 999 1 560px; min-width: 0; box-sizing: border-box; background: #191414; border-radius: 12px; overflow: auto; padding: 20px 32px 48px; display: flex; flex-direction: column; gap: 36px">
+      <a href="Search.dc.html" style="display: flex; align-items: center; gap: 12px; height: 48px; max-width: 480px; box-sizing: border-box; padding: 0 16px; border-radius: 999px; background: #231D1D; color: #8C8484; font-size: 15px">
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="color: #B5ADAD"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>
+        <span style="flex: 1">What do you want to play?</span>
+        <kbd style="font-family: inherit; font-size: 12px; font-weight: 600; color: #B5ADAD; background: #2C2525; border-radius: 4px; padding: 2px 6px">Ctrl K</kbd>
+      </a>
+
+      <section aria-labelledby="greet" style="display: flex; flex-direction: column; gap: 20px">
+        <h1 id="greet" style="margin: 0; font-size: 32px; font-weight: 800; letter-spacing: -0.02em">Good evening</h1>
+        <div style="display: flex; align-items: center; gap: 20px; max-width: 720px; box-sizing: border-box; padding: 16px; border-radius: 12px; background: #231D1D">
+          <a href="NowPlaying.dc.html" aria-label="Open now playing" style="width: 88px; height: 88px; border-radius: 8px; background: #3F4F3A; flex: none; position: relative; overflow: hidden"><span style="position: absolute; width: 64px; height: 64px; border-radius: 50%; right: -16px; bottom: -16px; background: rgba(0,0,0,0.22)"></span></a>
+          <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px">
+            <span style="font-size: 13px; font-weight: 600; color: #B5ADAD">{{resumeLabel}}</span>
+            <span style="font-size: 22px; font-weight: 700; letter-spacing: -0.01em">Lanterns in June</span>
+            <span style="font-size: 15px; color: #B5ADAD">Nora Vale</span>
+            <div style="display: flex; align-items: center; gap: 10px; margin-top: 6px">
+              <div style="flex: 1; max-width: 280px; height: 4px; border-radius: 2px; background: #3A3232; overflow: hidden"><div style="width: {{pct}}%; height: 100%; background: #FFFFFF"></div></div>
+              <span style="font-size: 12px; color: #B5ADAD; font-variant-numeric: tabular-nums">{{now}} / 3:48</span>
+            </div>
+          </div>
+          <button class="pbtn" aria-label="{{playLabel}}" onClick="{{ togglePlay }}" style="width: 56px; height: 56px; border-radius: 50%; background: #FF4E6B; color: #000000; display: grid; place-items: center; flex: none">
+            <sc-if value="{{ playing }}" hint-placeholder-val="{{ false }}"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="currentColor"><rect x="6" y="4.5" width="4" height="15" rx="1"></rect><rect x="14" y="4.5" width="4" height="15" rx="1"></rect></svg></sc-if>
+            <sc-if value="{{ paused }}" hint-placeholder-val="{{ true }}"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="currentColor"><path d="M7 4.5v15l13-7.5z"></path></svg></sc-if>
+          </button>
+        </div>
+      </section>
+
+      <section aria-labelledby="recent" style="display: flex; flex-direction: column; gap: 16px">
+        <h2 id="recent" style="margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -0.01em">Jump back in</h2>
+        <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr)); gap: 8px">
+          <sc-for list="{{ recent }}" as="r" hint-placeholder-count="6">
+            <a class="tile" href="Main.dc.html" style="display: flex; align-items: center; gap: 14px; height: 64px; padding-right: 12px; border-radius: 8px; background: #231D1D; overflow: hidden; color: #FFFFFF">
+              <span style="width: 64px; height: 64px; background: {{r.color}}; flex: none; position: relative; overflow: hidden"><span style="position: absolute; width: 44px; height: 44px; border-radius: 50%; right: -12px; bottom: -12px; background: rgba(0,0,0,0.22)"></span></span>
+              <span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span style="font-weight: 700; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{r.title}}</span><span style="font-size: 13px; color: #B5ADAD; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{r.sub}}</span></span>
+              <span class="tplay" aria-hidden="true" style="width: 40px; height: 40px; border-radius: 50%; background: #FF4E6B; color: #000000; display: grid; place-items: center; flex: none"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M7 4.5v15l13-7.5z"></path></svg></span>
+            </a>
+          </sc-for>
+        </div>
+      </section>
+
+      <section aria-labelledby="foryou" style="display: flex; flex-direction: column; gap: 16px">
+        <div style="display: flex; flex-direction: column; gap: 4px">
+          <h2 id="foryou" style="margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -0.01em">Made for you</h2>
+          <span style="font-size: 14px; color: #B5ADAD">Built from what you play. New songs every Monday.</span>
+        </div>
+        <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(min(176px, 100%), 1fr)); gap: 12px; margin: 0 -12px">
+          <sc-for list="{{ mixes }}" as="m" hint-placeholder-count="4">
+            <a class="card" href="Main.dc.html" style="display: flex; flex-direction: column; gap: 10px; padding: 12px; border-radius: 10px; color: #FFFFFF">
+              <span style="aspect-ratio: 1; border-radius: 8px; background: {{m.color}}; position: relative; overflow: hidden; display: flex; align-items: flex-start; padding: 14px; box-sizing: border-box">
+                <span style="position: absolute; width: 70%; aspect-ratio: 1; border-radius: 50%; right: -18%; top: -18%; background: rgba(0,0,0,0.2)"></span>
+                <span style="position: relative; font-size: 22px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.05; color: #FFFFFF">{{m.title}}</span>
+              </span>
+              <span style="display: flex; flex-direction: column; gap: 2px"><span style="font-weight: 700; font-size: 15px">{{m.title}}</span><span style="font-size: 13px; color: #B5ADAD; line-height: 1.35">{{m.sub}}</span></span>
+            </a>
+          </sc-for>
+        </div>
+      </section>
+    </main>
+
+    <sc-if value="{{ queueOpen }}" hint-placeholder-val="{{ true }}">
+      <aside class="queue scroll" aria-labelledby="upnext" style="flex: 0 0 320px; box-sizing: border-box; background: #191414; border-radius: 12px; padding: 16px 8px; overflow: auto; display: flex; flex-direction: column; gap: 4px">
+        <div style="display: flex; align-items: center; justify-content: space-between; padding: 0 4px 8px 12px">
+          <h2 id="upnext" style="margin: 0; font-size: 16px; font-weight: 700">Up next</h2>
+          <button class="iconbtn" aria-label="Close queue" onClick="{{ toggleQueue }}" style="width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></button>
+        </div>
+        <span style="font-size: 13px; font-weight: 700; color: #B5ADAD; padding: 4px 12px">Now playing</span>
+        <div style="display: flex; align-items: center; gap: 12px; padding: 8px 12px; border-radius: 8px">
+          <span style="width: 44px; height: 44px; border-radius: 6px; background: #3F4F3A; flex: none"></span>
+          <span style="display: flex; flex-direction: column; min-width: 0"><span style="font-weight: 600; font-size: 15px; color: {{nowColor}}">Lanterns in June</span><span style="font-size: 13px; color: #B5ADAD">Nora Vale</span></span>
+        </div>
+        <span style="font-size: 13px; font-weight: 700; color: #B5ADAD; padding: 12px 12px 4px">Next from you</span>
+        <sc-for list="{{ nextUp }}" as="q" hint-placeholder-count="2">
+          <div class="row" style="display: flex; align-items: center; gap: 12px; padding: 8px 12px; border-radius: 8px">
+            <span style="width: 44px; height: 44px; border-radius: 6px; background: {{q.color}}; flex: none"></span>
+            <span style="flex: 1; display: flex; flex-direction: column; min-width: 0"><span style="font-weight: 600; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{q.title}}</span><span style="font-size: 13px; color: #B5ADAD">{{q.artist}}</span></span>
+            <button class="iconbtn ract" aria-label="Remove from queue" style="width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></button>
+          </div>
+        </sc-for>
+        <div style="display: flex; align-items: center; justify-content: space-between; padding: 16px 12px 4px">
+          <span style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 13px; font-weight: 700; color: #B5ADAD">Autoplay</span><span style="font-size: 12px; color: #8C8484">Similar songs when your queue ends</span></span>
+          <button aria-label="Autoplay" aria-pressed="{{autoplayPressed}}" onClick="{{ toggleAutoplay }}" style="width: 40px; height: 24px; border-radius: 12px; background: {{autoBg}}; position: relative; flex: none; transition: background .15s">
+            <span style="position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #FFFFFF; transform: translateX({{autoKnob}}px); transition: transform .15s"></span>
+          </button>
+        </div>
+        <sc-if value="{{ autoplay }}" hint-placeholder-val="{{ true }}">
+          <sc-for list="{{ autoList }}" as="q" hint-placeholder-count="4">
+            <div class="row" style="display: flex; align-items: center; gap: 12px; padding: 8px 12px; border-radius: 8px">
+              <span style="width: 44px; height: 44px; border-radius: 6px; background: {{q.color}}; flex: none"></span>
+              <span style="flex: 1; display: flex; flex-direction: column; min-width: 0"><span style="font-weight: 600; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{q.title}}</span><span style="font-size: 13px; color: #B5ADAD">{{q.artist}}</span><span style="font-size: 12px; color: #8C8484; margin-top: 2px">{{q.why}}</span></span>
+              <button class="iconbtn ract" aria-label="Not for me" title="Not for me" style="width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M8 12h8"></path></svg></button>
+            </div>
+          </sc-for>
+        </sc-if>
+      </aside>
+    </sc-if>
+  </div>
+
+  <footer style="height: 80px; flex: none; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr) minmax(0, 1fr); align-items: center; gap: 16px; padding: 0 8px">
+    <div style="display: flex; align-items: center; gap: 14px; min-width: 0">
+      <a href="NowPlaying.dc.html" aria-label="Open now playing" style="width: 56px; height: 56px; border-radius: 6px; background: #3F4F3A; flex: none"></a>
+      <span style="display: flex; flex-direction: column; min-width: 0"><a href="NowPlaying.dc.html" style="font-weight: 600; font-size: 15px">Lanterns in June</a><span style="font-size: 13px; color: #B5ADAD">Nora Vale</span></span>
+      <button class="iconbtn" aria-label="{{likeLabel}}" aria-pressed="{{likedPressed}}" onClick="{{ toggleLike }}" style="width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; color: {{heartColor}}">
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="fill: {{heartFill}}"><path d="M12 20.5s-7.5-4.6-9.3-9.2C1.6 8.3 3.6 5 6.9 5c2 0 3.3 1 5.1 3 1.8-2 3.1-3 5.1-3 3.3 0 5.3 3.3 4.2 6.3-1.8 4.6-9.3 9.2-9.3 9.2z"></path></svg>
+      </button>
+    </div>
+    <div style="display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0">
+      <div style="display: flex; align-items: center; gap: 18px">
+        <button class="iconbtn" aria-label="Shuffle" style="width: 36px; height: 36px; display: grid; place-items: center"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 4h4v4M4 20 20 4M20 16v4h-4M14.5 14.5 20 20M4 4l5 5"></path></svg></button>
+        <button class="iconbtn" aria-label="Previous" style="width: 36px; height: 36px; display: grid; place-items: center"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="currentColor"><path d="M18 5v14L8 12z"></path><rect x="5" y="5" width="2.4" height="14" rx="1"></rect></svg></button>
+        <button class="pbtn" aria-label="{{playLabel}}" onClick="{{ togglePlay }}" style="width: 40px; height: 40px; border-radius: 50%; background: #FFFFFF; color: #000000; display: grid; place-items: center">
+          <sc-if value="{{ playing }}" hint-placeholder-val="{{ false }}"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="currentColor"><rect x="6" y="4.5" width="4" height="15" rx="1"></rect><rect x="14" y="4.5" width="4" height="15" rx="1"></rect></svg></sc-if>
+          <sc-if value="{{ paused }}" hint-placeholder-val="{{ true }}"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="currentColor"><path d="M7 4.5v15l13-7.5z"></path></svg></sc-if>
+        </button>
+        <button class="iconbtn" aria-label="Next" style="width: 36px; height: 36px; display: grid; place-items: center"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="currentColor"><path d="M6 5v14l10-7z"></path><rect x="16.6" y="5" width="2.4" height="14" rx="1"></rect></svg></button>
+        <button class="iconbtn" aria-label="Repeat" style="width: 36px; height: 36px; display: grid; place-items: center"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M17 3l3 3-3 3M4 11V9a3 3 0 0 1 3-3h13M7 21l-3-3 3-3M20 13v2a3 3 0 0 1-3 3H4"></path></svg></button>
+      </div>
+      <div style="display: flex; align-items: center; gap: 10px; width: 100%; max-width: 560px">
+        <span style="font-size: 12px; color: #B5ADAD; font-variant-numeric: tabular-nums; width: 36px; text-align: right">{{now}}</span>
+        <div style="flex: 1; height: 4px; border-radius: 2px; background: #3A3232; overflow: hidden"><div style="width: {{pct}}%; height: 100%; background: #FFFFFF"></div></div>
+        <span style="font-size: 12px; color: #B5ADAD; font-variant-numeric: tabular-nums; width: 36px">3:48</span>
+      </div>
+    </div>
+    <div style="display: flex; align-items: center; justify-content: flex-end; gap: 6px">
+      <a class="iconbtn" href="NowPlaying.dc.html" aria-label="Lyrics" style="width: 40px; height: 40px; display: grid; place-items: center"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3z"></path><path d="M5 11a7 7 0 0 0 14 0M12 18v3"></path></svg></a>
+      <button class="iconbtn" aria-label="Queue" aria-pressed="{{queuePressed}}" onClick="{{ toggleQueue }}" style="width: 40px; height: 40px; display: grid; place-items: center; color: {{queueColor}}"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"></path></svg></button>
+      <div class="vol" style="display: flex; align-items: center; gap: 8px; margin-left: 4px">
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="color: #B5ADAD"><path d="M11 5 6 9H3v6h3l5 4z"></path><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"></path></svg>
+        <div style="width: 96px; height: 4px; border-radius: 2px; background: #3A3232; overflow: hidden"><div style="width: 70%; height: 100%; background: #FFFFFF"></div></div>
+      </div>
+    </div>
+  </footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  componentDidMount() {
+    this.timer = setInterval(() => {
+      const s = this.state || {};
+      if (s.playing) {
+        const t = (s.t ?? 83) + 1;
+        this.setState({ t: t >= 228 ? 0 : t });
+      }
+    }, 1000);
+  }
+  componentWillUnmount() {
+    clearInterval(this.timer);
+  }
+  renderVals() {
+    const s = this.state || {};
+    const playing = s.playing ?? false;
+    const liked = s.liked ?? false;
+    const queueOpen = s.queueOpen ?? true;
+    const autoplay = s.autoplay ?? true;
+    const t = s.t ?? 83;
+    const fmt = (x) => Math.floor(x / 60) + ':' + String(x % 60).padStart(2, '0');
+    return {
+      playing: playing,
+      paused: !playing,
+      playLabel: playing ? 'Pause' : 'Play',
+      resumeLabel: playing ? 'Now playing' : 'Pick up where you left off',
+      now: fmt(t),
+      pct: String((t / 228) * 100),
+      nowColor: playing ? '#FF4E6B' : '#FFFFFF',
+      togglePlay: () => this.setState({ playing: !playing }),
+      liked: liked,
+      likedPressed: liked ? 'true' : 'false',
+      likeLabel: liked ? 'Remove from liked songs' : 'Add to liked songs',
+      heartColor: liked ? '#FF0436' : '#B5ADAD',
+      heartFill: liked ? 'currentColor' : 'none',
+      toggleLike: () => this.setState({ liked: !liked }),
+      queueOpen: queueOpen,
+      queuePressed: queueOpen ? 'true' : 'false',
+      queueColor: queueOpen ? '#FF4E6B' : '#B5ADAD',
+      toggleQueue: () => this.setState({ queueOpen: !queueOpen }),
+      autoplay: autoplay,
+      autoplayPressed: autoplay ? 'true' : 'false',
+      autoBg: autoplay ? '#FF4E6B' : '#3A3232',
+      autoKnob: autoplay ? '16' : '0',
+      toggleAutoplay: () => this.setState({ autoplay: !autoplay }),
+      playlists: [
+        { name: 'Focus', sub: '48 songs', color: '#1E3A5F' },
+        { name: 'Gym', sub: '62 songs', color: '#9A3412' },
+        { name: 'Road trip', sub: '12 songs', color: '#0F766E' },
+        { name: 'Chill', sub: '57 songs', color: '#5B21B6' }
+      ],
+      recent: [
+        { title: 'Copper Skies', sub: 'Kite Season', color: '#B91C1C' },
+        { title: 'Liked songs', sub: 'Playlist · 214 songs', color: '#2C2525' },
+        { title: 'Sunday Arcade', sub: 'Juno Park', color: '#8B5E3C' },
+        { title: 'Focus', sub: 'Playlist · 48 songs', color: '#1E3A5F' },
+        { title: 'Paper Moons', sub: 'Mira Solen', color: '#1E40AF' },
+        { title: 'Mix 2', sub: 'Nora Vale, Tavi Moon and more', color: '#0F766E' }
+      ],
+      mixes: [
+        { title: 'New for you', sub: '30 songs you have not heard yet', color: '#1E3A5F' },
+        { title: 'Mix 1', sub: 'Kite Season, Juno Park, Oren Blake', color: '#6D28D9' },
+        { title: 'Mix 2', sub: 'Nora Vale, Velvet Harbor, Tavi Moon', color: '#0F766E' },
+        { title: 'Late night', sub: 'Quiet songs you play after 10 pm', color: '#9A3412' }
+      ],
+      nextUp: [
+        { title: 'Saltwater Letters', artist: 'Nora Vale', color: '#A16207' },
+        { title: 'Quiet Engines', artist: 'Velvet Harbor', color: '#475569' }
+      ],
+      autoList: [
+        { title: 'Midnight Orchard', artist: 'Tavi Moon', why: 'Fans of Nora Vale play this', color: '#44403C' },
+        { title: 'Glasswater', artist: 'Low Tide Club', why: 'Similar to Saltwater Letters', color: '#57534E' },
+        { title: 'Fold the Sea', artist: 'Oren Blake', why: 'Often played after Midnight Orchard', color: '#1E3A5F' },
+        { title: 'Amber Telephone', artist: 'Low Tide Club', why: 'You liked 3 songs by Low Tide Club', color: '#365314' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Looptone · Mobile home</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0F0C0C}
+a{color:#FFFFFF;text-decoration:none}a:hover{color:#FFFFFF}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+a:focus-visible,button:focus-visible{outline:2px solid #FF4E6B;outline-offset:2px}
+.ic{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; position: relative; overflow: hidden; background: #0F0C0C; color: #FFFFFF; font-family: Figtree, ui-sans-serif, system-ui, sans-serif">
+  <main style="height: 100%; box-sizing: border-box; padding: 56px 16px 176px; display: flex; flex-direction: column; gap: 24px; overflow: hidden">
+    <div style="display: flex; align-items: center; justify-content: space-between">
+      <h1 style="margin: 0; font-size: 26px; font-weight: 800; letter-spacing: -0.02em">Good evening</h1>
+      <a href="Search.dc.html" aria-label="Search" style="width: 44px; height: 44px; border-radius: 50%; background: #231D1D; display: grid; place-items: center"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="width: 20px; height: 20px"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg></a>
+    </div>
+
+    <div style="display: flex; align-items: center; gap: 14px; padding: 12px; border-radius: 12px; background: #231D1D">
+      <span style="width: 64px; height: 64px; border-radius: 8px; background: #3F4F3A; flex: none; position: relative; overflow: hidden"><span style="position: absolute; width: 46px; height: 46px; border-radius: 50%; right: -12px; bottom: -12px; background: rgba(0,0,0,0.22)"></span></span>
+      <span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px">
+        <span style="font-size: 12px; font-weight: 600; color: #B5ADAD">Pick up where you left off</span>
+        <span style="font-size: 17px; font-weight: 700">Lanterns in June</span>
+        <span style="font-size: 13px; color: #B5ADAD">Nora Vale · 1:23 of 3:48</span>
+      </span>
+      <button aria-label="Play Lanterns in June" style="width: 48px; height: 48px; border-radius: 50%; background: #FF4E6B; color: #000000; display: grid; place-items: center; flex: none"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="currentColor"><path d="M7 4.5v15l13-7.5z"></path></svg></button>
+    </div>
+
+    <section aria-labelledby="m-recent" style="display: flex; flex-direction: column; gap: 12px">
+      <h2 id="m-recent" style="margin: 0; font-size: 19px; font-weight: 700">Jump back in</h2>
+      <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
+        <sc-for list="{{ recent }}" as="r" hint-placeholder-count="6">
+          <a href="Main.dc.html" style="display: flex; align-items: center; gap: 10px; height: 56px; border-radius: 6px; background: #231D1D; overflow: hidden; padding-right: 8px">
+            <span style="width: 56px; height: 56px; background: {{r.color}}; flex: none"></span>
+            <span style="font-size: 13px; font-weight: 700; line-height: 1.2; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical">{{r.title}}</span>
+          </a>
+        </sc-for>
+      </div>
+    </section>
+
+    <section aria-labelledby="m-foryou" style="display: flex; flex-direction: column; gap: 12px">
+      <h2 id="m-foryou" style="margin: 0; font-size: 19px; font-weight: 700">Made for you</h2>
+      <div style="display: flex; gap: 12px; margin-right: -16px">
+        <sc-for list="{{ mixes }}" as="m" hint-placeholder-count="3">
+          <a href="Main.dc.html" style="flex: none; width: 136px; display: flex; flex-direction: column; gap: 8px">
+            <span style="width: 136px; height: 136px; border-radius: 8px; background: {{m.color}}; position: relative; overflow: hidden; display: flex; align-items: flex-end; padding: 10px; box-sizing: border-box">
+              <span style="position: absolute; width: 96px; height: 96px; border-radius: 50%; right: -24px; top: -24px; background: rgba(0,0,0,0.2)"></span>
+              <span style="position: relative; font-size: 17px; font-weight: 800; line-height: 1.05">{{m.title}}</span>
+            </span>
+            <span style="font-size: 12px; color: #B5ADAD; line-height: 1.3">{{m.sub}}</span>
+          </a>
+        </sc-for>
+      </div>
+    </section>
+  </main>
+
+  <a href="MobileNowPlaying.dc.html" aria-label="Open now playing: Lanterns in June by Nora Vale" style="position: absolute; left: 8px; right: 8px; bottom: 92px; height: 60px; border-radius: 10px; background: #2B3628; display: flex; align-items: center; gap: 10px; padding: 0 6px 0 8px; overflow: hidden">
+    <span style="width: 44px; height: 44px; border-radius: 6px; background: #3F4F3A; flex: none"></span>
+    <span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span style="font-size: 14px; font-weight: 700">Lanterns in June</span><span style="font-size: 12px; color: #B8C2B4">Nora Vale</span></span>
+    <span aria-hidden="true" style="width: 44px; height: 44px; display: grid; place-items: center; color: #FF0436"><svg class="ic" viewBox="0 0 24 24" style="fill: currentColor"><path d="M12 20.5s-7.5-4.6-9.3-9.2C1.6 8.3 3.6 5 6.9 5c2 0 3.3 1 5.1 3 1.8-2 3.1-3 5.1-3 3.3 0 5.3 3.3 4.2 6.3-1.8 4.6-9.3 9.2-9.3 9.2z"></path></svg></span>
+    <span aria-hidden="true" style="width: 44px; height: 44px; display: grid; place-items: center; color: #FFFFFF"><svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor"><path d="M7 4.5v15l13-7.5z"></path></svg></span>
+    <span style="position: absolute; left: 8px; right: 8px; bottom: 0; height: 2px; background: rgba(255,255,255,0.18)"><span style="display: block; width: 36%; height: 100%; background: #FFFFFF"></span></span>
+  </a>
+
+  <nav aria-label="Main" style="position: absolute; left: 0; right: 0; bottom: 0; height: 84px; box-sizing: border-box; padding: 6px 0 22px; background: #0F0C0C; border-top: 1px solid rgba(255,255,255,0.06); display: grid; grid-template-columns: repeat(3, minmax(0, 1fr))">
+    <a href="MobileHome.dc.html" aria-current="page" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 11px; font-weight: 700; color: #FFFFFF">
+      <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"></path></svg>Home
+    </a>
+    <a href="Search.dc.html" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 11px; font-weight: 600; color: #B5ADAD">
+      <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>Search
+    </a>
+    <a href="Main.dc.html" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 11px; font-weight: 600; color: #B5ADAD">
+      <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4v16M10 4v16M14.5 5l4.5 15"></path></svg>Library
+    </a>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {
+      recent: [
+        { title: 'Copper Skies', color: '#B91C1C' },
+        { title: 'Liked songs', color: '#2C2525' },
+        { title: 'Sunday Arcade', color: '#8B5E3C' },
+        { title: 'Focus', color: '#1E3A5F' },
+        { title: 'Paper Moons', color: '#1E40AF' },
+        { title: 'Mix 2', color: '#0F766E' }
+      ],
+      mixes: [
+        { title: 'New for you', sub: '30 songs you have not heard yet', color: '#1E3A5F' },
+        { title: 'Mix 1', sub: 'Kite Season, Juno Park, Oren Blake', color: '#6D28D9' },
+        { title: 'Mix 2', sub: 'Nora Vale, Velvet Harbor, Tavi Moon', color: '#0F766E' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

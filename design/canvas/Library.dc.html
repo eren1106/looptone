@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Looptone · Library</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0F0C0C}
+a{color:#FFFFFF;text-decoration:none}a:hover{color:#FFFFFF}
+button,input{font:inherit;color:inherit}
+button{background:none;border:0;padding:0;cursor:pointer}
+a:focus-visible,button:focus-visible{outline:2px solid #FF4E6B;outline-offset:2px}
+input:focus{outline:none;border-color:#FFFFFF !important}
+input::placeholder{color:#8C8484}
+.ic{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.nav{transition:background .15s,color .15s}
+.nav:hover{background:#231D1D;color:#FFFFFF}
+.iconbtn{color:#B5ADAD;transition:color .15s}
+.iconbtn:hover{color:#FFFFFF}
+.chip{transition:background .15s,color .15s}
+.chip:hover{background:#3A3232}
+.card{transition:background .15s}
+.card:hover{background:#231D1D}
+.cplay{opacity:0;transform:translateY(6px);transition:opacity .15s,transform .15s}
+.card:hover .cplay,.card:focus-visible .cplay{opacity:1;transform:none}
+.newcard{transition:border-color .15s,color .15s}
+.newcard:hover{border-color:#FFFFFF;color:#FFFFFF}
+.lrow{transition:background .12s}
+.lrow:hover{background:#231D1D}
+.scroll{scrollbar-width:thin;scrollbar-color:#2C2525 transparent}
+@media (max-width:900px){.side{display:none !important}.vol{display:none !important}.lmeta{display:none !important}}
+</style>
+</helmet>
+<div style="height: 100vh; min-height: 640px; box-sizing: border-box; padding: 8px; display: flex; flex-direction: column; gap: 8px; background: #0F0C0C; color: #FFFFFF; font-family: Figtree, ui-sans-serif, system-ui, sans-serif">
+  <div style="flex: 1; min-height: 0; display: flex; gap: 8px">
+
+    <nav class="side scroll" aria-label="Main" style="flex: 0 0 248px; box-sizing: border-box; background: #191414; border-radius: 12px; padding: 20px 12px; display: flex; flex-direction: column; gap: 2px; overflow: auto">
+      <div style="display: flex; align-items: center; gap: 10px; padding: 0 12px 20px">
+        <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="14" fill="#FF4E6B"></circle><rect x="8" y="11" width="3" height="8" rx="1.5" fill="#000"></rect><rect x="12.5" y="7" width="3" height="14" rx="1.5" fill="#000"></rect><rect x="17" y="10" width="3" height="9" rx="1.5" fill="#000"></rect></svg>
+        <span style="font-weight: 800; font-size: 20px; letter-spacing: -0.02em">Looptone</span>
+      </div>
+      <a class="nav" href="Main.dc.html" style="display: flex; align-items: center; gap: 14px; height: 44px; padding: 0 12px; border-radius: 8px; color: #B5ADAD; font-weight: 600; font-size: 15px">
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"></path></svg>Home
+      </a>
+      <a class="nav" href="Search.dc.html" style="display: flex; align-items: center; gap: 14px; height: 44px; padding: 0 12px; border-radius: 8px; color: #B5ADAD; font-weight: 600; font-size: 15px">
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg><span style="flex: 1">Search</span>
+        <kbd style="font-family: inherit; font-size: 12px; font-weight: 600; color: #B5ADAD; background: #2C2525; border-radius: 4px; padding: 2px 6px">Ctrl K</kbd>
+      </a>
+      <a class="nav" href="Library.dc.html" aria-current="page" style="display: flex; align-items: center; gap: 14px; height: 44px; padding: 0 12px; border-radius: 8px; color: #FFFFFF; font-weight: 700; font-size: 15px">
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4v16M10 4v16M14.5 5l4.5 15"></path></svg>Library
+      </a>
+      <div style="height: 1px; background: rgba(255,255,255,0.07); margin: 14px 12px"></div>
+      <div style="display: flex; align-items: center; justify-content: space-between; padding: 0 4px 6px 12px">
+        <span style="font-size: 13px; font-weight: 700; color: #B5ADAD">Playlists</span>
+        <a class="iconbtn" href="NewPlaylist.dc.html" aria-label="New playlist" style="width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></a>
+      </div>
+      <a class="nav" href="Playlist.dc.html" style="display: flex; align-items: center; gap: 12px; padding: 6px 12px; border-radius: 8px; color: #FFFFFF">
+        <span style="width: 44px; height: 44px; border-radius: 6px; background: #2C2525; display: grid; place-items: center; color: #FF0436; flex: none"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="fill: currentColor"><path d="M12 20.5s-7.5-4.6-9.3-9.2C1.6 8.3 3.6 5 6.9 5c2 0 3.3 1 5.1 3 1.8-2 3.1-3 5.1-3 3.3 0 5.3 3.3 4.2 6.3-1.8 4.6-9.3 9.2-9.3 9.2z"></path></svg></span>
+        <span style="display: flex; flex-direction: column; min-width: 0"><span style="font-weight: 600; font-size: 15px">Liked songs</span><span style="font-size: 13px; color: #B5ADAD">214 songs</span></span>
+      </a>
+      <sc-for list="{{ sidebar }}" as="p" hint-placeholder-count="4">
+        <a class="nav" href="Playlist.dc.html" style="display: flex; align-items: center; gap: 12px; padding: 6px 12px; border-radius: 8px; color: #FFFFFF">
+          <span style="width: 44px; height: 44px; border-radius: 6px; background: {{p.color}}; flex: none"></span>
+          <span style="display: flex; flex-direction: column; min-width: 0"><span style="font-weight: 600; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{p.name}}</span><span style="font-size: 13px; color: #B5ADAD">{{p.sub}}</span></span>
+        </a>
+      </sc-for>
+    </nav>
+
+    <main class="scroll" style="flex: 999 1 560px; min-width: 0; box-sizing: border-box; background: #191414; border-radius: 12px; overflow: auto; padding: 28px 32px 48px; display: flex; flex-direction: column; gap: 24px">
+      <div style="display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap">
+        <h1 style="margin: 0; font-size: 32px; font-weight: 800; letter-spacing: -0.02em">Library</h1>
+        <a href="NewPlaylist.dc.html" style="height: 44px; padding: 0 20px 0 16px; border-radius: 999px; background: #FFFFFF; color: #000000; display: inline-flex; align-items: center; gap: 8px; font-weight: 700; font-size: 15px">
+          <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>New playlist
+        </a>
+      </div>
+
+      <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px">
+        <sc-for list="{{ chips }}" as="c" hint-placeholder-count="4">
+          <button class="chip" aria-pressed="{{c.pressed}}" onClick="{{ c.pick }}" style="height: 36px; padding: 0 16px; border-radius: 999px; font-size: 14px; font-weight: 600; background: {{c.bg}}; color: {{c.fg}}">{{c.label}}</button>
+        </sc-for>
+        <div style="flex: 1"></div>
+        <div style="position: relative; width: 220px; max-width: 100%">
+          <label for="lib-find" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Find in library</label>
+          <svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="position: absolute; left: 12px; top: 11px; width: 18px; height: 18px; color: #B5ADAD"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>
+          <input id="lib-find" type="text" placeholder="Find in library" value="{{q}}" onInput="{{ onQ }}" autocomplete="off" style="width: 100%; height: 40px; box-sizing: border-box; padding: 0 12px 0 38px; border-radius: 8px; background: #231D1D; border: 2px solid transparent; font-size: 14px; color: #FFFFFF">
+        </div>
+        <button class="chip" onClick="{{ cycleSort }}" aria-label="Sort by {{sortLabel}}. Change sort" style="height: 40px; padding: 0 12px; border-radius: 8px; display: inline-flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; color: #FFFFFF">
+          <svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="width: 18px; height: 18px"><path d="M4 7h11M4 12h8M4 17h5M18 6v12M15 15l3 3 3-3"></path></svg>{{sortLabel}}
+        </button>
+        <div role="group" aria-label="View" style="display: flex; gap: 2px; background: #231D1D; border-radius: 8px; padding: 2px">
+          <button aria-label="Grid view" aria-pressed="{{gridPressed}}" onClick="{{ setGrid }}" style="width: 40px; height: 36px; border-radius: 6px; display: grid; place-items: center; background: {{gridBg}}; color: {{gridFg}}"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="width: 18px; height: 18px"><rect x="4" y="4" width="7" height="7" rx="1"></rect><rect x="13" y="4" width="7" height="7" rx="1"></rect><rect x="4" y="13" width="7" height="7" rx="1"></rect><rect x="13" y="13" width="7" height="7" rx="1"></rect></svg></button>
+          <button aria-label="List view" aria-pressed="{{listPressed}}" onClick="{{ setList }}" style="width: 40px; height: 36px; border-radius: 6px; display: grid; place-items: center; background: {{listBg}}; color: {{listFg}}"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="width: 18px; height: 18px"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"></path></svg></button>
+        </div>
+      </div>
+
+      <sc-if value="{{ gridView }}" hint-placeholder-val="{{ true }}">
+        <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(min(176px, 100%), 1fr)); gap: 8px; margin: 0 -12px">
+          <sc-if value="{{ showNewCard }}" hint-placeholder-val="{{ true }}">
+            <a class="newcard" href="NewPlaylist.dc.html" style="margin: 12px; aspect-ratio: 1; border-radius: 8px; border: 2px dashed #4A4242; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; color: #B5ADAD; font-weight: 700; font-size: 15px">
+              <svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="width: 32px; height: 32px"><path d="M12 5v14M5 12h14"></path></svg>New playlist
+            </a>
+          </sc-if>
+          <sc-for list="{{ items }}" as="it" hint-placeholder-count="8">
+            <a class="card" href="Playlist.dc.html" style="display: flex; flex-direction: column; gap: 10px; padding: 12px; border-radius: 10px">
+              <span style="aspect-ratio: 1; border-radius: 8px; background: {{it.color}}; position: relative; overflow: hidden; display: grid; place-items: center">
+                <sc-if value="{{ it.isLiked }}" hint-placeholder-val="{{ false }}"><svg viewBox="0 0 24 24" width="56" height="56" aria-hidden="true" fill="#FF0436"><path d="M12 20.5s-7.5-4.6-9.3-9.2C1.6 8.3 3.6 5 6.9 5c2 0 3.3 1 5.1 3 1.8-2 3.1-3 5.1-3 3.3 0 5.3 3.3 4.2 6.3-1.8 4.6-9.3 9.2-9.3 9.2z"></path></svg></sc-if>
+                <sc-if value="{{ it.isDownloads }}" hint-placeholder-val="{{ false }}"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="width: 56px; height: 56px; color: #FFFFFF"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"></path></svg></sc-if>
+                <sc-if value="{{ it.isMix }}" hint-placeholder-val="{{ false }}"><span style="position: absolute; left: 14px; top: 12px; right: 14px; font-size: 20px; font-weight: 800; line-height: 1.05; letter-spacing: -0.02em">{{it.name}}</span></sc-if>
+                <sc-if value="{{ it.isOwn }}" hint-placeholder-val="{{ false }}"><span style="position: absolute; width: 64%; aspect-ratio: 1; border-radius: 50%; right: -16%; bottom: -16%; background: rgba(0,0,0,0.22)"></span></sc-if>
+                <span class="cplay" aria-hidden="true" style="position: absolute; right: 10px; bottom: 10px; width: 48px; height: 48px; border-radius: 50%; background: #FF4E6B; color: #000000; display: grid; place-items: center; box-shadow: 0 8px 16px rgba(0,0,0,0.35)"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M7 4.5v15l13-7.5z"></path></svg></span>
+              </span>
+              <span style="display: flex; flex-direction: column; gap: 3px; min-width: 0">
+                <span style="font-weight: 700; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{it.name}}</span>
+                <span style="display: flex; align-items: center; gap: 6px; font-size: 13px; color: #B5ADAD">
+                  <sc-if value="{{ it.pinned }}" hint-placeholder-val="{{ false }}"><svg class="ic" viewBox="0 0 24 24" aria-label="Pinned" role="img" style="width: 14px; height: 14px; color: #FF4E6B"><path d="M9 4h6l-1 6 3 3H7l3-3zM12 13v7"></path></svg></sc-if>
+                  <sc-if value="{{ it.offline }}" hint-placeholder-val="{{ false }}"><svg class="ic" viewBox="0 0 24 24" aria-label="Downloaded" role="img" style="width: 14px; height: 14px; color: #FF4E6B"><circle cx="12" cy="12" r="9"></circle><path d="M12 7.5v8M8.5 12.5 12 16l3.5-3.5"></path></svg></sc-if>
+                  <span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{it.sub}}</span>
+                </span>
+              </span>
+            </a>
+          </sc-for>
+        </div>
+      </sc-if>
+
+      <sc-if value="{{ listView }}" hint-placeholder-val="{{ false }}">
+        <div style="display: flex; flex-direction: column">
+          <div style="display: grid; grid-template-columns: minmax(0, 1fr) 140px 120px 140px; gap: 12px; padding: 0 12px 8px; border-bottom: 1px solid rgba(255,255,255,0.08); font-size: 13px; font-weight: 600; color: #B5ADAD">
+            <span>Name</span><span class="lmeta">Type</span><span class="lmeta">Songs</span><span class="lmeta">Updated</span>
+          </div>
+          <sc-for list="{{ items }}" as="it" hint-placeholder-count="8">
+            <a class="lrow" href="Playlist.dc.html" style="display: grid; grid-template-columns: minmax(0, 1fr) 140px 120px 140px; gap: 12px; align-items: center; height: 60px; padding: 0 12px; border-radius: 6px">
+              <span style="display: flex; align-items: center; gap: 12px; min-width: 0">
+                <span style="width: 44px; height: 44px; border-radius: 6px; background: {{it.color}}; flex: none"></span>
+                <span style="font-weight: 600; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{it.name}}</span>
+                <sc-if value="{{ it.offline }}" hint-placeholder-val="{{ false }}"><svg class="ic" viewBox="0 0 24 24" aria-label="Downloaded" role="img" style="width: 16px; height: 16px; color: #FF4E6B"><circle cx="12" cy="12" r="9"></circle><path d="M12 7.5v8M8.5 12.5 12 16l3.5-3.5"></path></svg></sc-if>
+              </span>
+              <span class="lmeta" style="font-size: 14px; color: #B5ADAD">{{it.type}}</span>
+              <span class="lmeta" style="font-size: 14px; color: #B5ADAD">{{it.count}}</span>
+              <span class="lmeta" style="font-size: 14px; color: #B5ADAD">{{it.updated}}</span>
+            </a>
+          </sc-for>
+        </div>
+      </sc-if>
+
+      <sc-if value="{{ empty }}" hint-placeholder-val="{{ false }}">
+        <div style="display: flex; flex-direction: column; gap: 6px; padding: 24px 0"><span style="font-size: 18px; font-weight: 700">Nothing in your library matches "{{q}}"</span><span style="font-size: 14px; color: #B5ADAD">Check the spelling, or make a new playlist.</span></div>
+      </sc-if>
+    </main>
+  </div>
+
+  <footer style="height: 80px; flex: none; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr) minmax(0, 1fr); align-items: center; gap: 16px; padding: 0 8px">
+    <div style="display: flex; align-items: center; gap: 14px; min-width: 0">
+      <a href="NowPlaying.dc.html" aria-label="Open now playing" style="width: 56px; height: 56px; border-radius: 6px; background: #3F4F3A; flex: none"></a>
+      <span style="display: flex; flex-direction: column; min-width: 0"><a href="NowPlaying.dc.html" style="font-weight: 600; font-size: 15px">Lanterns in June</a><span style="font-size: 13px; color: #B5ADAD">Nora Vale</span></span>
+    </div>
+    <div style="display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0">
+      <div style="display: flex; align-items: center; gap: 18px">
+        <button class="iconbtn" aria-label="Shuffle" style="width: 36px; height: 36px; display: grid; place-items: center"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 4h4v4M4 20 20 4M20 16v4h-4M14.5 14.5 20 20M4 4l5 5"></path></svg></button>
+        <button class="iconbtn" aria-label="Previous" style="width: 36px; height: 36px; display: grid; place-items: center"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="currentColor"><path d="M18 5v14L8 12z"></path><rect x="5" y="5" width="2.4" height="14" rx="1"></rect></svg></button>
+        <button aria-label="Play" style="width: 40px; height: 40px; border-radius: 50%; background: #FFFFFF; color: #000000; display: grid; place-items: center"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="currentColor"><path d="M7 4.5v15l13-7.5z"></path></svg></button>
+        <button class="iconbtn" aria-label="Next" style="width: 36px; height: 36px; display: grid; place-items: center"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="currentColor"><path d="M6 5v14l10-7z"></path><rect x="16.6" y="5" width="2.4" height="14" rx="1"></rect></svg></button>
+        <button class="iconbtn" aria-label="Repeat" style="width: 36px; height: 36px; display: grid; place-items: center"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M17 3l3 3-3 3M4 11V9a3 3 0 0 1 3-3h13M7 21l-3-3 3-3M20 13v2a3 3 0 0 1-3 3H4"></path></svg></button>
+      </div>
+      <div style="display: flex; align-items: center; gap: 10px; width: 100%; max-width: 560px">
+        <span style="font-size: 12px; color: #B5ADAD; font-variant-numeric: tabular-nums; width: 36px; text-align: right">1:23</span>
+        <div style="flex: 1; height: 4px; border-radius: 2px; background: #3A3232; overflow: hidden"><div style="width: 36%; height: 100%; background: #FFFFFF"></div></div>
+        <span style="font-size: 12px; color: #B5ADAD; font-variant-numeric: tabular-nums; width: 36px">3:48</span>
+      </div>
+    </div>
+    <div style="display: flex; align-items: center; justify-content: flex-end; gap: 6px">
+      <a class="iconbtn" href="NowPlaying.dc.html" aria-label="Lyrics" style="width: 40px; height: 40px; display: grid; place-items: center"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3z"></path><path d="M5 11a7 7 0 0 0 14 0M12 18v3"></path></svg></a>
+      <a class="iconbtn" href="Main.dc.html" aria-label="Queue" style="width: 40px; height: 40px; display: grid; place-items: center"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"></path></svg></a>
+      <div class="vol" style="display: flex; align-items: center; gap: 8px; margin-left: 4px">
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="color: #B5ADAD"><path d="M11 5 6 9H3v6h3l5 4z"></path><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"></path></svg>
+        <div style="width: 96px; height: 4px; border-radius: 2px; background: #3A3232; overflow: hidden"><div style="width: 70%; height: 100%; background: #FFFFFF"></div></div>
+      </div>
+    </div>
+  </footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const s = this.state || {};
+    const filter = s.filter ?? 'all';
+    const sort = s.sort ?? 0;
+    const view = s.view ?? 'grid';
+    const q = s.q ?? '';
+    const ALL = [
+      { name: 'Liked songs', kind: 'own', liked: true, songs: 214, color: '#2C2525', pinned: true, offline: false, rank: 0, plays: 900, updated: 'Today' },
+      { name: 'Downloaded', kind: 'downloads', songs: 86, color: '#2C2525', pinned: true, offline: true, rank: 1, plays: 500, updated: 'Today' },
+      { name: 'Road trip', kind: 'own', songs: 12, color: '#0F766E', offline: true, rank: 2, plays: 410, updated: 'Today' },
+      { name: 'Mix 2', kind: 'mix', songs: 30, color: '#0F766E', offline: false, rank: 3, plays: 120, updated: 'Today', by: 'Nora Vale, Velvet Harbor and more' },
+      { name: 'Focus', kind: 'own', songs: 48, color: '#1E3A5F', offline: true, rank: 4, plays: 650, updated: '2 days ago' },
+      { name: 'Chill', kind: 'own', songs: 57, color: '#5B21B6', offline: false, rank: 5, plays: 300, updated: '3 days ago' },
+      { name: 'New for you', kind: 'mix', songs: 30, color: '#1E3A5F', offline: false, rank: 6, plays: 80, updated: 'Monday', by: 'Songs you have not heard yet' },
+      { name: 'Gym', kind: 'own', songs: 62, color: '#9A3412', offline: false, rank: 7, plays: 520, updated: '1 week ago' },
+      { name: 'Mix 1', kind: 'mix', songs: 30, color: '#6D28D9', offline: false, rank: 8, plays: 95, updated: '1 week ago', by: 'Kite Season, Juno Park and more' },
+      { name: 'Rainy Sundays', kind: 'own', songs: 23, color: '#334155', offline: false, rank: 9, plays: 60, updated: '1 month ago' }
+    ];
+    const FILTERS = [
+      { id: 'all', label: 'All' },
+      { id: 'own', label: 'Your playlists' },
+      { id: 'offline', label: 'Downloaded' },
+      { id: 'mix', label: 'Made for you' }
+    ];
+    const SORTS = ['Recent', 'A to Z', 'Most played'];
+    const needle = q.trim().toLowerCase();
+    let list = ALL.filter((it) => {
+      if (filter === 'own' && it.kind !== 'own') return false;
+      if (filter === 'offline' && !it.offline) return false;
+      if (filter === 'mix' && it.kind !== 'mix') return false;
+      return needle === '' || it.name.toLowerCase().includes(needle);
+    });
+    if (sort === 1) list = list.slice().sort((a, b) => a.name.localeCompare(b.name));
+    else if (sort === 2) list = list.slice().sort((a, b) => b.plays - a.plays);
+    else list = list.slice().sort((a, b) => a.rank - b.rank);
+    const items = list.map((it) => ({
+      name: it.name,
+      color: it.color,
+      isLiked: !!it.liked,
+      isDownloads: it.kind === 'downloads',
+      isMix: it.kind === 'mix',
+      isOwn: it.kind === 'own' && !it.liked,
+      pinned: !!it.pinned,
+      offline: it.offline && it.kind !== 'downloads',
+      sub: it.kind === 'mix' ? it.by : (it.kind === 'downloads' ? it.songs + ' songs · plays offline' : 'Playlist · ' + it.songs + ' songs'),
+      type: it.kind === 'mix' ? 'Made for you' : (it.kind === 'downloads' ? 'Downloads' : 'Playlist'),
+      count: it.songs + ' songs',
+      updated: it.updated
+    }));
+    const grid = view === 'grid';
+    return {
+      chips: FILTERS.map((f) => ({
+        label: f.label,
+        pressed: f.id === filter ? 'true' : 'false',
+        bg: f.id === filter ? '#FFFFFF' : '#2C2525',
+        fg: f.id === filter ? '#000000' : '#FFFFFF',
+        pick: () => this.setState({ filter: f.id })
+      })),
+      q: q,
+      onQ: (e) => this.setState({ q: e.target.value }),
+      sortLabel: SORTS[sort],
+      cycleSort: () => this.setState({ sort: (sort + 1) % SORTS.length }),
+      gridView: grid,
+      listView: !grid,
+      gridPressed: grid ? 'true' : 'false',
+      listPressed: grid ? 'false' : 'true',
+      gridBg: grid ? '#3A3232' : 'transparent',
+      listBg: grid ? 'transparent' : '#3A3232',
+      gridFg: grid ? '#FFFFFF' : '#B5ADAD',
+      listFg: grid ? '#B5ADAD' : '#FFFFFF',
+      setGrid: () => this.setState({ view: 'grid' }),
+      setList: () => this.setState({ view: 'list' }),
+      showNewCard: (filter === 'all' || filter === 'own') && needle === '',
+      items: items,
+      empty: items.length === 0,
+      sidebar: [
+        { name: 'Focus', sub: '48 songs', color: '#1E3A5F' },
+        { name: 'Gym', sub: '62 songs', color: '#9A3412' },
+        { name: 'Road trip', sub: '12 songs', color: '#0F766E' },
+        { name: 'Chill', sub: '57 songs', color: '#5B21B6' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

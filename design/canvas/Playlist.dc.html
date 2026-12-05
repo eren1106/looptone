@@ -1,0 +1,399 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Looptone · Playlist</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0F0C0C}
+a{color:#FFFFFF;text-decoration:none}a:hover{color:#FFFFFF}
+button,input{font:inherit;color:inherit}
+button{background:none;border:0;padding:0;cursor:pointer}
+a:focus-visible,button:focus-visible{outline:2px solid #FF4E6B;outline-offset:2px}
+input:focus{outline:none;border-color:#FFFFFF !important}
+input::placeholder{color:#8C8484}
+.ic{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.nav{transition:background .15s,color .15s}
+.nav:hover{background:#231D1D;color:#FFFFFF}
+.iconbtn{color:#B5ADAD;transition:color .15s,transform .1s}
+.iconbtn:hover{color:#FFFFFF}
+.pbtn{transition:transform .1s}
+.pbtn:hover{transform:scale(1.04)}
+.pbtn:active,.iconbtn:active{transform:scale(.94)}
+.track{transition:background .12s}
+.track:hover{background:#231D1D}
+.grip{display:none;cursor:grab;color:#B5ADAD}
+.track:hover .grip{display:grid}
+.track:hover .num{display:none}
+.tact{opacity:0;transition:opacity .12s}
+.track:hover .tact,.track:focus-within .tact{opacity:1}
+.title-btn .pen{opacity:0;transition:opacity .15s}
+.title-btn:hover .pen{opacity:1}
+.pill{transition:border-color .15s,background .15s}
+.pill:hover{border-color:#FFFFFF}
+.menu-item{transition:background .12s}
+.menu-item:hover{background:#2C2525}
+.scroll{scrollbar-width:thin;scrollbar-color:#2C2525 transparent}
+@media (max-width:900px){.side{display:none !important}.vol{display:none !important}.added{display:none !important}}
+</style>
+</helmet>
+<div style="height: 100vh; min-height: 640px; box-sizing: border-box; padding: 8px; display: flex; flex-direction: column; gap: 8px; background: #0F0C0C; color: #FFFFFF; font-family: Figtree, ui-sans-serif, system-ui, sans-serif">
+  <div style="flex: 1; min-height: 0; display: flex; gap: 8px">
+
+    <nav class="side scroll" aria-label="Main" style="flex: 0 0 248px; box-sizing: border-box; background: #191414; border-radius: 12px; padding: 20px 12px; display: flex; flex-direction: column; gap: 2px; overflow: auto">
+      <div style="display: flex; align-items: center; gap: 10px; padding: 0 12px 20px">
+        <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="14" fill="#FF4E6B"></circle><rect x="8" y="11" width="3" height="8" rx="1.5" fill="#000"></rect><rect x="12.5" y="7" width="3" height="14" rx="1.5" fill="#000"></rect><rect x="17" y="10" width="3" height="9" rx="1.5" fill="#000"></rect></svg>
+        <span style="font-weight: 800; font-size: 20px; letter-spacing: -0.02em">Looptone</span>
+      </div>
+      <a class="nav" href="Main.dc.html" style="display: flex; align-items: center; gap: 14px; height: 44px; padding: 0 12px; border-radius: 8px; color: #B5ADAD; font-weight: 600; font-size: 15px">
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"></path></svg>Home
+      </a>
+      <a class="nav" href="Search.dc.html" style="display: flex; align-items: center; gap: 14px; height: 44px; padding: 0 12px; border-radius: 8px; color: #B5ADAD; font-weight: 600; font-size: 15px">
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg><span style="flex: 1">Search</span>
+        <kbd style="font-family: inherit; font-size: 12px; font-weight: 600; color: #B5ADAD; background: #2C2525; border-radius: 4px; padding: 2px 6px">Ctrl K</kbd>
+      </a>
+      <a class="nav" href="Library.dc.html" style="display: flex; align-items: center; gap: 14px; height: 44px; padding: 0 12px; border-radius: 8px; color: #B5ADAD; font-weight: 600; font-size: 15px">
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4v16M10 4v16M14.5 5l4.5 15"></path></svg>Library
+      </a>
+      <div style="height: 1px; background: rgba(255,255,255,0.07); margin: 14px 12px"></div>
+      <div style="display: flex; align-items: center; justify-content: space-between; padding: 0 4px 6px 12px">
+        <span style="font-size: 13px; font-weight: 700; color: #B5ADAD">Playlists</span>
+        <a class="iconbtn" href="NewPlaylist.dc.html" aria-label="New playlist" style="width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></a>
+      </div>
+      <a class="nav" href="Playlist.dc.html" style="display: flex; align-items: center; gap: 12px; padding: 6px 12px; border-radius: 8px; color: #FFFFFF">
+        <span style="width: 44px; height: 44px; border-radius: 6px; background: #2C2525; display: grid; place-items: center; color: #FF0436; flex: none"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="fill: currentColor"><path d="M12 20.5s-7.5-4.6-9.3-9.2C1.6 8.3 3.6 5 6.9 5c2 0 3.3 1 5.1 3 1.8-2 3.1-3 5.1-3 3.3 0 5.3 3.3 4.2 6.3-1.8 4.6-9.3 9.2-9.3 9.2z"></path></svg></span>
+        <span style="display: flex; flex-direction: column; min-width: 0"><span style="font-weight: 600; font-size: 15px">Liked songs</span><span style="font-size: 13px; color: #B5ADAD">214 songs</span></span>
+      </a>
+      <sc-for list="{{ sidebar }}" as="p" hint-placeholder-count="4">
+        <a class="nav" href="Playlist.dc.html" aria-current="{{p.current}}" style="display: flex; align-items: center; gap: 12px; padding: 6px 12px; border-radius: 8px; color: #FFFFFF; background: {{p.bg}}">
+          <span style="width: 44px; height: 44px; border-radius: 6px; background: {{p.color}}; flex: none"></span>
+          <span style="display: flex; flex-direction: column; min-width: 0"><span style="font-weight: 600; font-size: 15px; color: {{p.nameColor}}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{p.name}}</span><span style="font-size: 13px; color: #B5ADAD">{{p.sub}}</span></span>
+        </a>
+      </sc-for>
+    </nav>
+
+    <main class="scroll" style="flex: 999 1 560px; min-width: 0; box-sizing: border-box; background: #191414; border-radius: 12px; overflow: auto; padding: 32px 32px 48px; display: flex; flex-direction: column; gap: 24px; position: relative">
+      <header style="display: flex; flex-wrap: wrap; align-items: flex-end; gap: 28px">
+        <div aria-hidden="true" style="width: 208px; height: 208px; border-radius: 10px; overflow: hidden; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); box-shadow: 0 16px 40px rgba(0,0,0,0.4); flex: none">
+          <sc-for list="{{ coverTiles }}" as="c" hint-placeholder-count="4"><span style="background: {{c}}"></span></sc-for>
+        </div>
+        <div style="flex: 1 1 320px; min-width: 0; display: flex; flex-direction: column; gap: 10px">
+          <span style="font-size: 13px; font-weight: 700; color: #B5ADAD">Playlist</span>
+          <sc-if value="{{ notEditing }}" hint-placeholder-val="{{ true }}">
+            <button class="title-btn" onClick="{{ startRename }}" aria-label="Rename playlist {{name}}" style="display: inline-flex; align-items: center; gap: 12px; text-align: left; align-self: flex-start">
+              <h1 style="margin: 0; font-size: 56px; font-weight: 800; letter-spacing: -0.03em; line-height: 1.05">{{name}}</h1>
+              <svg class="ic pen" viewBox="0 0 24 24" aria-hidden="true" style="width: 22px; height: 22px; color: #B5ADAD"><path d="M4 20h4L19 9l-4-4L4 16z"></path><path d="m13.5 6.5 4 4"></path></svg>
+            </button>
+          </sc-if>
+          <sc-if value="{{ editing }}" hint-placeholder-val="{{ false }}">
+            <div style="display: flex; flex-direction: column; gap: 6px; max-width: 560px">
+              <label for="pl-name" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Playlist name</label>
+              <input id="pl-name" type="text" value="{{draft}}" onInput="{{ onDraft }}" onKeyDown="{{ onNameKey }}" autocomplete="off" style="height: 72px; box-sizing: border-box; padding: 0 16px; border-radius: 10px; background: #231D1D; border: 2px solid #FFFFFF; font-size: 44px; font-weight: 800; letter-spacing: -0.02em; color: #FFFFFF">
+              <span style="font-size: 12px; color: #8C8484">Enter saves · Esc cancels</span>
+            </div>
+          </sc-if>
+          <span style="font-size: 15px; color: #B5ADAD">Songs for long drives with the windows down.</span>
+          <span style="font-size: 14px; color: #B5ADAD">{{meta}}</span>
+        </div>
+      </header>
+
+      <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 16px">
+        <button class="pbtn" aria-label="{{playLabel}}" onClick="{{ togglePlay }}" style="width: 56px; height: 56px; border-radius: 50%; background: #FF4E6B; color: #000000; display: grid; place-items: center">
+          <sc-if value="{{ playing }}" hint-placeholder-val="{{ false }}"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="currentColor"><rect x="6" y="4.5" width="4" height="15" rx="1"></rect><rect x="14" y="4.5" width="4" height="15" rx="1"></rect></svg></sc-if>
+          <sc-if value="{{ paused }}" hint-placeholder-val="{{ true }}"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="currentColor"><path d="M7 4.5v15l13-7.5z"></path></svg></sc-if>
+        </button>
+        <button class="iconbtn" aria-label="Shuffle" aria-pressed="{{shufflePressed}}" onClick="{{ toggleShuffle }}" style="width: 44px; height: 44px; display: grid; place-items: center; color: {{shuffleColor}}"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="width: 26px; height: 26px"><path d="M16 4h4v4M4 20 20 4M20 16v4h-4M14.5 14.5 20 20M4 4l5 5"></path></svg></button>
+        <button class="iconbtn" aria-label="{{dlLabel}}" aria-pressed="{{dlPressed}}" onClick="{{ toggleDl }}" style="height: 44px; display: inline-flex; align-items: center; gap: 8px; color: {{dlColor}}; font-size: 14px; font-weight: 600">
+          <sc-if value="{{ downloaded }}" hint-placeholder-val="{{ false }}"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="width: 26px; height: 26px"><circle cx="12" cy="12" r="9"></circle><path d="m8 12 3 3 5-6"></path></svg></sc-if>
+          <sc-if value="{{ notDownloaded }}" hint-placeholder-val="{{ true }}"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="width: 26px; height: 26px"><circle cx="12" cy="12" r="9"></circle><path d="M12 7.5v8M8.5 12.5 12 16l3.5-3.5"></path></svg></sc-if>
+          <span>{{dlText}}</span>
+        </button>
+        <div style="position: relative">
+          <button class="iconbtn" aria-label="More playlist options" aria-expanded="{{menuExpanded}}" onClick="{{ toggleMenu }}" style="width: 44px; height: 44px; display: grid; place-items: center"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="currentColor"><circle cx="5" cy="12" r="1.8"></circle><circle cx="12" cy="12" r="1.8"></circle><circle cx="19" cy="12" r="1.8"></circle></svg></button>
+          <sc-if value="{{ menuOpen }}" hint-placeholder-val="{{ false }}">
+            <div role="menu" style="position: absolute; left: 0; top: 48px; width: 220px; background: #231D1D; border-radius: 8px; padding: 4px; box-shadow: 0 16px 40px rgba(0,0,0,0.5); z-index: 3">
+              <button class="menu-item" role="menuitem" onClick="{{ startRename }}" style="width: 100%; min-height: 44px; display: flex; align-items: center; gap: 12px; padding: 0 12px; border-radius: 6px; font-size: 14px; text-align: left"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="width: 18px; height: 18px"><path d="M4 20h4L19 9l-4-4L4 16z"></path></svg>Rename</button>
+              <button class="menu-item" role="menuitem" style="width: 100%; min-height: 44px; display: flex; align-items: center; gap: 12px; padding: 0 12px; border-radius: 6px; font-size: 14px; text-align: left"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="width: 18px; height: 18px"><rect x="4" y="4" width="16" height="16" rx="2"></rect><path d="m4 16 5-5 4 4 3-3 4 4"></path></svg>Change cover</button>
+              <button class="menu-item" role="menuitem" style="width: 100%; min-height: 44px; display: flex; align-items: center; gap: 12px; padding: 0 12px; border-radius: 6px; font-size: 14px; text-align: left"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="width: 18px; height: 18px"><rect x="8" y="8" width="12" height="12" rx="2"></rect><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"></path></svg>Duplicate</button>
+              <div style="height: 1px; background: rgba(255,255,255,0.08); margin: 4px 8px"></div>
+              <button class="menu-item" role="menuitem" style="width: 100%; min-height: 44px; display: flex; align-items: center; gap: 12px; padding: 0 12px; border-radius: 6px; font-size: 14px; text-align: left; color: #F87171"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="width: 18px; height: 18px"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"></path></svg>Delete playlist</button>
+            </div>
+          </sc-if>
+        </div>
+        <div style="flex: 1"></div>
+        <div style="position: relative; width: 240px; max-width: 100%">
+          <label for="pl-find" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Find in playlist</label>
+          <svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="position: absolute; left: 12px; top: 12px; width: 18px; height: 18px; color: #B5ADAD"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>
+          <input id="pl-find" type="text" placeholder="Find in playlist" value="{{filter}}" onInput="{{ onFilter }}" autocomplete="off" style="width: 100%; height: 42px; box-sizing: border-box; padding: 0 12px 0 38px; border-radius: 8px; background: #231D1D; border: 2px solid transparent; font-size: 14px; color: #FFFFFF">
+        </div>
+        <button class="pill" style="height: 42px; padding: 0 14px; border-radius: 8px; border: 1px solid #4A4242; display: inline-flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; color: #FFFFFF">Custom order<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="width: 16px; height: 16px"><path d="m6 9 6 6 6-6"></path></svg></button>
+      </div>
+
+      <section aria-label="Songs in this playlist" style="display: flex; flex-direction: column">
+        <div style="display: grid; grid-template-columns: 40px minmax(0, 1fr) 140px 56px 88px; align-items: center; gap: 12px; padding: 0 12px 8px; border-bottom: 1px solid rgba(255,255,255,0.08); font-size: 13px; font-weight: 600; color: #B5ADAD">
+          <span style="text-align: center">#</span><span>Title</span><span class="added">Added</span><span style="text-align: right">Time</span><span></span>
+        </div>
+        <div style="display: flex; flex-direction: column; padding-top: 8px">
+          <sc-for list="{{ rows }}" as="r" hint-placeholder-count="12">
+            <div class="track" draggable="true" onDragStart="{{ r.dragStart }}" onDragOver="{{ r.dragOver }}" onDrop="{{ r.drop }}" onDragEnd="{{ r.dragEnd }}" onDoubleClick="{{ r.play }}" style="display: grid; grid-template-columns: 40px minmax(0, 1fr) 140px 56px 88px; align-items: center; gap: 12px; height: 56px; padding: 0 12px; border-radius: 6px; box-shadow: inset 0 2px 0 {{r.dropColor}}; opacity: {{r.opacity}}">
+              <span style="display: grid; place-items: center; font-size: 15px; color: #B5ADAD; font-variant-numeric: tabular-nums">
+                <span class="num" style="color: {{r.numColor}}">{{r.n}}</span>
+                <span class="grip" aria-hidden="true" title="Drag to reorder"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><circle cx="9" cy="6" r="1.6"></circle><circle cx="15" cy="6" r="1.6"></circle><circle cx="9" cy="12" r="1.6"></circle><circle cx="15" cy="12" r="1.6"></circle><circle cx="9" cy="18" r="1.6"></circle><circle cx="15" cy="18" r="1.6"></circle></svg></span>
+              </span>
+              <span style="display: flex; align-items: center; gap: 12px; min-width: 0">
+                <span style="width: 40px; height: 40px; border-radius: 4px; background: {{r.color}}; flex: none"></span>
+                <span style="display: flex; flex-direction: column; min-width: 0"><span style="font-weight: 600; font-size: 15px; color: {{r.titleColor}}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{r.title}}</span><span style="font-size: 13px; color: #B5ADAD">{{r.artist}}</span></span>
+              </span>
+              <span class="added" style="font-size: 14px; color: #B5ADAD">{{r.added}}</span>
+              <span style="font-size: 14px; color: #B5ADAD; text-align: right; font-variant-numeric: tabular-nums">{{r.dur}}</span>
+              <span class="tact" style="display: flex; justify-content: flex-end; gap: 4px">
+                <button class="iconbtn" aria-label="Play {{r.title}}" onClick="{{ r.play }}" style="width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="currentColor"><path d="M7 4.5v15l13-7.5z"></path></svg></button>
+                <button class="iconbtn" aria-label="Remove {{r.title}} from this playlist" title="Remove from playlist" onClick="{{ r.remove }}" style="width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M8 12h8"></path></svg></button>
+              </span>
+            </div>
+          </sc-for>
+          <sc-if value="{{ noMatch }}" hint-placeholder-val="{{ false }}">
+            <div style="padding: 24px 12px; display: flex; flex-direction: column; gap: 4px"><span style="font-size: 16px; font-weight: 700">No songs in this playlist match "{{filter}}"</span><span style="font-size: 14px; color: #B5ADAD">Search all music to add it instead.</span></div>
+          </sc-if>
+        </div>
+        <span style="padding: 12px 12px 0; font-size: 12px; color: #8C8484">Drag a row to reorder. Double-click a row to play it.</span>
+      </section>
+
+      <section aria-labelledby="recs-h" style="display: flex; flex-direction: column; gap: 12px; margin-top: 12px">
+        <div style="display: flex; align-items: flex-end; justify-content: space-between; gap: 16px">
+          <div style="display: flex; flex-direction: column; gap: 4px">
+            <h2 id="recs-h" style="margin: 0; font-size: 22px; font-weight: 700">Recommended for this playlist</h2>
+            <span style="font-size: 14px; color: #B5ADAD">Based on the songs already in it.</span>
+          </div>
+          <button class="pill" onClick="{{ refreshRecs }}" style="height: 40px; padding: 0 16px; border-radius: 999px; border: 1px solid #5A5252; font-size: 14px; font-weight: 700">Refresh</button>
+        </div>
+        <div style="display: flex; flex-direction: column">
+          <sc-for list="{{ recs }}" as="r" hint-placeholder-count="4">
+            <div class="track" style="display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 56px 88px; align-items: center; gap: 12px; height: 56px; padding: 0 12px; border-radius: 6px">
+              <span style="display: flex; align-items: center; gap: 12px; min-width: 0">
+                <span style="width: 40px; height: 40px; border-radius: 4px; background: {{r.color}}; flex: none"></span>
+                <span style="display: flex; flex-direction: column; min-width: 0"><span style="font-weight: 600; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{r.title}}</span><span style="font-size: 13px; color: #B5ADAD">{{r.artist}}</span></span>
+              </span>
+              <span style="font-size: 13px; color: #8C8484; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{r.why}}</span>
+              <span style="font-size: 14px; color: #B5ADAD; text-align: right; font-variant-numeric: tabular-nums">{{r.dur}}</span>
+              <span style="display: flex; justify-content: flex-end">
+                <button class="pill" aria-label="Add {{r.title}} to {{name}}" onClick="{{ r.add }}" style="height: 34px; padding: 0 14px; border-radius: 999px; border: 1px solid #5A5252; font-size: 13px; font-weight: 700">Add</button>
+              </span>
+            </div>
+          </sc-for>
+          <sc-if value="{{ recsEmpty }}" hint-placeholder-val="{{ false }}">
+            <span style="padding: 12px; font-size: 14px; color: #B5ADAD">You added every suggestion. Press Refresh for more.</span>
+          </sc-if>
+        </div>
+      </section>
+
+      <sc-if value="{{ hasToast }}" hint-placeholder-val="{{ false }}">
+        <div role="status" style="position: sticky; bottom: 0; align-self: center; display: flex; align-items: center; gap: 16px; background: #FFFFFF; color: #000000; font-weight: 600; font-size: 14px; padding: 10px 10px 10px 18px; border-radius: 8px; box-shadow: 0 8px 24px rgba(0,0,0,0.4)">
+          <span>{{toast}}</span>
+          <sc-if value="{{ canUndo }}" hint-placeholder-val="{{ false }}"><button onClick="{{ undo }}" style="height: 32px; padding: 0 12px; border-radius: 6px; font-weight: 800; color: #000000; background: #EDE9E9">Undo</button></sc-if>
+        </div>
+      </sc-if>
+    </main>
+  </div>
+
+  <footer style="height: 80px; flex: none; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr) minmax(0, 1fr); align-items: center; gap: 16px; padding: 0 8px">
+    <div style="display: flex; align-items: center; gap: 14px; min-width: 0">
+      <a href="NowPlaying.dc.html" aria-label="Open now playing" style="width: 56px; height: 56px; border-radius: 6px; background: {{cur.color}}; flex: none"></a>
+      <span style="display: flex; flex-direction: column; min-width: 0"><a href="NowPlaying.dc.html" style="font-weight: 600; font-size: 15px">{{cur.title}}</a><span style="font-size: 13px; color: #B5ADAD">{{cur.artist}}</span></span>
+    </div>
+    <div style="display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0">
+      <div style="display: flex; align-items: center; gap: 18px">
+        <button class="iconbtn" aria-label="Shuffle" style="width: 36px; height: 36px; display: grid; place-items: center; color: {{shuffleColor}}"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 4h4v4M4 20 20 4M20 16v4h-4M14.5 14.5 20 20M4 4l5 5"></path></svg></button>
+        <button class="iconbtn" aria-label="Previous" style="width: 36px; height: 36px; display: grid; place-items: center"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="currentColor"><path d="M18 5v14L8 12z"></path><rect x="5" y="5" width="2.4" height="14" rx="1"></rect></svg></button>
+        <button class="pbtn" aria-label="{{playLabel}}" onClick="{{ togglePlay }}" style="width: 40px; height: 40px; border-radius: 50%; background: #FFFFFF; color: #000000; display: grid; place-items: center">
+          <sc-if value="{{ playing }}" hint-placeholder-val="{{ false }}"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="currentColor"><rect x="6" y="4.5" width="4" height="15" rx="1"></rect><rect x="14" y="4.5" width="4" height="15" rx="1"></rect></svg></sc-if>
+          <sc-if value="{{ paused }}" hint-placeholder-val="{{ true }}"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="currentColor"><path d="M7 4.5v15l13-7.5z"></path></svg></sc-if>
+        </button>
+        <button class="iconbtn" aria-label="Next" style="width: 36px; height: 36px; display: grid; place-items: center"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="currentColor"><path d="M6 5v14l10-7z"></path><rect x="16.6" y="5" width="2.4" height="14" rx="1"></rect></svg></button>
+        <button class="iconbtn" aria-label="Repeat" style="width: 36px; height: 36px; display: grid; place-items: center"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M17 3l3 3-3 3M4 11V9a3 3 0 0 1 3-3h13M7 21l-3-3 3-3M20 13v2a3 3 0 0 1-3 3H4"></path></svg></button>
+      </div>
+      <div style="display: flex; align-items: center; gap: 10px; width: 100%; max-width: 560px">
+        <span style="font-size: 12px; color: #B5ADAD; font-variant-numeric: tabular-nums; width: 36px; text-align: right">{{curAt}}</span>
+        <div style="flex: 1; height: 4px; border-radius: 2px; background: #3A3232; overflow: hidden"><div style="width: {{curPct}}%; height: 100%; background: #FFFFFF"></div></div>
+        <span style="font-size: 12px; color: #B5ADAD; font-variant-numeric: tabular-nums; width: 36px">{{cur.dur}}</span>
+      </div>
+    </div>
+    <div style="display: flex; align-items: center; justify-content: flex-end; gap: 6px">
+      <a class="iconbtn" href="NowPlaying.dc.html" aria-label="Lyrics" style="width: 40px; height: 40px; display: grid; place-items: center"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3z"></path><path d="M5 11a7 7 0 0 0 14 0M12 18v3"></path></svg></a>
+      <a class="iconbtn" href="Main.dc.html" aria-label="Queue" style="width: 40px; height: 40px; display: grid; place-items: center"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"></path></svg></a>
+      <div class="vol" style="display: flex; align-items: center; gap: 8px; margin-left: 4px">
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="color: #B5ADAD"><path d="M11 5 6 9H3v6h3l5 4z"></path><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"></path></svg>
+        <div style="width: 96px; height: 4px; border-radius: 2px; background: #3A3232; overflow: hidden"><div style="width: 70%; height: 100%; background: #FFFFFF"></div></div>
+      </div>
+    </div>
+  </footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  componentWillUnmount() {
+    clearTimeout(this.toastTimer);
+  }
+  toast(msg, undoData) {
+    clearTimeout(this.toastTimer);
+    this.setState({ toast: msg, undoData: undoData || null });
+    this.toastTimer = setTimeout(() => this.setState({ toast: '', undoData: null }), 4000);
+  }
+  renderVals() {
+    const s = this.state || {};
+    const SONGS = {
+      a: { title: 'Copper Skies', artist: 'Kite Season', dur: '3:14', color: '#B91C1C', added: '3 weeks ago' },
+      b: { title: 'Weightless Weekend', artist: 'Juno Park', dur: '2:47', color: '#9A3412', added: '3 weeks ago' },
+      c: { title: 'Northbound Lights', artist: 'Oren Blake', dur: '3:52', color: '#1E3A5F', added: '2 weeks ago' },
+      d: { title: 'Sunday Arcade', artist: 'Juno Park', dur: '2:59', color: '#8B5E3C', added: '2 weeks ago' },
+      e: { title: 'Paper Moons', artist: 'Mira Solen', dur: '3:30', color: '#1E40AF', added: '12 days ago' },
+      f: { title: 'Glasswater', artist: 'Low Tide Club', dur: '4:05', color: '#57534E', added: '10 days ago' },
+      g: { title: 'Velvet Hours', artist: 'Velvet Harbor', dur: '3:23', color: '#6D28D9', added: '9 days ago' },
+      h: { title: 'Neon Lullaby', artist: 'Oren Blake', dur: '2:55', color: '#BE185D', added: '6 days ago' },
+      i: { title: 'Highway Daydream', artist: 'Kite Season', dur: '3:41', color: '#0F766E', added: '4 days ago' },
+      j: { title: 'Saltwater Letters', artist: 'Nora Vale', dur: '3:36', color: '#A16207', added: '3 days ago' },
+      k: { title: 'Amber Telephone', artist: 'Low Tide Club', dur: '3:18', color: '#365314', added: 'Yesterday' },
+      l: { title: 'Fold the Sea', artist: 'Oren Blake', dur: '4:02', color: '#334155', added: 'Today' },
+      m: { title: 'Midnight Orchard', artist: 'Tavi Moon', dur: '3:29', color: '#CA8A04', added: 'Just now', why: 'Fans of Kite Season play this' },
+      n: { title: 'Quiet Engines', artist: 'Velvet Harbor', dur: '3:11', color: '#475569', added: 'Just now', why: 'Similar to Velvet Hours' },
+      o: { title: 'Lanterns in June', artist: 'Nora Vale', dur: '3:48', color: '#3F4F3A', added: 'Just now', why: 'You liked 2 songs by Nora Vale' },
+      p: { title: 'Paperweight Heart', artist: 'Kite Season', dur: '3:39', color: '#0E7490', added: 'Just now', why: 'Often played after Copper Skies' },
+      q: { title: 'Slow Static', artist: 'Juno Park', dur: '3:05', color: '#DB2777', added: 'Just now', why: 'Fits with Sunday Arcade' },
+      r: { title: 'Coastline Radio', artist: 'Low Tide Club', dur: '3:44', color: '#155E75', added: 'Just now', why: 'Similar to Glasswater' },
+      t: { title: 'Open Road Hymn', artist: 'Mira Solen', dur: '4:10', color: '#7C2D12', added: 'Just now', why: 'Fans of Mira Solen play this' }
+    };
+    const order = s.order ?? ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l'];
+    const recPool = s.recPool ?? ['m', 'n', 'o', 'p', 'q', 'r', 't'];
+    const recOffset = s.recOffset ?? 0;
+    const name = s.name ?? 'Road trip';
+    const editing = s.editing ?? false;
+    const filter = s.filter ?? '';
+    const playing = s.playing ?? false;
+    const playingId = s.playingId ?? 'a';
+    const shuffle = s.shuffle ?? false;
+    const downloaded = s.downloaded ?? false;
+    const menuOpen = s.menuOpen ?? false;
+    const secs = (d) => { const p = d.split(':'); return Number(p[0]) * 60 + Number(p[1]); };
+    const total = order.reduce((acc, id) => acc + secs(SONGS[id].dur), 0);
+    const mins = Math.round(total / 60);
+    const lenText = mins >= 60 ? Math.floor(mins / 60) + ' hr ' + (mins % 60) + ' min' : mins + ' min';
+    const needle = filter.trim().toLowerCase();
+    const move = (fromId, toId) => {
+      if (!fromId || fromId === toId) return;
+      const next = order.filter((x) => x !== fromId);
+      next.splice(next.indexOf(toId), 0, fromId);
+      this.setState({ order: next, dragFrom: null, dragOver: null });
+    };
+    const rows = order
+      .map((id, i) => ({ id: id, i: i, song: SONGS[id] }))
+      .filter((x) => needle === '' || (x.song.title + ' ' + x.song.artist).toLowerCase().includes(needle))
+      .map((x) => {
+        const isPlaying = playing && x.id === playingId;
+        return {
+          n: String(x.i + 1),
+          title: x.song.title,
+          artist: x.song.artist,
+          dur: x.song.dur,
+          added: x.song.added,
+          color: x.song.color,
+          titleColor: isPlaying ? '#FF4E6B' : '#FFFFFF',
+          numColor: isPlaying ? '#FF4E6B' : '#B5ADAD',
+          dropColor: s.dragOver === x.id && s.dragFrom && s.dragFrom !== x.id ? '#FF4E6B' : 'transparent',
+          opacity: s.dragFrom === x.id ? '0.4' : '1',
+          dragStart: (e) => { if (e && e.dataTransfer) { e.dataTransfer.setData('text/plain', x.id); e.dataTransfer.effectAllowed = 'move'; } this.setState({ dragFrom: x.id }); },
+          dragOver: (e) => { e.preventDefault(); if ((this.state || {}).dragOver !== x.id) this.setState({ dragOver: x.id }); },
+          drop: (e) => { e.preventDefault(); move((this.state || {}).dragFrom, x.id); },
+          dragEnd: () => this.setState({ dragFrom: null, dragOver: null }),
+          play: () => this.setState({ playing: true, playingId: x.id }),
+          remove: () => {
+            const next = order.filter((y) => y !== x.id);
+            this.setState({ order: next });
+            this.toast('Removed ' + x.song.title + ' from ' + name, { id: x.id, index: x.i });
+          }
+        };
+      });
+    const visibleRecIds = recPool.filter((id) => !order.includes(id));
+    const recIds = visibleRecIds.slice(recOffset % Math.max(visibleRecIds.length, 1)).concat(visibleRecIds.slice(0, recOffset % Math.max(visibleRecIds.length, 1))).slice(0, 4);
+    const recs = recIds.map((id) => ({
+      ...SONGS[id],
+      add: () => {
+        this.setState({ order: order.concat([id]) });
+        this.toast('Added ' + SONGS[id].title + ' to ' + name, null);
+      }
+    }));
+    const cur = SONGS[playingId];
+    const saveName = () => {
+      const d = ((this.state || {}).draft ?? name).trim();
+      this.setState({ name: d || name, editing: false });
+    };
+    const firstFour = order.slice(0, 4).map((id) => SONGS[id].color);
+    while (firstFour.length < 4) firstFour.push('#2C2525');
+    const sidebarData = [
+      { name: 'Focus', sub: '48 songs', color: '#1E3A5F' },
+      { name: 'Gym', sub: '62 songs', color: '#9A3412' },
+      { name: name, sub: order.length + ' songs', color: '#0F766E', current: true },
+      { name: 'Chill', sub: '57 songs', color: '#5B21B6' }
+    ];
+    return {
+      name: name,
+      meta: order.length + ' songs · ' + lenText,
+      coverTiles: firstFour,
+      editing: editing,
+      notEditing: !editing,
+      draft: s.draft ?? name,
+      startRename: () => this.setState({ editing: true, draft: name, menuOpen: false }),
+      onDraft: (e) => this.setState({ draft: e.target.value }),
+      onNameKey: (e) => {
+        if (e.key === 'Enter') saveName();
+        if (e.key === 'Escape') this.setState({ editing: false });
+      },
+      filter: filter,
+      onFilter: (e) => this.setState({ filter: e.target.value }),
+      rows: rows,
+      noMatch: needle !== '' && rows.length === 0,
+      recs: recs,
+      recsEmpty: recs.length === 0,
+      refreshRecs: () => this.setState({ recOffset: recOffset + 2 }),
+      playing: playing,
+      paused: !playing,
+      playLabel: playing ? 'Pause' : 'Play ' + name,
+      togglePlay: () => this.setState({ playing: !playing }),
+      shufflePressed: shuffle ? 'true' : 'false',
+      shuffleColor: shuffle ? '#FF4E6B' : '#B5ADAD',
+      toggleShuffle: () => this.setState({ shuffle: !shuffle }),
+      downloaded: downloaded,
+      notDownloaded: !downloaded,
+      dlPressed: downloaded ? 'true' : 'false',
+      dlLabel: downloaded ? 'Downloaded. Remove download' : 'Download playlist for offline',
+      dlText: downloaded ? 'Downloaded' : 'Download',
+      dlColor: downloaded ? '#FF4E6B' : '#B5ADAD',
+      toggleDl: () => this.setState({ downloaded: !downloaded }),
+      menuOpen: menuOpen,
+      menuExpanded: menuOpen ? 'true' : 'false',
+      toggleMenu: () => this.setState({ menuOpen: !menuOpen }),
+      hasToast: !!s.toast,
+      toast: s.toast || '',
+      canUndo: !!s.undoData,
+      undo: () => {
+        const u = (this.state || {}).undoData;
+        if (!u) return;
+        const next = order.slice();
+        next.splice(Math.min(u.index, next.length), 0, u.id);
+        clearTimeout(this.toastTimer);
+        this.setState({ order: next, toast: '', undoData: null });
+      },
+      sidebar: sidebarData.map((p) => ({ name: p.name, sub: p.sub, color: p.color, current: p.current ? 'page' : 'false', bg: p.current ? '#231D1D' : 'transparent', nameColor: p.current ? '#FF4E6B' : '#FFFFFF' })),
+      cur: cur,
+      curAt: playing ? '0:12' : '0:00',
+      curPct: playing ? '6' : '0'
+    };
+  }
+}
+</script>
+</body>
+</html>

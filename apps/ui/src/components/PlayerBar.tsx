@@ -121,6 +121,7 @@ export function PlayerBar({ player, queueOpen, onToggleQueue }: Props) {
             disabled={!track || !durationMs}
             style={fill(durationMs ? shownMs / durationMs : 0)}
             onChange={(e) => setDragMs(Number(e.target.value))}
+            onPointerDown={(e) => e.currentTarget.setPointerCapture(e.pointerId)}
             onPointerUp={seek}
             onKeyUp={seek}
             onBlur={seek}

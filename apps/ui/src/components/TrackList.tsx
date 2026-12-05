@@ -1,6 +1,7 @@
 import type { Track, VideoId } from "@looptone/core";
 import { artistNames, formatDuration } from "../format";
 import { Cover } from "./Cover";
+import { LikeButton } from "./LikeButton";
 
 type Props = {
   tracks: readonly Track[];
@@ -18,10 +19,13 @@ export function TrackList({ tracks, nowPlaying, onPlay, numbered, highlightFirst
       {tracks.map((track, i) => {
         const active = track.videoId === nowPlaying;
         return (
-          <li key={track.videoId}>
+          <li
+            key={track.videoId}
+            className={`track-item${highlightFirst && i === 0 ? " target" : ""}`}
+          >
             <button
               type="button"
-              className={`track-row${highlightFirst && i === 0 ? " target" : ""}`}
+              className="track-row"
               aria-current={active || undefined}
               aria-label={`Play ${track.title} by ${artistNames(track)}`}
               onClick={() => onPlay(i)}
@@ -39,6 +43,9 @@ export function TrackList({ tracks, nowPlaying, onPlay, numbered, highlightFirst
               </span>
               <span className="track-duration">{formatDuration(track.durationMs)}</span>
             </button>
+            <span className="row-tools">
+              <LikeButton track={track} />
+            </span>
           </li>
         );
       })}

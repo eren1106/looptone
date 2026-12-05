@@ -3,7 +3,9 @@ import type {
   Artist,
   Charts,
   LastPlay,
+  Like,
   PlayReport,
+  SavedTrack,
   SearchResults,
   Track,
   VideoId,
@@ -16,6 +18,16 @@ async function get<T>(path: string): Promise<T> {
 }
 
 const JSON_HEADERS = { "content-type": "application/json" };
+
+/** A library write. Throws when the server refuses or cannot be reached. */
+async function send<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const res = await fetch(path, {
+    method,
+    ...(body === undefined ? {} : { headers: JSON_HEADERS, body: JSON.stringify(body) }),
+  });
+  if (!res.ok) throw new Error(`${method} ${path} answered ${res.status}`);
+  return (res.status === 204 ? undefined : await res.json()) as T;
+}
 
 /** Recent searches, so that Enter reuses the request the debounced search already sent. */
 const searches = new Map<string, Promise<SearchResults>>();
@@ -70,4 +82,9 @@ export function putPlay(id: string, report: PlayReport, keepalive = false): void
 }
 
 export const getLastPlay = () => get<LastPlay | null>("/api/plays/last");
+
+export const getLikes = () => get<SavedTrack[]>("/api/likes");
+export const putLike = (like: Like) =>
+  send<SavedTrack>("PUT", `/api/likes/${like.track.videoId}`, like);
+export const deleteLike = (id: VideoId) => send<void>("DELETE", `/api/likes/${id}`);
 export const getRecent = (limit: number) => get<Track[]>(`/api/recent?limit=${limit}`);

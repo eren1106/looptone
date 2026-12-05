@@ -5,7 +5,10 @@ import { loadVolume, saveVolume } from "../storage";
 import { finished, heard, type Listen, newListenId, seeked, startListen, toReport } from "./listen";
 import { initialPlayer, type PlayerAction, type PlayerState, playerReducer } from "./player";
 
-export type Notify = (text: string, tone?: "info" | "error") => void;
+/** A button on a message, such as Undo. */
+export type ToastAction = { label: string; run: () => void };
+
+export type Notify = (text: string, tone?: "info" | "error", action?: ToastAction) => void;
 
 export type Player = {
   state: PlayerState;

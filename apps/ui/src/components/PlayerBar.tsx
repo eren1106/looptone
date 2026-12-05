@@ -14,6 +14,7 @@ import {
   ShuffleIcon,
   VolumeIcon,
 } from "./Icons";
+import { LikeButton } from "./LikeButton";
 
 const NEXT_REPEAT: Record<Repeat, Repeat> = { off: "all", all: "one", one: "off" };
 const REPEAT_LABEL: Record<Repeat, string> = {
@@ -52,6 +53,7 @@ export function PlayerBar({ player, queueOpen, onToggleQueue }: Props) {
               <span className="track-title ellipsis">{track.title}</span>
               <span className="track-artist ellipsis">{artistNames(track)}</span>
             </span>
+            <LikeButton track={track} />
           </>
         )}
       </div>

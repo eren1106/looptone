@@ -108,6 +108,15 @@ export const NextIcon = () => (
   </Fill>
 );
 
+const HEART =
+  "M12 20.5s-7.5-4.6-9.3-9.2C1.6 8.3 3.6 5 6.9 5c2 0 3.3 1 5.1 3 1.8-2 3.1-3 5.1-3 3.3 0 5.3 3.3 4.2 6.3-1.8 4.6-9.3 9.2-9.3 9.2z";
+
+export const HeartIcon = ({ filled = false, size }: { filled?: boolean } & Size) => (
+  <Stroke {...(size ? { size } : {})}>
+    <path d={HEART} fill={filled ? "currentColor" : "none"} />
+  </Stroke>
+);
+
 export function Logo() {
   return (
     <span className="logo">

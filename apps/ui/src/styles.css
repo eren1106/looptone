@@ -2,6 +2,8 @@
 
 :root {
   --pink: #ff4e6b;
+  /* Liked songs only: the liked heart and the Liked songs tile. */
+  --red: #ff0436;
   --bg: #0f0c0c;
   --panel: #191414;
   --surface: #231d1d;
@@ -216,6 +218,10 @@ p {
 
 .icon-btn:active:not(:disabled) {
   transform: scale(0.94);
+}
+
+.icon-btn.like-btn[aria-pressed="true"] {
+  color: var(--red);
 }
 
 .badge {
@@ -561,6 +567,9 @@ p {
 }
 
 .toast {
+  display: flex;
+  align-items: center;
+  gap: 16px;
   max-width: min(560px, calc(100vw - 32px));
   padding: 12px 18px;
   border-radius: 8px;
@@ -574,6 +583,21 @@ p {
 
 .toast-error {
   border-left: 4px solid var(--pink);
+}
+
+.toast:has(.toast-action) {
+  padding: 8px 8px 8px 18px;
+}
+
+.toast-action {
+  flex: none;
+  min-height: 32px;
+  padding: 0 12px;
+  border-radius: 6px;
+  background: #ede9e9;
+  color: #000000;
+  font-weight: 800;
+  pointer-events: auto;
 }
 
 @keyframes toast-in {
@@ -719,8 +743,25 @@ p {
   gap: 2px;
 }
 
+.track-item {
+  display: flex;
+  align-items: center;
+  padding-right: 4px;
+  border-radius: 8px;
+  transition: background 0.15s;
+}
+
+.track-item.target {
+  background: var(--surface);
+}
+
+.track-item:hover {
+  background: var(--hover);
+}
+
 .track-row {
-  width: 100%;
+  flex: 1;
+  min-width: 0;
   min-height: 60px;
   display: flex;
   align-items: center;
@@ -728,15 +769,28 @@ p {
   padding: 8px 12px;
   border-radius: 8px;
   text-align: left;
-  transition: background 0.15s;
 }
 
-.track-row.target {
-  background: var(--surface);
+/* Row tools show on hover or focus. A liked heart always shows: it is information. */
+.row-tools {
+  flex: none;
+  display: flex;
+  align-items: center;
 }
 
-.track-row:hover {
-  background: var(--hover);
+.row-tools > *:not([aria-pressed="true"]) {
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+
+:is(.track-item, .song-row):is(:hover, :focus-within) .row-tools > * {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .row-tools > * {
+    opacity: 1;
+  }
 }
 
 .track-number {

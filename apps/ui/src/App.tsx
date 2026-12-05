@@ -5,6 +5,7 @@ import { PlayerBar } from "./components/PlayerBar";
 import { QueuePanel } from "./components/QueuePanel";
 import { Sidebar } from "./components/Sidebar";
 import { Toast, useToast } from "./components/Toast";
+import { LibraryProvider } from "./library/useLibrary";
 import { usePlayer } from "./player/usePlayer";
 import type { Route } from "./route";
 import { AlbumScreen } from "./screens/Album";
@@ -17,7 +18,7 @@ import { hasStarted, markStarted } from "./storage";
 const HOME: Route = { name: "home" };
 
 export function App() {
-  const [toast, notify] = useToast();
+  const [toast, notify, dismissToast] = useToast();
   const player = usePlayer(notify);
   const nowPlaying = current(player.state.queue)?.videoId ?? null;
   const [queueOpen, setQueueOpen] = useState(true);
@@ -116,31 +117,33 @@ export function App() {
             setSearchFocus({ selectAll: false });
           }}
         />
-        <Toast message={toast} />
+        <Toast message={toast} onDismiss={dismissToast} />
       </>
     );
 
   return (
-    <div className="shell">
-      <div className="shell-body">
-        <Sidebar route={route} onNavigate={(to) => go(() => [to])} />
-        <main ref={main} className="main panel scroll">
-          {history.length > 1 && (
-            <button type="button" className="back-btn" onClick={() => go((h) => h.slice(0, -1))}>
-              <BackIcon />
-              Back
-            </button>
-          )}
-          {screen()}
-        </main>
-        {queueOpen && <QueuePanel player={player} onClose={() => setQueueOpen(false)} />}
+    <LibraryProvider notify={notify}>
+      <div className="shell">
+        <div className="shell-body">
+          <Sidebar route={route} onNavigate={(to) => go(() => [to])} />
+          <main ref={main} className="main panel scroll">
+            {history.length > 1 && (
+              <button type="button" className="back-btn" onClick={() => go((h) => h.slice(0, -1))}>
+                <BackIcon />
+                Back
+              </button>
+            )}
+            {screen()}
+          </main>
+          {queueOpen && <QueuePanel player={player} onClose={() => setQueueOpen(false)} />}
+        </div>
+        <PlayerBar
+          player={player}
+          queueOpen={queueOpen}
+          onToggleQueue={() => setQueueOpen((open) => !open)}
+        />
+        <Toast message={toast} onDismiss={dismissToast} />
       </div>
-      <PlayerBar
-        player={player}
-        queueOpen={queueOpen}
-        onToggleQueue={() => setQueueOpen((open) => !open)}
-      />
-      <Toast message={toast} />
-    </div>
+    </LibraryProvider>
   );
 }

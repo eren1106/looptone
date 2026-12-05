@@ -1,6 +1,9 @@
 import { useEffect, useState } from "react";
 
-export type Load<T> = { status: "loading" } | { status: "ready"; data: T } | { status: "error" };
+export type Load<T> =
+  | { status: "loading" }
+  | { status: "ready"; data: T }
+  | { status: "error"; error: unknown };
 
 /** Load data for `key`, and load it again when the key changes or on retry. */
 export function useLoad<T>(key: string, load: (key: string) => Promise<T>): [Load<T>, () => void] {
@@ -15,7 +18,7 @@ export function useLoad<T>(key: string, load: (key: string) => Promise<T>): [Loa
     };
     load(key).then(
       (data) => settle({ status: "ready", data }),
-      () => settle({ status: "error" }),
+      (error: unknown) => settle({ status: "error", error }),
     );
     return () => {
       live = false;

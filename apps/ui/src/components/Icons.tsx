@@ -198,6 +198,20 @@ export const CheckIcon = ({ size }: Size) => (
   </Stroke>
 );
 
+export const InfoIcon = ({ size }: Size) => (
+  <Stroke {...(size ? { size } : {})}>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M12 8v5M12 16h.01" />
+  </Stroke>
+);
+
+export const LinkIcon = () => (
+  <Stroke>
+    <path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1" />
+    <path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" />
+  </Stroke>
+);
+
 export const NoteIcon = ({ size }: Size) => (
   <Stroke {...(size ? { size } : {})}>
     <path d="M9 18V5l11-2v13" />

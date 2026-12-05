@@ -1,20 +1,23 @@
-import type {
-  AddTracks,
-  Album,
-  Artist,
-  Charts,
-  LastPlay,
-  Like,
-  MoveTrack,
-  NewPlaylist,
-  Playlist,
-  PlaylistId,
-  PlaylistSummary,
-  PlayReport,
-  SavedTrack,
-  SearchResults,
-  Track,
-  VideoId,
+import {
+  type AddTracks,
+  type Album,
+  type Artist,
+  type Charts,
+  isLinkProblem,
+  type LastPlay,
+  type Like,
+  type LinkProblem,
+  type MoveTrack,
+  type NewPlaylist,
+  type Playlist,
+  type PlaylistId,
+  type PlaylistSummary,
+  type PlayReport,
+  problemText,
+  type SavedTrack,
+  type SearchResults,
+  type Track,
+  type VideoId,
 } from "@looptone/core";
 
 async function get<T>(path: string): Promise<T> {
@@ -58,6 +61,47 @@ export function search(query: string): Promise<SearchResults> {
   if (searches.size > MAX_SEARCHES) searches.delete(searches.keys().next().value as string);
   return request;
 }
+
+/** A pasted link could not be used. `problem` says why. */
+export class LinkFailed extends Error {
+  constructor(readonly problem: LinkProblem) {
+    super(problemText(problem));
+  }
+}
+
+/** Why a link request failed, for an error of unknown origin. */
+export const linkProblem = (error: unknown): LinkProblem =>
+  error instanceof LinkFailed ? error.problem : "offline";
+
+/**
+ * A request about a pasted link. It throws a LinkFailed: the server's problem when it gave one, else
+ * "youtube" for another server error and "offline" when the server could not be reached.
+ */
+async function linkGet<T>(path: string): Promise<T> {
+  const res = await fetch(path).catch(() => null);
+  if (!res) throw new LinkFailed("offline");
+  if (res.ok) return (await res.json()) as T;
+  const body = (await res.json().catch(() => null)) as { problem?: unknown } | null;
+  throw new LinkFailed(isLinkProblem(body?.problem) ? body.problem : body ? "youtube" : "offline");
+}
+
+/** Answers about recent links, so the same paste again does not ask YouTube twice. */
+const links = new Map<string, Promise<unknown>>();
+const MAX_LINKS = 20;
+
+function rememberLink<T>(key: string, load: () => Promise<T>): Promise<T> {
+  const cached = links.get(key);
+  if (cached) return cached as Promise<T>;
+  const request = load();
+  request.catch(() => links.delete(key));
+  links.set(key, request);
+  if (links.size > MAX_LINKS) links.delete(links.keys().next().value as string);
+  return request;
+}
+
+/** The song of a pasted song link. */
+export const getSong = (id: string) =>
+  rememberLink(`song:${id}`, () => linkGet<Track>(`/api/song/${id}`));
 
 let charts: Promise<Charts> | undefined;
 

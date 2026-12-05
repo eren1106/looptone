@@ -1,14 +1,24 @@
-import type { ArtistSummary, SearchResults, Track, VideoId } from "@looptone/core";
+import {
+  type ArtistSummary,
+  parseYoutubeLink,
+  problemText,
+  type SearchResults,
+  type Track,
+  type VideoId,
+  type YoutubeLink,
+} from "@looptone/core";
 import { type KeyboardEvent, useEffect, useRef } from "react";
-import { search } from "../api";
+import { getSong, linkProblem, search } from "../api";
 import { Cover } from "../components/Cover";
 import { CloseIcon, SearchIcon } from "../components/Icons";
+import { LinkNote } from "../components/LinkNote";
 import { PlayButton } from "../components/PlayButton";
 import { TrackList } from "../components/TrackList";
 import { artistNames } from "../format";
 import type { PlayerAction } from "../player/player";
 import type { Notify } from "../player/usePlayer";
 import type { Route } from "../route";
+import { useLoad } from "../useLoad";
 import { useSearchResults } from "../useSearchResults";
 import { enterAction, SONGS_SHOWN } from "./enter";
 
@@ -32,7 +42,10 @@ export function SearchScreen(props: Props) {
   const { query, onQuery, focus, nowPlaying, dispatch, onNavigate, notify } = props;
   const input = useRef<HTMLInputElement>(null);
   const trimmed = query.trim();
-  const { results, failed } = useSearchResults(trimmed);
+  const parsed = parseYoutubeLink(trimmed);
+  // Playlist links are searched as text until they can be imported.
+  const link = parsed?.kind === "playlist" ? null : parsed;
+  const { results, failed } = useSearchResults(link ? "" : trimmed);
   const fresh = results?.query === trimmed;
   const songs = results?.data.songs.slice(0, SONGS_SHOWN) ?? [];
   const artists = results?.data.artists.slice(0, ARTISTS_SHOWN) ?? [];
@@ -54,12 +67,15 @@ export function SearchScreen(props: Props) {
 
   /** Enter and Shift+Enter. Waits for the results when Enter comes before they arrive. */
   const act = async (shift: boolean) => {
-    if (!trimmed) return;
+    if (!trimmed || link?.kind === "refused") return;
     let data: SearchResults;
     try {
-      data = await search(trimmed);
-    } catch {
-      notify(SEARCH_FAILED, "error");
+      data =
+        link?.kind === "song"
+          ? { songs: [await getSong(link.videoId)], artists: [] }
+          : await search(trimmed);
+    } catch (e) {
+      notify(link ? problemText(linkProblem(e)) : SEARCH_FAILED, "error");
       return;
     }
     const enter = enterAction(data, shift, nowPlaying !== null);
@@ -94,7 +110,7 @@ export function SearchScreen(props: Props) {
           autoComplete="off"
           spellCheck={false}
           enterKeyHint="go"
-          placeholder="What do you want to play?"
+          placeholder="What do you want to play? Or paste a YouTube link"
           aria-keyshortcuts="Control+K"
           value={query}
           onChange={(e) => onQuery(e.target.value)}
@@ -117,6 +133,14 @@ export function SearchScreen(props: Props) {
 
       {!trimmed ? (
         <p className="muted">Find a song, then press Enter to play it.</p>
+      ) : link?.kind === "refused" ? (
+        <LinkNote problem={link.reason} />
+      ) : link?.kind === "song" ? (
+        <SongFromLink
+          link={link}
+          nowPlaying={nowPlaying}
+          onPlay={(track) => playList([track], 0)}
+        />
       ) : failed && !fresh ? (
         <p className="status-title" role="alert">
           {SEARCH_FAILED}
@@ -171,11 +195,63 @@ export function SearchScreen(props: Props) {
   );
 }
 
-function TopResult({ track, onPlay }: { track: Track; onPlay: () => void }) {
+/** A pasted song link: that one song, with Play, Like and Add to playlist. */
+function SongFromLink({
+  link,
+  nowPlaying,
+  onPlay,
+}: {
+  link: Extract<YoutubeLink, { kind: "song" }>;
+  nowPlaying: VideoId | null;
+  onPlay: (track: Track) => void;
+}) {
+  const [song, retry] = useLoad(link.videoId, getSong);
+  return (
+    <div className="results">
+      {link.refused && <LinkNote problem={link.refused} />}
+      {song.status === "loading" ? (
+        <p className="muted" role="status">
+          Finding the song…
+        </p>
+      ) : song.status === "error" ? (
+        <LinkNote problem={linkProblem(song.error)} onRetry={retry} />
+      ) : (
+        <div className="results-top">
+          <TopResult
+            heading="Song from your link"
+            track={song.data}
+            onPlay={() => onPlay(song.data)}
+          />
+          <section className="section results-songs" aria-labelledby="songs-heading">
+            <h2 id="songs-heading" className="section-title">
+              Songs
+            </h2>
+            <TrackList
+              tracks={[song.data]}
+              nowPlaying={nowPlaying}
+              highlightFirst
+              onPlay={() => onPlay(song.data)}
+            />
+          </section>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function TopResult({
+  heading = "Top result",
+  track,
+  onPlay,
+}: {
+  heading?: string;
+  track: Track;
+  onPlay: () => void;
+}) {
   return (
     <section className="section results-best" aria-labelledby="top-heading">
       <h2 id="top-heading" className="section-title">
-        Top result
+        {heading}
       </h2>
       <div className="top-card">
         <Cover src={track.artworkUrl} seed={track.videoId} size={96} radius={8} />

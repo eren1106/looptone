@@ -2117,3 +2117,34 @@ p {
     font-size: 40px;
   }
 }
+
+/* Pasted links: a note on why a link cannot be used. */
+
+.link-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  max-width: 640px;
+  padding: 20px;
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.link-note > svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--text-2);
+}
+
+.link-note-text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  font-size: 14px;
+}
+
+.link-note-why {
+  font-size: 17px;
+  font-weight: 700;
+}

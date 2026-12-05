@@ -17,8 +17,7 @@ with this name (0 stars), and the npm name was free.
   hosted service.
 - No accounts and no sign-in. The library and listening history stay on the
   user's device.
-- No project folder exists yet. Ask the owner for one before you create files.
-  Suggest `C:\Users\User\Documents\Programming\<area>\looptone`.
+- The project lives in `C:\Users\User\Documents\Programming\SIDE PROJECTS\looptone`.
 
 ## Decisions already made
 

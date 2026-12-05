@@ -110,6 +110,10 @@ p {
 /* Shell */
 
 .shell {
+  /* Holds and clips absolutely placed bits (hidden labels in scrolled lists). Clip, not hidden: a
+     hidden box still scrolls when focus brings something into view, and the app slides up. */
+  position: relative;
+  overflow: clip;
   height: 100vh;
   min-height: 640px;
   padding: 8px;

@@ -1714,6 +1714,8 @@ p {
   --tools: 176px;
   display: flex;
   flex-direction: column;
+  /* The table sizes its columns by its own width: the sidebar and queue panel squeeze it. */
+  container-type: inline-size;
 }
 
 .song-grid {
@@ -1726,6 +1728,29 @@ p {
 
 .songs-compact .song-grid {
   grid-template-columns: 40px minmax(0, 1fr) 56px var(--tools);
+}
+
+/* After the base column rules, so that these win. */
+@container (max-width: 640px) {
+  .song-added {
+    display: none;
+  }
+
+  .song-grid,
+  .songs-compact .song-grid {
+    grid-template-columns: 40px minmax(0, 1fr) 56px var(--tools);
+  }
+}
+
+@container (max-width: 440px) {
+  .song-time {
+    display: none;
+  }
+
+  .song-grid,
+  .songs-compact .song-grid {
+    grid-template-columns: 32px minmax(0, 1fr) var(--tools);
+  }
 }
 
 .song-head {

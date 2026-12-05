@@ -1,0 +1,287 @@
+import {
+  current,
+  isLocalId,
+  lengthMatches,
+  otherUploads,
+  swapQuery,
+  type Track,
+  type TrackKind,
+  versionWords,
+} from "@looptone/core";
+import { type CSSProperties, useEffect, useRef, useState } from "react";
+import { search } from "../api";
+import { Cover } from "../components/Cover";
+import { DownloadButton } from "../components/DownloadButton";
+import { CheckIcon } from "../components/Icons";
+import { LikeButton } from "../components/LikeButton";
+import { artistNames, formatDuration } from "../format";
+import { useAudioState } from "../player/useAudioState";
+import type { Player } from "../player/usePlayer";
+import { useLoad } from "../useLoad";
+import { LyricsPanel } from "./LyricsPanel";
+import "./nowPlaying.css";
+
+type Props = { player: Player; onClose: () => void };
+
+/** The full-window view of the song that plays: big cover, its upload, and its lyrics. */
+export function NowPlaying({ player, onClose }: Props) {
+  const track = current(player.state.queue);
+  const now = useAudioState(player.audio);
+  const tint = useCoverTint(track?.artworkUrl ?? "");
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !e.defaultPrevented) onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  if (!track) return null;
+  return (
+    <section
+      className="np"
+      aria-label="Now playing"
+      style={tint ? ({ "--np-tint": tint } as CSSProperties) : undefined}
+    >
+      <button type="button" className="icon-btn np-close" aria-label="Close" onClick={onClose}>
+        <ChevronDownIcon size={24} />
+      </button>
+      <div className="np-body">
+        <div className="np-song">
+          <Cover src={track.artworkUrl} seed={track.id} radius={12} />
+          <div className="np-head">
+            <div className="np-titles">
+              <h1>{track.title}</h1>
+              <span>{artistNames(track)}</span>
+            </div>
+            <span className="np-tools">
+              <LikeButton track={track} />
+              <DownloadButton track={track} />
+            </span>
+          </div>
+          {!isLocalId(track.id) && (
+            <UploadPicker
+              key={track.id}
+              track={track}
+              onPick={(upload) => playUpload(player, upload)}
+            />
+          )}
+        </div>
+        <section className="np-lyrics" aria-label="Lyrics">
+          <LyricsPanel
+            key={track.id}
+            trackId={track.id}
+            positionMs={now.currentMs}
+            onSeek={(ms) => {
+              player.audio.currentTime = ms / 1000;
+            }}
+          />
+        </section>
+      </div>
+    </section>
+  );
+}
+
+const KIND_NAME: Record<TrackKind, string> = {
+  "official-audio": "Official audio",
+  "official-lyric-video": "Official lyric video",
+  "fan-lyric-video": "Lyric video",
+  "music-video": "Music video",
+  live: "Live version",
+  "local-file": "Local file",
+};
+
+/** What the chip calls an upload: "Official audio", or the version it is ("Live version"). */
+function uploadName(t: Track): string {
+  const version = versionWords(t.title)[0];
+  if (!version || t.kind !== "official-audio") return KIND_NAME[t.kind];
+  return `${version[0]?.toUpperCase()}${version.slice(1)} version`;
+}
+
+/** How an upload compares with the one that plays. */
+function uploadNote(t: Track, playing: Track): string {
+  const length = formatDuration(t.durationMs);
+  if (t === playing) return `Playing now · ${length}`;
+  if (lengthMatches(t.durationMs, playing.durationMs)) return `Same length · ${length}`;
+  return `${t.durationMs > playing.durationMs ? "Longer" : "Shorter"} · ${length}`;
+}
+
+/** The upload chip, and the list of the song's other uploads it opens. */
+function UploadPicker({ track, onPick }: { track: Track; onPick: (upload: Track) => void }) {
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: PointerEvent) => {
+      if (!box.current?.contains(e.target as Node)) setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      e.preventDefault();
+      setOpen(false);
+    };
+    document.addEventListener("pointerdown", onDown);
+    window.addEventListener("keydown", onKey, true);
+    return () => {
+      document.removeEventListener("pointerdown", onDown);
+      window.removeEventListener("keydown", onKey, true);
+    };
+  }, [open]);
+
+  return (
+    <div className="np-upload" ref={box}>
+      <button
+        type="button"
+        className="np-chip"
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        onClick={() => setOpen((o) => !o)}
+      >
+        <span className="np-chip-label">Playing</span>
+        <span>{uploadName(track)}</span>
+        <ChevronDownIcon size={16} />
+      </button>
+      {open && (
+        <UploadList
+          track={track}
+          onPick={(upload) => {
+            setOpen(false);
+            if (upload !== track) onPick(upload);
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+function UploadList({ track, onPick }: { track: Track; onPick: (upload: Track) => void }) {
+  const [load, retry] = useLoad(swapQuery(track), search);
+  const others = load.status === "ready" ? otherUploads(track, load.data.songs) : [];
+  return (
+    <div className="np-menu" role="listbox" aria-label="Choose an upload">
+      {[track, ...others].map((t) => (
+        <button
+          key={t.id}
+          type="button"
+          role="option"
+          aria-selected={t === track}
+          className="np-option"
+          onClick={() => onPick(t)}
+        >
+          <span className="np-option-text">
+            <span className="np-option-name">{uploadName(t)}</span>
+            <span className="np-option-note ellipsis">
+              {uploadNote(t, track)}
+              {t.album && t !== track ? ` · ${t.album.name}` : ""}
+            </span>
+          </span>
+          {t === track && <CheckIcon />}
+        </button>
+      ))}
+      {load.status === "loading" && <p className="np-menu-note">Looking for other uploads…</p>}
+      {load.status === "error" && (
+        <p className="np-menu-note">
+          Couldn't search YouTube.{" "}
+          <button type="button" className="np-menu-retry" onClick={retry}>
+            Try again
+          </button>
+        </p>
+      )}
+      {load.status === "ready" && others.length === 0 && (
+        <p className="np-menu-note">No other uploads of this song.</p>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Play `upload` in place of the song that plays, at the same spot in the queue. The player has no
+ * action to swap one entry, so the queue is played again from the same songs: what plays next
+ * stays, and autoplay's suggestions stay suggestions. Under shuffle the songs already played are
+ * left out, so they do not come round again.
+ */
+function playUpload(player: Player, upload: Track): void {
+  const { queue, suggested } = player.state;
+  const playing = current(queue);
+  if (!playing) return;
+  const from = queue.shuffle ? queue.position : 0;
+  const order = queue.order.slice(from).flatMap((i) => queue.items[i] ?? []);
+  const at = queue.position - from;
+  const ahead = order.slice(at + 1);
+  const tracks = [...order.slice(0, at), upload, ...ahead.filter((t) => !suggested.has(t))];
+  // The same recording at another upload picks up where the song is; another version starts over.
+  const fromMs = lengthMatches(upload.durationMs, playing.durationMs)
+    ? player.audio.currentTime * 1000
+    : 0;
+  player.dispatch({ type: "playNow", tracks, start: at, fromMs });
+  const stillSuggested = ahead.filter((t) => suggested.has(t));
+  if (stillSuggested.length > 0) player.dispatch({ type: "suggestions", tracks: stillSuggested });
+}
+
+/** A dark tint of the cover's main colour, or null until it is known or when it can't be read. */
+function useCoverTint(src: string): string | null {
+  const [tint, setTint] = useState<{ src: string; color: string } | null>(null);
+  useEffect(() => {
+    if (!src) return;
+    const img = new Image();
+    // Reading pixels needs CORS. Artwork served without it leaves the plain background.
+    img.crossOrigin = "anonymous";
+    img.referrerPolicy = "no-referrer";
+    img.onload = () => {
+      const color = averageColor(img);
+      if (color) setTint({ src, color });
+    };
+    img.src = src;
+    return () => {
+      img.onload = null;
+    };
+  }, [src]);
+  return tint?.src === src ? tint.color : null;
+}
+
+function averageColor(img: HTMLImageElement): string | null {
+  const size = 16;
+  const canvas = document.createElement("canvas");
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return null;
+  ctx.drawImage(img, 0, 0, size, size);
+  let data: Uint8ClampedArray;
+  try {
+    data = ctx.getImageData(0, 0, size, size).data;
+  } catch {
+    return null;
+  }
+  let r = 0;
+  let g = 0;
+  let b = 0;
+  for (let i = 0; i < data.length; i += 4) {
+    r += data[i] ?? 0;
+    g += data[i + 1] ?? 0;
+    b += data[i + 2] ?? 0;
+  }
+  const n = data.length / 4;
+  const [h, s] = hueAndSaturation(r / n / 255, g / n / 255, b / n / 255);
+  return `${Math.round(h)} ${Math.round(Math.min(s, 0.5) * 100)}%`;
+}
+
+/** HSL hue in degrees and saturation from 0 to 1. */
+function hueAndSaturation(r: number, g: number, b: number): [number, number] {
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const d = max - min;
+  if (d === 0) return [0, 0];
+  const l = (max + min) / 2;
+  const s = d / (1 - Math.abs(2 * l - 1));
+  const h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return [(h * 60 + 360) % 360, s];
+}
+
+const ChevronDownIcon = ({ size }: { size: number }) => (
+  <svg className="ic" viewBox="0 0 24 24" width={size} height={size} aria-hidden="true">
+    <path d="m6 9 6 6 6-6" />
+  </svg>
+);

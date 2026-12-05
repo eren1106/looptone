@@ -25,9 +25,23 @@ const REPEAT_LABEL: Record<Repeat, string> = {
   one: "Repeat: this song",
 };
 
-type Props = { player: Player; queueOpen: boolean; onToggleQueue: () => void };
+type Props = {
+  player: Player;
+  queueOpen: boolean;
+  onToggleQueue: () => void;
+  /** Now Playing, with the lyrics, is open. */
+  lyricsOpen: boolean;
+  onToggleLyrics: () => void;
+};
 
-export function PlayerBar({ player, queueOpen, onToggleQueue }: Props) {
+const LyricsIcon = () => (
+  <svg className="ic" viewBox="0 0 24 24" width={20} height={20} aria-hidden="true">
+    <path d="M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3z" />
+    <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
+  </svg>
+);
+
+export function PlayerBar({ player, queueOpen, onToggleQueue, lyricsOpen, onToggleLyrics }: Props) {
   const { state, dispatch, audio, togglePlay, previous } = player;
   const track = current(state.queue);
   const now = useAudioState(audio);
@@ -139,6 +153,17 @@ export function PlayerBar({ player, queueOpen, onToggleQueue }: Props) {
       </div>
 
       <div className="player-side">
+        <button
+          type="button"
+          className="icon-btn"
+          aria-label="Lyrics"
+          aria-pressed={lyricsOpen}
+          title={lyricsOpen ? "Close lyrics" : "Lyrics"}
+          disabled={!track}
+          onClick={onToggleLyrics}
+        >
+          <LyricsIcon />
+        </button>
         <button
           type="button"
           className="icon-btn"

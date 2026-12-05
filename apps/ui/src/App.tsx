@@ -16,6 +16,7 @@ import { HomeScreen } from "./screens/Home";
 import { LibraryScreen } from "./screens/Library";
 import { LikedScreen } from "./screens/Liked";
 import { LocalFilesScreen } from "./screens/LocalFiles";
+import { NowPlaying } from "./screens/NowPlaying";
 import { PlaylistScreen } from "./screens/Playlist";
 import { type FocusRequest, SearchScreen } from "./screens/Search";
 import { Welcome } from "./screens/Welcome";
@@ -28,6 +29,10 @@ export function App() {
   const player = usePlayer(notify);
   const nowPlaying = current(player.state.queue)?.id ?? null;
   const [queueOpen, setQueueOpen] = useState(true);
+  /** Now Playing covers the screens until it is closed or the user goes to another screen. */
+  const [lyricsOpen, setLyricsOpen] = useState(false);
+  const showNowPlaying = lyricsOpen && nowPlaying !== null;
+  const closeNowPlaying = useCallback(() => setLyricsOpen(false), []);
 
   /** A song has played on this device, ever. Until then the first-launch screen shows. */
   const [started, setStarted] = useState(hasStarted);
@@ -46,6 +51,7 @@ export function App() {
   const main = useRef<HTMLElement>(null);
   const go = useCallback((next: (history: Route[]) => Route[]) => {
     setHistory(next);
+    setLyricsOpen(false);
     main.current?.scrollTo(0, 0);
   }, []);
   const navigation = useMemo<Navigation>(
@@ -68,6 +74,7 @@ export function App() {
   const openSearch = useCallback((selectAll: boolean) => {
     setHistory((h) => (h.at(-1)?.name === "search" ? h : [...h, { name: "search" }]));
     setSearchFocus({ selectAll });
+    setLyricsOpen(false);
     main.current?.scrollTo(0, 0);
   }, []);
   useEffect(() => {
@@ -162,27 +169,32 @@ export function App() {
       <DownloadsProvider notify={notify}>
         <NavigationContext.Provider value={navigation}>
           <div className="shell">
-            <div className="shell-body">
-              <Sidebar route={route} onNavigate={(to) => go(() => [to])} />
-              <main ref={main} className="main panel scroll">
-                {history.length > 1 && (
-                  <button
-                    type="button"
-                    className="back-btn"
-                    onClick={() => go((h) => h.slice(0, -1))}
-                  >
-                    <BackIcon />
-                    Back
-                  </button>
-                )}
-                {screen()}
-              </main>
-              {queueOpen && <QueuePanel player={player} onClose={() => setQueueOpen(false)} />}
+            <div className="np-stage">
+              <div className="shell-body" inert={showNowPlaying}>
+                <Sidebar route={route} onNavigate={(to) => go(() => [to])} />
+                <main ref={main} className="main panel scroll">
+                  {history.length > 1 && (
+                    <button
+                      type="button"
+                      className="back-btn"
+                      onClick={() => go((h) => h.slice(0, -1))}
+                    >
+                      <BackIcon />
+                      Back
+                    </button>
+                  )}
+                  {screen()}
+                </main>
+                {queueOpen && <QueuePanel player={player} onClose={() => setQueueOpen(false)} />}
+              </div>
+              {showNowPlaying && <NowPlaying player={player} onClose={closeNowPlaying} />}
             </div>
             <PlayerBar
               player={player}
               queueOpen={queueOpen}
               onToggleQueue={() => setQueueOpen((open) => !open)}
+              lyricsOpen={showNowPlaying}
+              onToggleLyrics={() => setLyricsOpen((open) => !open)}
             />
             <Toast message={toast} onDismiss={dismissToast} />
           </div>

@@ -1,0 +1,311 @@
+/* Now Playing: the full-window view above the player bar. --np-tint is the cover's hue and
+   saturation ("210 40%"), set from the artwork once it is read. */
+
+/* Holds the app's screens and Now Playing on top of them, so a screen keeps its scroll and state. */
+.np-stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+
+.np {
+  --np-tint: 0 8%;
+  position: absolute;
+  inset: 0;
+  border-radius: 12px;
+  overflow: auto;
+  background: linear-gradient(180deg, hsl(var(--np-tint) 17%) 0%, hsl(var(--np-tint) 8%) 100%);
+}
+
+.np-close {
+  position: absolute;
+  top: 16px;
+  left: 16px;
+  z-index: 1;
+}
+
+.np-body {
+  min-height: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 72px;
+  padding: 64px 64px 32px;
+}
+
+.np-song {
+  flex: 0 1 420px;
+  min-width: 260px;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.np-song > .cover {
+  box-shadow: 0 24px 64px rgb(0 0 0 / 45%);
+}
+
+.np-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.np-titles {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.np-titles h1 {
+  font-size: 32px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+}
+
+.np-titles span {
+  font-size: 18px;
+  color: var(--text-2);
+}
+
+.np-tools {
+  display: flex;
+  flex: none;
+  gap: 4px;
+}
+
+.np-upload {
+  position: relative;
+  align-self: flex-start;
+}
+
+.np-chip {
+  height: 36px;
+  padding: 0 12px 0 14px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 8%);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  transition: background 0.15s;
+}
+
+.np-chip:hover {
+  background: rgb(255 255 255 / 14%);
+}
+
+.np-chip-label {
+  color: var(--text-2);
+}
+
+.np-menu {
+  position: absolute;
+  left: 0;
+  top: 44px;
+  z-index: 2;
+  width: 320px;
+  padding: 6px;
+  border-radius: 10px;
+  background: var(--surface);
+  box-shadow: 0 16px 40px rgb(0 0 0 / 50%);
+}
+
+.np-option {
+  width: 100%;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 6px;
+  text-align: left;
+  transition: background 0.15s;
+}
+
+.np-option:hover {
+  background: var(--hover);
+}
+
+.np-option > svg {
+  color: var(--pink);
+}
+
+.np-option-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.np-option-name {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.np-option-note {
+  font-size: 12px;
+  color: var(--text-2);
+}
+
+.np-menu-note {
+  padding: 10px 12px;
+  font-size: 13px;
+  color: var(--text-2);
+}
+
+.np-menu-retry {
+  color: var(--text);
+  font-weight: 600;
+  text-decoration: underline;
+}
+
+.np-lyrics {
+  flex: 1 1 480px;
+  max-width: 640px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.np-synced {
+  position: relative;
+  max-height: min(520px, 60vh);
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  scrollbar-width: none;
+  mask-image: linear-gradient(transparent, #000 12%, #000 88%, transparent);
+}
+
+.np-line {
+  padding: 6px 0;
+  text-align: left;
+  font-size: 28px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  line-height: 1.25;
+  color: #a8a0a0;
+  transition:
+    color 0.25s,
+    font-size 0.25s;
+}
+
+.np-line:first-child {
+  margin-top: 25%;
+}
+
+.np-line:last-child {
+  margin-bottom: 25%;
+}
+
+.np-line.np-past {
+  color: #6f6868;
+}
+
+.np-line.np-now {
+  font-size: 36px;
+  color: var(--text);
+}
+
+.np-line:hover {
+  color: var(--text);
+}
+
+.np-note {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 8%);
+  font-size: 13px;
+  font-weight: 600;
+  color: #dcd5d5;
+}
+
+.np-plain {
+  margin-top: 14px;
+  max-height: min(500px, 55vh);
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.np-plain p {
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.35;
+  color: #e6e0e0;
+}
+
+.np-credit {
+  margin-top: 20px;
+  font-size: 12px;
+  color: var(--text-3);
+}
+
+.np-finding {
+  font-size: 18px;
+  color: var(--text-2);
+}
+
+.np-message {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 24px 0;
+}
+
+.np-message-icon {
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 8%);
+  display: grid;
+  place-items: center;
+  color: var(--pink);
+}
+
+.np-message h2 {
+  font-size: 36px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  line-height: 1.15;
+}
+
+.np-message p {
+  max-width: 440px;
+  font-size: 18px;
+  line-height: 1.5;
+  color: var(--text-2);
+}
+
+@media (max-width: 900px) {
+  .np-body {
+    gap: 40px;
+    padding: 64px 24px 24px;
+  }
+
+  .np-line {
+    font-size: 22px;
+  }
+
+  .np-line.np-now {
+    font-size: 28px;
+  }
+}

@@ -1,9 +1,9 @@
 import { current } from "@looptone/core";
-import { useState } from "react";
+import { getLastPlay } from "../api";
 import { artistNames, formatDuration, formatTime } from "../format";
 import { useAudioState } from "../player/useAudioState";
 import type { Player } from "../player/usePlayer";
-import { loadLastPlayed } from "../storage";
+import { useLoad } from "../useLoad";
 import { Cover } from "./Cover";
 import { PlayButton } from "./PlayButton";
 
@@ -11,14 +11,15 @@ import { PlayButton } from "./PlayButton";
 const NEAR_END_MS = 5000;
 
 /**
- * The song playing now, or else the last song from an earlier visit, at the point it stopped.
- * Shows nothing on a fresh install.
+ * The song playing now, or else the last song played, at the point it stopped. The server keeps
+ * that point, so it survives a restart. Shows nothing on a fresh install.
  */
 export function ResumeCard({ player }: { player: Player }) {
   const { state, dispatch, audio, togglePlay } = player;
   const live = current(state.queue);
   const now = useAudioState(audio);
-  const [saved] = useState(loadLastPlayed);
+  const [last] = useLoad("last-play", getLastPlay);
+  const saved = last.status === "ready" ? last.data : null;
   const track = live ?? saved?.track;
   if (!track) return null;
 

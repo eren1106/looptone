@@ -1,14 +1,11 @@
-// What the UI keeps in localStorage. Stored values can be missing, old or hand-edited,
-// so every read checks the shape and falls back.
-import { parseVideoId, type Track } from "@looptone/core";
+// What the UI keeps in localStorage: this device's preferences. The library and the resume
+// position live on the server. Stored values can be missing, old or hand-edited, so every read
+// checks the shape and falls back.
 
 const KEY = {
   started: "looptone.started",
-  lastPlayed: "looptone.lastPlayed",
   volume: "looptone.volume",
 } as const;
-
-export type LastPlayed = { track: Track; positionMs: number };
 
 function read(key: string): unknown {
   try {
@@ -29,20 +26,6 @@ function write(key: string, value: unknown): void {
 /** True once the first song has played. Until then the app shows the first-launch screen. */
 export const hasStarted = (): boolean => read(KEY.started) === true;
 export const markStarted = (): void => write(KEY.started, true);
-
-export function loadLastPlayed(): LastPlayed | null {
-  const value = read(KEY.lastPlayed) as Partial<LastPlayed> | null;
-  const track = value?.track;
-  const valid =
-    typeof track?.videoId === "string" &&
-    parseVideoId(track.videoId) !== null &&
-    typeof track.title === "string" &&
-    Array.isArray(track.artists) &&
-    typeof value?.positionMs === "number";
-  return valid ? (value as LastPlayed) : null;
-}
-
-export const saveLastPlayed = (value: LastPlayed): void => write(KEY.lastPlayed, value);
 
 export function loadVolume(): number {
   const value = read(KEY.volume);

@@ -1,7 +1,8 @@
 import { current, needsAutoplay, type Track, upcoming, type VideoId } from "@looptone/core";
 import { type Dispatch, useCallback, useEffect, useReducer, useRef, useState } from "react";
-import { getUpNext, prefetch, streamUrl } from "../api";
-import { loadVolume, saveLastPlayed, saveVolume } from "../storage";
+import { getUpNext, prefetch, putPlay, streamUrl } from "../api";
+import { loadVolume, saveVolume } from "../storage";
+import { finished, heard, type Listen, newListenId, seeked, startListen, toReport } from "./listen";
 import { initialPlayer, type PlayerAction, type PlayerState, playerReducer } from "./player";
 
 export type Notify = (text: string, tone?: "info" | "error") => void;
@@ -15,8 +16,8 @@ export type Player = {
   previous: () => void;
 };
 
-/** How often the playing position is saved for the resume card. */
-const SAVE_EVERY_MS = 5000;
+/** How often the listen is reported while a song plays: the resume card's position and history. */
+const REPORT_EVERY_MS = 5000;
 
 export function usePlayer(notify: Notify): Player {
   const [audio] = useState(() => {
@@ -29,6 +30,20 @@ export function usePlayer(notify: Notify): Player {
   /** The track whose stream is in `audio.src`. */
   const loaded = useRef<Track | null>(null);
   const track = current(state.queue);
+
+  /** The listen to the current song. A new one starts with every cue to start a song. */
+  const listen = useRef<Listen | null>(null);
+  const reported = useRef({ json: "", at: 0 });
+  const report = useCallback((keepalive = false) => {
+    const now = listen.current;
+    const play = now && toReport(now);
+    reported.current.at = Date.now();
+    if (!now || !play) return;
+    const json = JSON.stringify([now.id, play]);
+    if (json === reported.current.json) return;
+    reported.current.json = json;
+    putPlay(now.id, play, keepalive);
+  }, []);
 
   const playAudio = useCallback(() => {
     audio.play().catch((e: unknown) => {
@@ -43,28 +58,35 @@ export function usePlayer(notify: Notify): Player {
     const cue = state.cue;
     if (cue.seq === applied.current) return;
     applied.current = cue.seq;
+    // The song that was current stopped being current: its listen is final.
+    report();
     if (cue.kind === "stop") {
       audio.pause();
       return;
     }
+    listen.current = startListen(newListenId(), cue.track, Date.now(), cue.fromMs);
     if (loaded.current !== cue.track || audio.error) {
       loaded.current = cue.track;
       audio.src = streamUrl(cue.track.videoId);
     }
     audio.currentTime = cue.fromMs / 1000;
-    saveLastPlayed({ track: cue.track, positionMs: cue.fromMs });
     playAudio();
-  }, [audio, state.cue, playAudio]);
+  }, [audio, state.cue, playAudio, report]);
 
   useEffect(() => {
-    let savedAt = 0;
-    const save = () => {
-      savedAt = Date.now();
-      if (loaded.current)
-        saveLastPlayed({ track: loaded.current, positionMs: audio.currentTime * 1000 });
+    const positionMs = () => audio.currentTime * 1000;
+    const update = (change: (l: Listen) => Listen) => {
+      if (listen.current) listen.current = change(listen.current);
     };
     const handlers: [string, () => void][] = [
-      ["ended", () => dispatch({ type: "ended" })],
+      [
+        "ended",
+        () => {
+          update((l) => finished(l, Number.isFinite(audio.duration) ? audio.duration * 1000 : 0));
+          report();
+          dispatch({ type: "ended" });
+        },
+      ],
       ["playing", () => dispatch({ type: "playing" })],
       [
         "error",
@@ -73,20 +95,26 @@ export function usePlayer(notify: Notify): Player {
             dispatch({ type: "streamFailed", track: loaded.current });
         },
       ],
-      ["pause", save],
+      ["pause", () => report()],
+      ["seeking", () => update((l) => seeked(l, positionMs()))],
       [
         "timeupdate",
         () => {
-          if (Date.now() - savedAt >= SAVE_EVERY_MS) save();
+          if (audio.paused) return;
+          update((l) => heard(l, positionMs()));
+          if (Date.now() - reported.current.at >= REPORT_EVERY_MS) report();
         },
       ],
       ["volumechange", () => saveVolume(audio.volume)],
     ];
+    const onHide = () => report(true);
     for (const [name, handler] of handlers) audio.addEventListener(name, handler);
+    window.addEventListener("pagehide", onHide);
     return () => {
       for (const [name, handler] of handlers) audio.removeEventListener(name, handler);
+      window.removeEventListener("pagehide", onHide);
     };
-  }, [audio]);
+  }, [audio, report]);
 
   useEffect(() => {
     if (state.error) notify(state.error.text, "error");

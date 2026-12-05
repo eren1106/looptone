@@ -1,10 +1,21 @@
-import type { Album, Artist, Charts, SearchResults, Track, VideoId } from "@looptone/core";
+import type {
+  Album,
+  Artist,
+  Charts,
+  LastPlay,
+  PlayReport,
+  SearchResults,
+  Track,
+  VideoId,
+} from "@looptone/core";
 
 async function get<T>(path: string): Promise<T> {
   const res = await fetch(path);
   if (!res.ok) throw new Error(`${path} answered ${res.status}`);
   return (await res.json()) as T;
 }
+
+const JSON_HEADERS = { "content-type": "application/json" };
 
 /** Recent searches, so that Enter reuses the request the debounced search already sent. */
 const searches = new Map<string, Promise<SearchResults>>();
@@ -39,7 +50,24 @@ export const streamUrl = (id: VideoId) => `/stream/${id}`;
 export function prefetch(ids: readonly VideoId[]): void {
   fetch("/api/prefetch", {
     method: "POST",
-    headers: { "content-type": "application/json" },
+    headers: JSON_HEADERS,
     body: JSON.stringify({ ids }),
   }).catch(() => {});
 }
+
+/**
+ * Report a listen. Fire and forget: the same listen is reported again as it goes on, and the
+ * server keeps the latest, so a lost report is made up by the next. `keepalive` lets the last
+ * report out while the page closes.
+ */
+export function putPlay(id: string, report: PlayReport, keepalive = false): void {
+  fetch(`/api/plays/${id}`, {
+    method: "PUT",
+    headers: JSON_HEADERS,
+    body: JSON.stringify(report),
+    keepalive,
+  }).catch(() => {});
+}
+
+export const getLastPlay = () => get<LastPlay | null>("/api/plays/last");
+export const getRecent = (limit: number) => get<Track[]>(`/api/recent?limit=${limit}`);

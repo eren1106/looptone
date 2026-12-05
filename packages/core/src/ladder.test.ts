@@ -3,9 +3,9 @@ import {
   lengthMatches,
   mergeDuplicates,
   pickOfficialAudio,
-  rejectedWords,
   songKey,
   swapQuery,
+  versionWords,
 } from "./ladder";
 import type { Track, VideoId } from "./types";
 
@@ -37,21 +37,26 @@ describe("lengthMatches", () => {
   });
 });
 
-describe("rejectedWords", () => {
-  test("finds each word of an altered version, whatever the case and punctuation", () => {
-    expect(rejectedWords("Mock Song (Sped-Up)")).toEqual(["sped up"]);
-    expect(rejectedWords("MOCK SONG [SLOWED + REVERB]")).toEqual(["slowed", "reverb"]);
-    expect(rejectedWords("Mock Song - Nightcore")).toEqual(["nightcore"]);
-    expect(rejectedWords("Mock Song 8D Audio")).toEqual(["8d"]);
-    expect(rejectedWords("Mock Song (Acoustic Cover)")).toEqual(["cover"]);
-    expect(rejectedWords("Mock Song | Karaoke Version")).toEqual(["karaoke"]);
-    expect(rejectedWords("Mock Song (Instrumental)")).toEqual(["instrumental"]);
+describe("versionWords", () => {
+  test("finds each word of an altered version or another recording, whatever the case", () => {
+    expect(versionWords("Mock Song (Sped-Up)")).toEqual(["sped up"]);
+    expect(versionWords("MOCK SONG [SLOWED + REVERB]")).toEqual(["slowed", "reverb"]);
+    expect(versionWords("Mock Song - Nightcore")).toEqual(["nightcore"]);
+    expect(versionWords("Mock Song 8D Audio")).toEqual(["8d"]);
+    expect(versionWords("Mock Song (Acoustic Cover)")).toEqual(["cover", "acoustic"]);
+    expect(versionWords("Mock Song (Live at Mock Hall / 2001)")).toEqual(["live"]);
+    expect(versionWords("Mock Song - Mock DJ Remix")).toEqual(["remix"]);
+    expect(versionWords("Mock Song (Demo) [Unplugged]")).toEqual(["demo", "unplugged"]);
+    expect(versionWords("Mock Song (Alternate Version)")).toEqual(["alternate"]);
+    expect(versionWords("Mock Song | Karaoke Version")).toEqual(["karaoke"]);
+    expect(versionWords("Mock Song (Instrumental)")).toEqual(["instrumental"]);
   });
 
   test("matches whole words only", () => {
-    expect(rejectedWords("Discovery")).toEqual([]);
-    expect(rejectedWords("Recovered Reverberation")).toEqual([]);
-    expect(rejectedWords("Mock Song")).toEqual([]);
+    expect(versionWords("Discovery")).toEqual([]);
+    expect(versionWords("Recovered Reverberation")).toEqual([]);
+    expect(versionWords("Alive and Delivered")).toEqual([]);
+    expect(versionWords("Mock Song")).toEqual([]);
   });
 });
 
@@ -150,6 +155,17 @@ describe("pickOfficialAudio", () => {
     const slowedEntry = video({ title: "Mock Song (Slowed)" });
     const slowed = track({ title: "Mock Song (Slowed)" });
     expect(pickOfficialAudio(slowedEntry, [slowed])).toBe(slowed);
+  });
+
+  test("never swaps one recording for another", () => {
+    const live = video({ title: "Mock Song (Live at Mock Hall / 2001)" });
+    const otherLive = track({ title: "Mock Song (Live in Mock City / 1995)" });
+    const studio = track({ title: "Mock Song" });
+    const sameLive = track({ title: "Mock Song (Live at Mock Hall / 2001)" });
+    expect(pickOfficialAudio(live, [otherLive, studio])).toBeNull();
+    expect(pickOfficialAudio(live, [otherLive, sameLive])).toBe(sameLive);
+    expect(pickOfficialAudio(video({ title: "Mock Song" }), [otherLive])).toBeNull();
+    expect(pickOfficialAudio(video({ title: "Mock Song (Slowed)" }), [studio])).toBeNull();
   });
 
   test("skips another song by the same artist", () => {

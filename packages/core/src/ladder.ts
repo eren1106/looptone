@@ -17,6 +17,17 @@ export const REJECTED_WORDS = [
   "instrumental",
 ] as const;
 
+/** Words that mark another recording or an altered version: the rejected words, and these. */
+export const VERSION_WORDS = [
+  ...REJECTED_WORDS,
+  "live",
+  "acoustic",
+  "remix",
+  "demo",
+  "unplugged",
+  "alternate",
+] as const;
+
 /** Lowercase words separated by single spaces: case and punctuation do not count. */
 export const normalize = (text: string): string =>
   text
@@ -32,9 +43,10 @@ const hasWords = (text: string, words: string) => !!words && ` ${text} `.include
 export const lengthMatches = (a: number, b: number): boolean =>
   a > 0 && b > 0 && Math.abs(a - b) <= LENGTH_TOLERANCE_MS;
 
-export const rejectedWords = (title: string): string[] => {
+/** The version words in a title, in VERSION_WORDS order. */
+export const versionWords = (title: string): string[] => {
   const words = normalize(title);
-  return REJECTED_WORDS.filter((w) => hasWords(words, w));
+  return VERSION_WORDS.filter((w) => hasWords(words, w));
 };
 
 const artistNames = (track: Track) => track.artists.map((a) => a.name).join(" ");
@@ -66,6 +78,9 @@ export function mergeDuplicates<T>(
 const bareTitle = (title: string): string =>
   (title.replace(/[([【][^)\]】]*[)\]】]/g, " ").split("|")[0] ?? "").replace(/\s+/g, " ").trim();
 
+/** A song's title without brackets or a " - Remastered" style ending. */
+const coreTitle = (title: string): string => bareTitle(title).split(" - ")[0] ?? "";
+
 /** An artist as YouTube names a channel: "Mock Artist - Topic" and "MockArtistVEVO" are "Mock Artist". */
 const bareArtist = (name: string): string =>
   name
@@ -83,14 +98,15 @@ export function swapQuery(entry: Track): string {
 /**
  * The official audio to play instead of `entry`, from search results, or null to keep the entry.
  * A candidate qualifies when it is official audio, its length is within ±3 s of the entry's, it
- * adds no word of an altered version, its bare title appears in the entry's artists and title, and
- * one of its artists is named there too.
+ * has the same version words (live, sped up…), its title appears in the entry's artists and title,
+ * and one of its artists is named there too. The title drops what YouTube adds in brackets, unless
+ * it names a version: then all of it must match, so one live recording never stands in for another.
  */
 export function pickOfficialAudio(entry: Track, candidates: readonly Track[]): Track | null {
   if (entry.kind === "official-audio") return null;
   const entryWords = normalize(`${artistNames(entry)} ${entry.title}`);
   const entryLetters = entryWords.replaceAll(" ", "");
-  const allowed = new Set(rejectedWords(entry.title));
+  const versions = versionWords(entry.title).join();
   const named = (c: Track) =>
     c.artists.some((a) => {
       const letters = normalize(a.name).replaceAll(" ", "");
@@ -102,8 +118,8 @@ export function pickOfficialAudio(entry: Track, candidates: readonly Track[]): T
         c.kind === "official-audio" &&
         c.videoId !== entry.videoId &&
         lengthMatches(c.durationMs, entry.durationMs) &&
-        rejectedWords(c.title).every((w) => allowed.has(w)) &&
-        hasWords(entryWords, normalize(bareTitle(c.title).split(" - ")[0] ?? "")) &&
+        versionWords(c.title).join() === versions &&
+        hasWords(entryWords, normalize(versions ? c.title : coreTitle(c.title))) &&
         named(c),
     ) ?? null
   );

@@ -1,0 +1,45 @@
+import type { Album, Artist, Charts, SearchResults, Track, VideoId } from "@looptone/core";
+
+async function get<T>(path: string): Promise<T> {
+  const res = await fetch(path);
+  if (!res.ok) throw new Error(`${path} answered ${res.status}`);
+  return (await res.json()) as T;
+}
+
+/** Recent searches, so that Enter reuses the request the debounced search already sent. */
+const searches = new Map<string, Promise<SearchResults>>();
+const MAX_SEARCHES = 50;
+
+export function search(query: string): Promise<SearchResults> {
+  const cached = searches.get(query);
+  if (cached) return cached;
+  const request = get<SearchResults>(`/api/search?q=${encodeURIComponent(query)}`);
+  request.catch(() => searches.delete(query));
+  searches.set(query, request);
+  if (searches.size > MAX_SEARCHES) searches.delete(searches.keys().next().value as string);
+  return request;
+}
+
+let charts: Promise<Charts> | undefined;
+
+export function getCharts(): Promise<Charts> {
+  charts ??= get<Charts>("/api/charts");
+  charts.catch(() => {
+    charts = undefined;
+  });
+  return charts;
+}
+
+export const getArtist = (id: string) => get<Artist>(`/api/artist/${encodeURIComponent(id)}`);
+export const getAlbum = (id: string) => get<Album>(`/api/album/${encodeURIComponent(id)}`);
+export const getUpNext = (id: VideoId) => get<Track[]>(`/api/up-next/${id}`);
+export const streamUrl = (id: VideoId) => `/stream/${id}`;
+
+/** Ask the server to get stream URLs ahead of time. Fire and forget. */
+export function prefetch(ids: readonly VideoId[]): void {
+  fetch("/api/prefetch", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ ids }),
+  }).catch(() => {});
+}

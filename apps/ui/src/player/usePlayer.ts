@@ -1,0 +1,193 @@
+import { current, needsAutoplay, type Track, upcoming, type VideoId } from "@looptone/core";
+import { type Dispatch, useCallback, useEffect, useReducer, useRef, useState } from "react";
+import { getUpNext, prefetch, streamUrl } from "../api";
+import { loadVolume, saveLastPlayed, saveVolume } from "../storage";
+import { initialPlayer, type PlayerAction, type PlayerState, playerReducer } from "./player";
+
+export type Notify = (text: string, tone?: "info" | "error") => void;
+
+export type Player = {
+  state: PlayerState;
+  dispatch: Dispatch<PlayerAction>;
+  /** Play, pause, seek and volume live here. The reducer owns only the queue. */
+  audio: HTMLAudioElement;
+  togglePlay: () => void;
+  previous: () => void;
+};
+
+/** How often the playing position is saved for the resume card. */
+const SAVE_EVERY_MS = 5000;
+
+export function usePlayer(notify: Notify): Player {
+  const [audio] = useState(() => {
+    const el = new Audio();
+    el.preload = "auto";
+    el.volume = loadVolume();
+    return el;
+  });
+  const [state, dispatch] = useReducer(playerReducer, initialPlayer);
+  /** The track whose stream is in `audio.src`. */
+  const loaded = useRef<Track | null>(null);
+  const track = current(state.queue);
+
+  const playAudio = useCallback(() => {
+    audio.play().catch((e: unknown) => {
+      if (e instanceof DOMException && e.name === "NotAllowedError")
+        notify("The browser blocked playback. Press play to start.", "error");
+    });
+  }, [audio, notify]);
+
+  // The audio element follows the cue.
+  useEffect(() => {
+    const cue = state.cue;
+    if (cue.kind === "stop") {
+      audio.pause();
+      return;
+    }
+    if (loaded.current !== cue.track || audio.error) {
+      loaded.current = cue.track;
+      audio.src = streamUrl(cue.track.videoId);
+    }
+    audio.currentTime = cue.fromMs / 1000;
+    saveLastPlayed({ track: cue.track, positionMs: cue.fromMs });
+    playAudio();
+  }, [audio, state.cue, playAudio]);
+
+  useEffect(() => {
+    let savedAt = 0;
+    const save = () => {
+      savedAt = Date.now();
+      if (loaded.current)
+        saveLastPlayed({ track: loaded.current, positionMs: audio.currentTime * 1000 });
+    };
+    const handlers: [string, () => void][] = [
+      ["ended", () => dispatch({ type: "ended" })],
+      ["playing", () => dispatch({ type: "playing" })],
+      [
+        "error",
+        () => {
+          if (loaded.current && audio.error)
+            dispatch({ type: "streamFailed", track: loaded.current });
+        },
+      ],
+      ["pause", save],
+      [
+        "timeupdate",
+        () => {
+          if (Date.now() - savedAt >= SAVE_EVERY_MS) save();
+        },
+      ],
+      ["volumechange", () => saveVolume(audio.volume)],
+    ];
+    for (const [name, handler] of handlers) audio.addEventListener(name, handler);
+    return () => {
+      for (const [name, handler] of handlers) audio.removeEventListener(name, handler);
+    };
+  }, [audio]);
+
+  useEffect(() => {
+    if (state.error) notify(state.error.text, "error");
+  }, [state.error, notify]);
+
+  // Warm up the stream URLs of the next 2 songs whenever they change.
+  const prefetched = useRef("");
+  useEffect(() => {
+    const ids = upcoming(state.queue, 2).map((t) => t.videoId);
+    const key = ids.join();
+    if (key && key !== prefetched.current) prefetch(ids);
+    prefetched.current = key;
+  }, [state.queue]);
+
+  // Fetch suggestions once per current track when the queue is about to run out.
+  const wantsSuggestions = needsAutoplay(state.queue) ? track : null;
+  const askedFor = useRef<VideoId | null>(null);
+  useEffect(() => {
+    if (!wantsSuggestions) {
+      askedFor.current = null;
+      return;
+    }
+    if (askedFor.current === wantsSuggestions.videoId) return;
+    askedFor.current = wantsSuggestions.videoId;
+    getUpNext(wantsSuggestions.videoId).then(
+      (tracks) => dispatch({ type: "suggestions", tracks }),
+      // Autoplay is extra. When it fails, the queue ends as it would with autoplay off.
+      () => {},
+    );
+  }, [wantsSuggestions]);
+
+  useMediaSession(audio, track, dispatch, playAudio);
+
+  return {
+    state,
+    dispatch,
+    audio,
+    togglePlay: () => {
+      if (!track) return;
+      if (audio.error) dispatch({ type: "jumpTo", index: state.queue.position });
+      else if (audio.paused) playAudio();
+      else audio.pause();
+    },
+    previous: () => dispatch({ type: "previous", positionMs: audio.currentTime * 1000 }),
+  };
+}
+
+/** Media keys, lock screen and system media controls. */
+function useMediaSession(
+  audio: HTMLAudioElement,
+  track: Track | null,
+  dispatch: Dispatch<PlayerAction>,
+  playAudio: () => void,
+) {
+  useEffect(() => {
+    if (!("mediaSession" in navigator)) return;
+    navigator.mediaSession.metadata = track
+      ? new MediaMetadata({
+          title: track.title,
+          artist: track.artists.map((a) => a.name).join(", "),
+          album: track.album?.name ?? "",
+          artwork: track.artworkUrl ? [{ src: track.artworkUrl }] : [],
+        })
+      : null;
+  }, [track]);
+
+  useEffect(() => {
+    if (!("mediaSession" in navigator)) return;
+    const session = navigator.mediaSession;
+    const actions: [MediaSessionAction, MediaSessionActionHandler][] = [
+      ["play", playAudio],
+      ["pause", () => audio.pause()],
+      ["previoustrack", () => dispatch({ type: "previous", positionMs: audio.currentTime * 1000 })],
+      ["nexttrack", () => dispatch({ type: "next" })],
+      [
+        "seekto",
+        ({ seekTime }) => {
+          if (seekTime !== undefined) audio.currentTime = seekTime;
+        },
+      ],
+    ];
+    const setHandler = (action: MediaSessionAction, handler: MediaSessionActionHandler | null) => {
+      try {
+        session.setActionHandler(action, handler);
+      } catch {
+        // This browser does not support the action.
+      }
+    };
+    for (const [action, handler] of actions) setHandler(action, handler);
+
+    const sync = () => {
+      session.playbackState = audio.paused ? "paused" : "playing";
+      if (!Number.isFinite(audio.duration) || audio.duration <= 0) return;
+      session.setPositionState({
+        duration: audio.duration,
+        playbackRate: audio.playbackRate,
+        position: Math.min(audio.currentTime, audio.duration),
+      });
+    };
+    const events = ["play", "pause", "durationchange", "seeked", "ratechange"];
+    for (const name of events) audio.addEventListener(name, sync);
+    return () => {
+      for (const [action] of actions) setHandler(action, null);
+      for (const name of events) audio.removeEventListener(name, sync);
+    };
+  }, [audio, dispatch, playAudio]);
+}

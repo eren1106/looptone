@@ -34,6 +34,7 @@ export function Cover({ src, seed, size, radius = 6 }: Props) {
       src={src}
       alt=""
       loading="lazy"
+      draggable={false}
       referrerPolicy="no-referrer"
       onError={() => setFailed(src)}
     />

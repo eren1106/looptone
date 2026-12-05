@@ -369,6 +369,11 @@ p {
   min-width: 0;
 }
 
+.player-tools {
+  display: flex;
+  flex: none;
+}
+
 .player-center {
   display: flex;
   flex-direction: column;
@@ -784,6 +789,11 @@ p {
 }
 
 :is(.track-item, .song-row):is(:hover, :focus-within) .row-tools > * {
+  opacity: 1;
+}
+
+/* Also always shown: the pink check of a song in a playlist, and a button whose menu is open. */
+.row-tools > :is(.in-playlist, [aria-expanded="true"]) {
   opacity: 1;
 }
 
@@ -1510,7 +1520,7 @@ p {
 /* Song table: a playlist's or Liked songs' rows */
 
 .songs {
-  --tools: 132px;
+  --tools: 176px;
   display: flex;
   flex-direction: column;
 }
@@ -1765,6 +1775,50 @@ p {
 .menu-item:hover,
 .menu-item:focus-visible {
   background: var(--line);
+}
+
+.menu-title {
+  padding: 6px 10px 8px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-2);
+}
+
+.menu-item.menu-pick {
+  min-height: 48px;
+  padding: 0 10px;
+}
+
+.menu-thumb {
+  width: 32px;
+  height: 32px;
+  flex: none;
+  border-radius: 4px;
+  background: var(--line);
+  display: grid;
+  place-items: center;
+}
+
+.menu-name {
+  flex: 1;
+  min-width: 0;
+  font-weight: 600;
+}
+
+.check-off {
+  width: 18px;
+  height: 18px;
+  margin: 1px;
+  flex: none;
+  border-radius: 50%;
+  border: 2px solid #6b6262;
+}
+
+.menu-item.menu-done {
+  justify-content: center;
+  min-height: 40px;
+  margin-top: 4px;
+  font-weight: 700;
 }
 
 .menu-danger {

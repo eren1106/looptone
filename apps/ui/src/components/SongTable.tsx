@@ -3,6 +3,7 @@ import { type DragEvent, type KeyboardEvent, useEffect, useId, useRef, useState 
 import { artistNames, formatAgo, formatDuration } from "../format";
 import { matchesSong } from "../library/find";
 import { dropIndex } from "../library/order";
+import { AddToPlaylist } from "./AddToPlaylist";
 import { Cover } from "./Cover";
 import { GripIcon, PlayIcon, RemoveIcon } from "./Icons";
 import { LikeButton } from "./LikeButton";
@@ -123,7 +124,10 @@ export function SongTable(props: Props) {
               onDrop={onDrop}
               onDragEnd={() => setDrag(null)}
               onDoubleClick={(e) => {
-                if (!(e.target instanceof Element && e.target.closest("button"))) onPlay(index);
+                // A menu opened from the row is on the page body: React still bubbles its events here.
+                const target = e.target;
+                if (!(target instanceof Element) || !e.currentTarget.contains(target)) return;
+                if (!target.closest("button")) onPlay(index);
               }}
             >
               <span className="song-num">
@@ -162,6 +166,7 @@ export function SongTable(props: Props) {
                   <PlayIcon />
                 </button>
                 <LikeButton track={track} />
+                <AddToPlaylist track={track} />
                 {onRemove && (
                   <button
                     type="button"

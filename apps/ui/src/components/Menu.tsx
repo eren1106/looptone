@@ -8,6 +8,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { createPortal } from "react-dom";
 
 type Place = { left: number; top?: number; bottom?: number; maxHeight: number };
 
@@ -34,8 +35,9 @@ const ITEMS = '[role="menuitem"], [role="menuitemcheckbox"]';
 
 /**
  * A button that opens a small menu of actions. Arrow keys, Home and End move between items,
- * Escape closes and returns focus to the button, a click outside closes. The menu is placed in
- * the window, so a scrolling panel never cuts it off, and opens upwards when there is no room below.
+ * Escape or Tab closes and returns focus to the button, a click outside closes. The menu is
+ * placed on the page body, so a scrolling panel never cuts it off and a draggable row never drags
+ * it, and opens upwards when there is no room below.
  */
 export function Menu(props: Props) {
   const { label, className, icon, menuLabel, width, align = "start", children } = props;
@@ -105,11 +107,11 @@ export function Menu(props: Props) {
     else if (e.key === "ArrowUp") go(at - 1);
     else if (e.key === "Home") go(0);
     else if (e.key === "End") go(items.length - 1);
-    else if (e.key === "Escape") {
+    else if (e.key === "Escape" || e.key === "Tab") {
       e.preventDefault();
       e.stopPropagation();
       close();
-    } else if (e.key === "Tab") close(false);
+    }
   };
 
   return (
@@ -126,22 +128,24 @@ export function Menu(props: Props) {
       >
         {icon}
       </button>
-      {open && (
-        <div
-          ref={menu}
-          id={id}
-          role="menu"
-          aria-label={menuLabel}
-          className="menu scroll"
-          style={{
-            width,
-            ...(place ?? { left: 0, top: 0, visibility: "hidden" }),
-          }}
-          onKeyDown={onKeyDown}
-        >
-          {children(close)}
-        </div>
-      )}
+      {open &&
+        createPortal(
+          <div
+            ref={menu}
+            id={id}
+            role="menu"
+            aria-label={menuLabel}
+            className="menu scroll"
+            style={{
+              width,
+              ...(place ?? { left: 0, top: 0, visibility: "hidden" }),
+            }}
+            onKeyDown={onKeyDown}
+          >
+            {children(close)}
+          </div>,
+          document.body,
+        )}
     </>
   );
 }

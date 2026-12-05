@@ -1,0 +1,105 @@
+import type { Track } from "@looptone/core";
+import { useLibrary } from "../library/useLibrary";
+import { useNavigation } from "../route";
+import { AddCircleIcon, CheckedIcon, PlusIcon } from "./Icons";
+import { Menu } from "./Menu";
+import { LikedCover, PlaylistCover } from "./PlaylistCover";
+
+const Check = ({ on }: { on: boolean }) =>
+  on ? <CheckedIcon /> : <span className="check-off" aria-hidden="true" />;
+
+/**
+ * The + beside a song: a menu of the user's playlists to tick and untick, and "New playlist".
+ * It turns into a pink check once the song is in a playlist. Liked songs is in the menu too, but
+ * the heart beside this button already shows it, so it does not count toward the check.
+ */
+export function AddToPlaylist({ track }: { track: Track }) {
+  const library = useLibrary();
+  const navigation = useNavigation();
+  const { playlists } = library.state;
+  const inside = library.playlistsWith(track.videoId);
+  const liked = library.isLiked(track.videoId);
+
+  return (
+    <Menu
+      label={
+        inside.length > 0
+          ? `${track.title} is in ${inside.map((p) => p.name).join(", ")}. Change playlists`
+          : `Add ${track.title} to a playlist`
+      }
+      className={`icon-btn add-btn${inside.length > 0 ? " in-playlist" : ""}`}
+      icon={inside.length > 0 ? <CheckedIcon /> : <AddCircleIcon />}
+      menuLabel={`Add ${track.title} to a playlist`}
+      width={280}
+      align="end"
+    >
+      {(close) => (
+        <>
+          <span className="menu-title">Add to playlist</span>
+          <button
+            type="button"
+            role="menuitem"
+            className="menu-item menu-pick"
+            onClick={async () => {
+              close(false);
+              const playlist = await library.createPlaylist([track]);
+              if (playlist) navigation.open({ name: "playlist", id: playlist.id, fresh: true });
+            }}
+          >
+            <span className="menu-thumb">
+              <PlusIcon size={18} />
+            </span>
+            New playlist
+          </button>
+          <hr className="menu-divider" />
+          <button
+            type="button"
+            role="menuitemcheckbox"
+            aria-checked={liked}
+            className="menu-item menu-pick"
+            onClick={() => library.toggleLike(track)}
+          >
+            <LikedCover size={32} radius={4} />
+            <span className="menu-name ellipsis">Liked songs</span>
+            <Check on={liked} />
+          </button>
+          {playlists.map((p) => {
+            const has = p.trackIds.includes(track.videoId);
+            return (
+              <button
+                key={p.id}
+                type="button"
+                role="menuitemcheckbox"
+                aria-checked={has}
+                className="menu-item menu-pick"
+                onClick={() =>
+                  has
+                    ? library.removeFromPlaylist(p.id, track)
+                    : library.addToPlaylist(p.id, [track])
+                }
+              >
+                <PlaylistCover
+                  covers={p.covers}
+                  songs={p.trackIds.length}
+                  seed={p.id}
+                  size={32}
+                  radius={4}
+                />
+                <span className="menu-name ellipsis">{p.name}</span>
+                <Check on={has} />
+              </button>
+            );
+          })}
+          <button
+            type="button"
+            role="menuitem"
+            className="menu-item menu-done"
+            onClick={() => close()}
+          >
+            Done
+          </button>
+        </>
+      )}
+    </Menu>
+  );
+}

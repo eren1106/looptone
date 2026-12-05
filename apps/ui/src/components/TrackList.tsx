@@ -1,5 +1,6 @@
 import type { Track, VideoId } from "@looptone/core";
 import { artistNames, formatDuration } from "../format";
+import { AddToPlaylist } from "./AddToPlaylist";
 import { Cover } from "./Cover";
 import { LikeButton } from "./LikeButton";
 
@@ -45,6 +46,7 @@ export function TrackList({ tracks, nowPlaying, onPlay, numbered, highlightFirst
             </button>
             <span className="row-tools">
               <LikeButton track={track} />
+              <AddToPlaylist track={track} />
             </span>
           </li>
         );

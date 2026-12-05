@@ -102,6 +102,20 @@ export function libraryReducer(s: LibraryState, a: LibraryAction): LibraryState 
   }
 }
 
+/** For each song, the playlists that hold it, in list order: the + button's check and label. */
+export function playlistsByTrack(
+  playlists: readonly PlaylistSummary[],
+): ReadonlyMap<VideoId, readonly PlaylistSummary[]> {
+  const byTrack = new Map<VideoId, PlaylistSummary[]>();
+  for (const p of playlists)
+    for (const id of p.trackIds) {
+      const list = byTrack.get(id);
+      if (list) list.push(p);
+      else byTrack.set(id, [p]);
+    }
+  return byTrack;
+}
+
 export function snapshot(s: LibraryState, id: PlaylistId): Snapshot {
   const index = s.playlists.findIndex((p) => p.id === id);
   const summary = s.playlists[index];

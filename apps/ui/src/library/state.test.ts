@@ -5,6 +5,7 @@ import {
   type LibraryAction,
   type LibraryState,
   libraryReducer,
+  playlistsByTrack,
   snapshot,
 } from "./state";
 
@@ -185,4 +186,16 @@ describe("playlists", () => {
     expect(songsIn(restored)).toEqual(ids(1, 2, 3));
     expect(restored.playlists).toEqual(before.playlists);
   });
+});
+
+test("each song lists the playlists that hold it, in list order", () => {
+  const s = run({
+    type: "loaded",
+    likes: [],
+    playlists: [summaryOf(playlist(ID, "Mock Mix", [1, 2])), summaryOf(playlist(OTHER, "B", [2]))],
+  });
+  const byTrack = playlistsByTrack(s.playlists);
+  expect(byTrack.get(song(2).videoId)?.map((p) => p.name)).toEqual(["Mock Mix", "B"]);
+  expect(byTrack.get(song(1).videoId)?.map((p) => p.name)).toEqual(["Mock Mix"]);
+  expect(byTrack.has(song(3).videoId)).toBe(false);
 });

@@ -3,6 +3,7 @@ import { type CSSProperties, useState } from "react";
 import { artistNames, formatDuration, formatTime } from "../format";
 import { useAudioState } from "../player/useAudioState";
 import type { Player } from "../player/usePlayer";
+import { AddToPlaylist } from "./AddToPlaylist";
 import { Cover } from "./Cover";
 import {
   NextIcon,
@@ -53,7 +54,10 @@ export function PlayerBar({ player, queueOpen, onToggleQueue }: Props) {
               <span className="track-title ellipsis">{track.title}</span>
               <span className="track-artist ellipsis">{artistNames(track)}</span>
             </span>
-            <LikeButton track={track} />
+            <span className="player-tools">
+              <LikeButton track={track} />
+              <AddToPlaylist track={track} />
+            </span>
           </>
         )}
       </div>

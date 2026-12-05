@@ -38,6 +38,7 @@ import {
   type LibraryState,
   libraryReducer,
   type PlaylistEdit,
+  playlistsByTrack,
   snapshot,
 } from "./state";
 import { createWrites } from "./writes";
@@ -332,12 +333,7 @@ function useLibraryStore(notify: Notify): Library {
     [editPlaylist],
   );
 
-  const membership = useMemo(() => {
-    const byTrack = new Map<VideoId, PlaylistSummary[]>();
-    for (const p of state.playlists)
-      for (const id of p.trackIds) byTrack.set(id, [...(byTrack.get(id) ?? []), p]);
-    return byTrack;
-  }, [state.playlists]);
+  const membership = useMemo(() => playlistsByTrack(state.playlists), [state.playlists]);
 
   return useMemo(
     () => ({

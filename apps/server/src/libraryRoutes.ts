@@ -3,6 +3,7 @@
 import {
   type PlaylistId,
   type PlayReport,
+  parseListId,
   parseTrack,
   parseVideoId,
   type Track,
@@ -13,6 +14,8 @@ import type { Edit, Library } from "./library";
 
 const MAX_NAME = 200;
 const MAX_TRACKS = 1000;
+/** YouTube's own limit for one playlist. */
+const MAX_IMPORT = 5000;
 const MAX_PAGE = 200;
 const PLAYLIST_ID = /^[A-Za-z0-9_-]{1,64}$/;
 const PLAY_ID = /^[A-Za-z0-9_-]{8,64}$/;
@@ -34,8 +37,8 @@ const parseCount = (v: unknown): number | null =>
 const parseIndex = (s: string | undefined): number | null =>
   s !== undefined && INDEX.test(s) ? Number(s) : null;
 
-const parseTracks = (v: unknown): Track[] | null => {
-  if (!Array.isArray(v) || v.length > MAX_TRACKS) return null;
+const parseTracks = (v: unknown, max = MAX_TRACKS): Track[] | null => {
+  if (!Array.isArray(v) || v.length > max) return null;
   const tracks = v.map(parseTrack);
   return tracks.every((t) => t !== null) ? (tracks as Track[]) : null;
 };
@@ -101,6 +104,20 @@ export function libraryRoutes(library: Library): Hono {
     if (name === null) return bad(c, "name");
     if (!tracks) return bad(c, "songs");
     return c.json(library.createPlaylist({ ...(name ? { name } : {}), tracks }), 201);
+  });
+
+  /** Save an import preview's songs as a new playlist. GET /api/import/preview makes the preview. */
+  api.post("/import", async (c) => {
+    const input = await body(c);
+    if (!isRecord(input)) return bad(c, "import");
+    const youtubePlaylistId =
+      typeof input.youtubePlaylistId === "string" ? parseListId(input.youtubePlaylistId) : null;
+    const name = parseName(input.name);
+    const tracks = parseTracks(input.tracks, MAX_IMPORT);
+    if (!youtubePlaylistId) return bad(c, "playlist id");
+    if (!name) return bad(c, "name");
+    if (!tracks || tracks.length === 0) return bad(c, "songs");
+    return c.json(library.importPlaylist({ name, tracks, youtubePlaylistId }), 201);
   });
 
   api.get("/playlists/:id", (c) => {

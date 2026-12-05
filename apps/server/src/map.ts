@@ -14,12 +14,14 @@ type Person = { name?: string; channel_id?: string };
 
 /** The fields Looptone reads from a youtubei.js music item. Every one may be missing. */
 export type Node = {
+  type?: string;
   id?: string;
   video_id?: string;
   item_type?: string;
   title?: Text;
   name?: string;
   subtitle?: Text;
+  second_subtitle?: Text;
   duration?: { seconds?: number };
   artists?: Person[];
   authors?: Person[];
@@ -90,4 +92,54 @@ export function toAlbum(node: Node): AlbumSummary | null {
     subtitle: text(node.subtitle),
     artworkUrl: artwork(node),
   };
+}
+
+/** A YouTube playlist as read: its playable entries, and how many were deleted or blocked. */
+export type YoutubePlaylist = { name: string; tracks: Track[]; unavailable: number };
+
+/** "21M views • 346 tracks • 22 hours" or "97 songs • 6 hours" → the count. 0 when absent. */
+export function entryCount(subtitle: string): number {
+  const found = /([\d,.]+)\s+(?:songs?|tracks?|videos?)\b/i.exec(subtitle)?.[1];
+  return found ? Number(found.replace(/[,.]/g, "")) || 0 : 0;
+}
+
+/**
+ * A YouTube Music playlist page. Blocked entries come greyed out with no video id; deleted ones are
+ * left out entirely, so only the gap between the header's count and the rows shows them.
+ */
+export function toPlaylist(header: Node | undefined, rows: readonly Node[]): YoutubePlaylist {
+  const tracks = toTracks(rows);
+  const hidden = Math.max(0, entryCount(text(header?.second_subtitle)) - rows.length);
+  return { name: text(header?.title), tracks, unavailable: rows.length - tracks.length + hidden };
+}
+
+const str = (v: unknown): string => (typeof v === "string" ? v : "");
+const UNAVAILABLE_TITLE = /^\[(?:deleted|private) video\]$/i;
+
+/** `yt-dlp --flat-playlist -J` output. Entries without a title or a length are deleted or private. */
+export function fromFlatPlaylist(json: unknown): YoutubePlaylist {
+  const root = (typeof json === "object" && json !== null ? json : {}) as Record<string, unknown>;
+  const entries = (Array.isArray(root.entries) ? root.entries : []) as Record<string, unknown>[];
+  const tracks = entries.flatMap((e): Track[] => {
+    const videoId = parseVideoId(str(e?.id));
+    const title = str(e?.title);
+    const seconds = e?.duration;
+    if (!videoId || !title || UNAVAILABLE_TITLE.test(title)) return [];
+    if (typeof seconds !== "number" || !(seconds > 0)) return [];
+    const name = str(e.channel) || str(e.uploader);
+    const thumbnails = (Array.isArray(e.thumbnails) ? e.thumbnails : []).filter(
+      (t): t is Thumb => typeof t?.url === "string",
+    );
+    return [
+      {
+        videoId,
+        title,
+        artists: name ? [{ id: str(e.channel_id), name }] : [],
+        durationMs: Math.round(seconds * 1000),
+        artworkUrl: artwork({ thumbnails }),
+        kind: "music-video",
+      },
+    ];
+  });
+  return { name: str(root.title), tracks, unavailable: entries.length - tracks.length };
 }

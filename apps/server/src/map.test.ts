@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { artwork, toAlbum, toTrack } from "./map";
+import { artwork, entryCount, fromFlatPlaylist, toAlbum, toPlaylist, toTrack } from "./map";
 
 test("a song maps to an official-audio track with its artists, album and length", () => {
   const track = toTrack({
@@ -65,4 +65,82 @@ test("an album summary keeps its subtitle", () => {
     subtitle: "EP • 2026",
     artworkUrl: "",
   });
+});
+
+test("the entry count comes from the playlist header in any of YouTube's wordings", () => {
+  expect(entryCount("21M views • 346 tracks • 22 hours")).toBe(346);
+  expect(entryCount("97 songs • 6 hours, 5 minutes")).toBe(97);
+  expect(entryCount("1,204 videos")).toBe(1204);
+  expect(entryCount("1 song • 3 minutes")).toBe(1);
+  expect(entryCount("Playlist • 2026")).toBe(0);
+  expect(entryCount("")).toBe(0);
+});
+
+test("a playlist page counts greyed-out rows and rows the header has but the page hides", () => {
+  const row = (id: string, title: string) => ({
+    type: "MusicResponsiveListItem",
+    id,
+    item_type: "video",
+    title,
+    duration: { seconds: 200 },
+    authors: [{ name: "Mock Artist", channel_id: "UC1" }],
+  });
+  const greyed = { type: "MusicResponsiveListItem", item_type: "unknown", title: "Mock Gone" };
+  const playlist = toPlaylist(
+    { title: "Mock Mix", second_subtitle: "5 views • 6 tracks • 20 minutes" },
+    [row("kAw9xGI8vgk", "Mock Song One"), greyed, row("jNQXAC9IVRw", "Mock Song Two")],
+  );
+  expect(playlist.name).toBe("Mock Mix");
+  expect(playlist.tracks.map((t) => [t.videoId, t.title, t.kind])).toEqual([
+    ["kAw9xGI8vgk", "Mock Song One", "music-video"],
+    ["jNQXAC9IVRw", "Mock Song Two", "music-video"],
+  ]);
+  expect(playlist.unavailable).toBe(1 + 3);
+});
+
+test("yt-dlp's flat playlist maps to videos, and deleted or private entries count as unavailable", () => {
+  const playlist = fromFlatPlaylist({
+    title: "Mock Mix",
+    entries: [
+      {
+        id: "kAw9xGI8vgk",
+        title: "Mock Artist - Mock Song [Official Video]",
+        duration: 201.4,
+        channel: "Mock Artist",
+        channel_id: "UC1",
+        thumbnails: [
+          { url: "https://i.example.test/small.jpg", width: 168 },
+          { url: "https://i.example.test/big.jpg", width: 336 },
+          { width: 999 },
+        ],
+      },
+      { id: "jNQXAC9IVRw", title: null, duration: null },
+      { id: "De6HUC8iR58", title: "[Deleted video]", duration: 10 },
+      { id: "bad", title: "Mock Song", duration: 10 },
+      { id: "dQw4w9WgXcQ", title: "Mock Song Two", duration: 90, uploader: "Mock Uploader" },
+    ],
+  });
+  expect(playlist).toEqual({
+    name: "Mock Mix",
+    tracks: [
+      {
+        videoId: "kAw9xGI8vgk" as never,
+        title: "Mock Artist - Mock Song [Official Video]",
+        artists: [{ id: "UC1", name: "Mock Artist" }],
+        durationMs: 201_400,
+        artworkUrl: "https://i.example.test/big.jpg",
+        kind: "music-video",
+      },
+      {
+        videoId: "dQw4w9WgXcQ" as never,
+        title: "Mock Song Two",
+        artists: [{ id: "", name: "Mock Uploader" }],
+        durationMs: 90_000,
+        artworkUrl: "",
+        kind: "music-video",
+      },
+    ],
+    unavailable: 3,
+  });
+  expect(fromFlatPlaylist(null)).toEqual({ name: "", tracks: [], unavailable: 0 });
 });

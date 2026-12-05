@@ -24,6 +24,9 @@ const catalog: Catalog = {
   album: async (id) => ({ id, title: "B", subtitle: "", artworkUrl: "", artist: "A", tracks: [] }),
   upNext: async () => [song("De6HUC8iR58")],
   charts: async () => ({ trending: [], newReleases: [] }),
+  searchSongs: async () => [],
+  playlist: async () => ({ name: "", tracks: [], unavailable: 0 }),
+  song: async () => null,
 };
 
 /** A fake YouTube: the first URL it hands out is refused with 403, later ones serve audio. */

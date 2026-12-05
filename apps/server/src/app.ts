@@ -1,6 +1,15 @@
-import { parseVideoId, type VideoId } from "@looptone/core";
-import { Hono } from "hono";
-import type { Catalog } from "./catalog";
+import {
+  type LinkFailure,
+  type LinkProblem,
+  parseVideoId,
+  parseYoutubeLink,
+  problemText,
+  type VideoId,
+} from "@looptone/core";
+import { type Context, Hono } from "hono";
+import type { ContentfulStatusCode } from "hono/utils/http-status";
+import { type Catalog, LinkError } from "./catalog";
+import { previewImport } from "./importer";
 import type { Library } from "./library";
 import { libraryRoutes } from "./libraryRoutes";
 import type { Streams } from "./streams";
@@ -11,6 +20,21 @@ export type Deps = { catalog: Catalog; streams: Streams; library: Library; fetch
 const PASS_HEADERS = ["content-type", "content-length", "content-range", "accept-ranges"];
 /** At most this many songs warm up per prefetch call: the next 2, plus one spare. */
 const MAX_PREFETCH = 3;
+
+const LINK_STATUS: Record<LinkProblem, ContentfulStatusCode> = {
+  mix: 400,
+  liked: 400,
+  "other-link": 400,
+  private: 403,
+  "no-playlist": 404,
+  "no-song": 404,
+  empty: 422,
+  youtube: 502,
+  offline: 502,
+};
+
+const linkFailure = (c: Context, problem: LinkProblem) =>
+  c.json<LinkFailure>({ error: problemText(problem), problem }, LINK_STATUS[problem]);
 
 export function createApp({ catalog, streams, library, fetch: fetchFn = fetch }: Deps) {
   const app = new Hono();
@@ -33,6 +57,34 @@ export function createApp({ catalog, streams, library, fetch: fetchFn = fetch }:
   app.get("/api/artist/:id", async (c) => c.json(await catalog.artist(c.req.param("id"))));
   app.get("/api/album/:id", async (c) => c.json(await catalog.album(c.req.param("id"))));
   app.get("/api/charts", async (c) => c.json(await catalog.charts()));
+
+  app.get("/api/song/:id", async (c) => {
+    const id = videoParam(c.req.param("id"));
+    if (!id) return c.json({ error: "Bad video id" }, 400);
+    const track = await catalog.song(id);
+    return track ? c.json(track) : linkFailure(c, "no-song");
+  });
+
+  /** What importing a pasted playlist link would save. Saving is POST /api/import. */
+  app.get("/api/import/preview", async (c) => {
+    const link = parseYoutubeLink(c.req.query("url") ?? "");
+    if (link?.kind !== "playlist")
+      return linkFailure(
+        c,
+        link?.kind === "refused"
+          ? link.reason
+          : link?.kind === "song" && link.refused
+            ? link.refused
+            : "other-link",
+      );
+    try {
+      return c.json(await previewImport(catalog, link.listId));
+    } catch (e) {
+      if (e instanceof LinkError) return linkFailure(c, e.problem);
+      console.error(e);
+      return linkFailure(c, "youtube");
+    }
+  });
 
   app.get("/api/up-next/:id", async (c) => {
     const id = videoParam(c.req.param("id"));

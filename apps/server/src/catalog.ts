@@ -1,14 +1,47 @@
-import type { Album, Artist, Charts, SearchResults, Track } from "@looptone/core";
+import {
+  type Album,
+  type Artist,
+  type Charts,
+  type LinkProblem,
+  problemText,
+  type SearchResults,
+  type Track,
+  type VideoId,
+} from "@looptone/core";
 import { Innertube } from "youtubei.js";
-import { type Node, text, toAlbum, toArtist, toTracks } from "./map";
+import {
+  fromFlatPlaylist,
+  type Node,
+  text,
+  toAlbum,
+  toArtist,
+  toPlaylist,
+  toTrack,
+  toTracks,
+  type YoutubePlaylist,
+} from "./map";
+import { runYtDlp } from "./streams";
 
 export type Catalog = {
   search(query: string): Promise<SearchResults>;
+  /** Songs only: official audio from the artists' own uploads. */
+  searchSongs(query: string): Promise<Track[]>;
   artist(id: string): Promise<Artist>;
   album(id: string): Promise<Album>;
   upNext(videoId: string): Promise<Track[]>;
   charts(): Promise<Charts>;
+  /** Every page of a playlist. Throws a LinkError when it is private or does not exist. */
+  playlist(listId: string): Promise<YoutubePlaylist>;
+  /** One song by its video id, or null when YouTube has no such video. */
+  song(videoId: VideoId): Promise<Track | null>;
 };
+
+/** A link YouTube answered, but with nothing Looptone can use. */
+export class LinkError extends Error {
+  constructor(readonly problem: LinkProblem) {
+    super(problemText(problem));
+  }
+}
 
 type Shelf = {
   type?: string;
@@ -31,19 +64,56 @@ export function innertube(): Promise<Innertube> {
   return client;
 }
 
+const firstShelf = (r: { contents?: unknown }) =>
+  (r.contents as Shelf[] | undefined)?.[0]?.contents;
+
+/**
+ * YouTube Music answered with an empty page. The web client's alert says whether the playlist is
+ * private or gone. With no alert the empty page was a fluke, and the caller falls back to yt-dlp.
+ */
+async function whyUnreadable(listId: string): Promise<Error> {
+  const page = await (await innertube()).actions.execute("/browse", { browseId: `VL${listId}` });
+  const alerts = JSON.stringify((page.data as { alerts?: unknown }).alerts ?? []);
+  if (/private/i.test(alerts)) return new LinkError("private");
+  if (/does not exist/i.test(alerts)) return new LinkError("no-playlist");
+  return new Error(`YouTube Music gave an empty page for ${listId}`);
+}
+
+async function readMusicPlaylist(listId: string): Promise<YoutubePlaylist> {
+  let page = await (await innertube()).music.getPlaylist(listId);
+  const header = page.header as unknown as Node | undefined;
+  if (!header && !page.contents?.length) throw await whyUnreadable(listId);
+  const rows: Node[] = [];
+  for (;;) {
+    for (const node of (page.contents ?? []) as unknown as Node[])
+      if (node.type === "MusicResponsiveListItem") rows.push(node);
+    if (!page.has_continuation) break;
+    page = await page.getContinuation();
+  }
+  return toPlaylist(header, rows);
+}
+
+async function ytDlpPlaylist(listId: string): Promise<YoutubePlaylist> {
+  const url = `https://www.youtube.com/playlist?list=${listId}`;
+  const { out, err, code } = await runYtDlp(["--flat-playlist", "-J", url]);
+  if (code === 0) return fromFlatPlaylist(JSON.parse(out));
+  if (/private/i.test(err)) throw new LinkError("private");
+  if (/does not exist/i.test(err)) throw new LinkError("no-playlist");
+  throw new Error(`yt-dlp could not read ${listId}: ${err.trim().slice(0, 300)}`);
+}
+
 export const youtubeMusic: Catalog = {
   async search(query) {
     const yt = await innertube();
     const [songs, artists] = await Promise.all([
-      yt.music.search(query, { type: "song" }),
+      youtubeMusic.searchSongs(query),
       yt.music.search(query, { type: "artist" }),
     ]);
-    const firstShelf = (r: { contents?: unknown }) =>
-      (r.contents as Shelf[] | undefined)?.[0]?.contents;
-    return {
-      songs: toTracks(firstShelf(songs)),
-      artists: (firstShelf(artists) ?? []).flatMap((n) => toArtist(n) ?? []),
-    };
+    return { songs, artists: (firstShelf(artists) ?? []).flatMap((n) => toArtist(n) ?? []) };
+  },
+
+  async searchSongs(query) {
+    return toTracks(firstShelf(await (await innertube()).music.search(query, { type: "song" })));
   },
 
   async artist(id) {
@@ -89,6 +159,28 @@ export const youtubeMusic: Catalog = {
     const panel = await (await innertube()).music.getUpNext(videoId);
     // The first entry is the song itself.
     return toTracks(panel.contents as unknown as Node[]).filter((t) => t.videoId !== videoId);
+  },
+
+  /** youtubei.js reads YouTube Music's view of the playlist; yt-dlp is the fallback. */
+  async playlist(listId) {
+    try {
+      return await readMusicPlaylist(listId);
+    } catch (e) {
+      if (e instanceof LinkError) throw e;
+      console.warn(`youtubei.js could not read ${listId}, trying yt-dlp:`, (e as Error).message);
+      return await ytDlpPlaylist(listId);
+    }
+  },
+
+  async song(videoId) {
+    try {
+      const panel = await (await innertube()).music.getUpNext(videoId, false);
+      const track = toTrack((panel.contents?.[0] ?? {}) as unknown as Node);
+      return track?.videoId === videoId ? track : null;
+    } catch (e) {
+      if (/queue was empty/i.test((e as Error).message)) return null;
+      throw e;
+    }
   },
 
   async charts() {

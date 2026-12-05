@@ -1,5 +1,6 @@
 import { current, type Repeat } from "@looptone/core";
 import { artistNames } from "../format";
+import type { MiniPlayerControl } from "../mini/useMiniPlayer";
 import { useAudioState } from "../player/useAudioState";
 import type { Player } from "../player/usePlayer";
 import { AddToPlaylist } from "./AddToPlaylist";
@@ -32,6 +33,8 @@ type Props = {
   /** Now Playing, with the lyrics, is open. */
   lyricsOpen: boolean;
   onToggleLyrics: () => void;
+  /** Null where no mini player can open. */
+  mini: MiniPlayerControl | null;
 };
 
 const LyricsIcon = () => (
@@ -41,7 +44,21 @@ const LyricsIcon = () => (
   </svg>
 );
 
-export function PlayerBar({ player, queueOpen, onToggleQueue, lyricsOpen, onToggleLyrics }: Props) {
+const MiniPlayerIcon = () => (
+  <svg className="ic" viewBox="0 0 24 24" width={20} height={20} aria-hidden="true">
+    <rect x="3" y="5" width="18" height="14" rx="2" />
+    <rect x="12" y="12" width="6" height="4" rx="1" />
+  </svg>
+);
+
+export function PlayerBar({
+  player,
+  queueOpen,
+  onToggleQueue,
+  lyricsOpen,
+  onToggleLyrics,
+  mini,
+}: Props) {
   const { state, dispatch, audio, togglePlay, previous } = player;
   const track = current(state.queue);
   const now = useAudioState(audio);
@@ -129,6 +146,18 @@ export function PlayerBar({ player, queueOpen, onToggleQueue, lyricsOpen, onTogg
       </div>
 
       <div className="player-side">
+        {mini && (
+          <button
+            type="button"
+            className="icon-btn"
+            aria-label="Mini player"
+            aria-pressed={mini.open}
+            title={mini.open ? "Close the mini player" : "Mini player"}
+            onClick={mini.toggle}
+          >
+            <MiniPlayerIcon />
+          </button>
+        )}
         <button
           type="button"
           className="icon-btn"

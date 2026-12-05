@@ -1,0 +1,28 @@
+/* The mini player fills its small window: the song and the buttons, the progress bar below. */
+
+.mini {
+  height: 100vh;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-rows: 1fr auto;
+  align-items: center;
+  column-gap: 12px;
+  padding: 12px 12px 4px;
+  background: var(--panel);
+  overflow: hidden;
+}
+
+.mini-cover-empty {
+  width: 56px;
+  height: 56px;
+  border-radius: 6px;
+}
+
+.mini > .controls {
+  gap: 2px;
+}
+
+.mini > .progress {
+  grid-column: 1 / -1;
+  max-width: none;
+}

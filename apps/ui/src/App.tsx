@@ -7,6 +7,8 @@ import { Sidebar } from "./components/Sidebar";
 import { Toast, useToast } from "./components/Toast";
 import { DownloadsProvider } from "./library/useDownloads";
 import { LibraryProvider } from "./library/useLibrary";
+import { MiniBroadcast } from "./mini/channel";
+import { inDesktopApp, MiniPip, useMiniPlayer } from "./mini/useMiniPlayer";
 import { usePlayer } from "./player/usePlayer";
 import { type Navigation, NavigationContext, type Route } from "./route";
 import { AlbumScreen } from "./screens/Album";
@@ -27,6 +29,7 @@ const HOME: Route = { name: "home" };
 export function App() {
   const [toast, notify, dismissToast] = useToast();
   const player = usePlayer(notify);
+  const mini = useMiniPlayer(notify);
   const nowPlaying = current(player.state.queue)?.id ?? null;
   const [queueOpen, setQueueOpen] = useState(true);
   /** Now Playing covers the screens until it is closed or the user goes to another screen. */
@@ -195,8 +198,11 @@ export function App() {
               onToggleQueue={() => setQueueOpen((open) => !open)}
               lyricsOpen={showNowPlaying}
               onToggleLyrics={() => setLyricsOpen((open) => !open)}
+              mini={mini.control}
             />
             <Toast message={toast} onDismiss={dismissToast} />
+            {inDesktopApp && <MiniBroadcast player={player} />}
+            {mini.pip && <MiniPip player={player} target={mini.pip} />}
           </div>
         </NavigationContext.Provider>
       </DownloadsProvider>

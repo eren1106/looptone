@@ -271,23 +271,19 @@ message, never an empty panel. The equalizer changes the sound.
 **Done when:** after a week of real listening, the weekly list has mostly
 songs the owner likes and has not heard before. The owner judges this.
 
-### Phase 5: Web and other devices
+### Phase 5: Web mode
 
 - Self-hosted web mode: the server serves the UI build. It listens on
-  `localhost` by default. Access from the home network is opt-in. Never
-  expose it to the public internet.
-- Remote control: a phone opens the web UI on the home network and controls
-  the desktop player over WebSocket.
-- Group listening: one shared queue in a WebSocket room.
+  `localhost` only. Never expose it to the home network or the public
+  internet.
 
-**Done when:** a phone on the same Wi-Fi controls playback on the desktop.
+**Done when:** a browser on the same computer plays music from the server.
 
 ### Later
 
 - Mobile app with Tauri 2. Risks to solve:
   - Background audio needs a native audio plugin.
-  - Mobile needs another way to get stream URLs: youtubei.js on the phone, or
-    the home server.
+  - Mobile needs another way to get stream URLs: youtubei.js on the phone.
   - iOS is likely sideload-only. This is an inference about App Store rules,
     not checked. Android ships as an APK and on F-Droid.
 - Podcasts from RSS feeds (Podcast Index API, free key).
@@ -298,6 +294,8 @@ songs the owner likes and has not heard before. The owner judges this.
 - Animated covers, audiobooks, concerts, voice DJ.
 - Anything that needs accounts or a central server: collaborative playlists,
   friend activity, messages.
+- Home network access: phone remote control and group listening. Opening the
+  server to other devices adds risk for a feature the owner does not need.
 
 ## UI design
 

@@ -2,10 +2,8 @@ import { useState } from "react";
 import { songCount } from "../format";
 import { useDownloads } from "../library/useDownloads";
 import { useLibrary } from "../library/useLibrary";
-import { onThisComputer } from "../remote/device";
-import { HomeNetworkPanel } from "../remote/HomeNetworkPanel";
 import type { Route } from "../route";
-import { FolderIcon, HomeIcon, LibraryIcon, Logo, PhoneIcon, PlusIcon, SearchIcon } from "./Icons";
+import { FolderIcon, HomeIcon, LibraryIcon, Logo, PlusIcon, SearchIcon } from "./Icons";
 import { DownloadedCover, LikedCover, PlaylistCover } from "./PlaylistCover";
 import { SoundIcon, SoundPanel } from "./SoundPanel";
 
@@ -15,7 +13,6 @@ export function Sidebar({ route, onNavigate }: Props) {
   const { state, createPlaylist, reload } = useLibrary();
   const downloaded = useDownloads().list.filter((d) => d.status.state === "done").length;
   const [soundOpen, setSoundOpen] = useState(false);
-  const [homeOpen, setHomeOpen] = useState(false);
   const current = (name: Route["name"]) => (route.name === name ? "page" : undefined);
   const newPlaylist = async () => {
     const playlist = await createPlaylist();
@@ -75,21 +72,6 @@ export function Sidebar({ route, onNavigate }: Props) {
         Sound
       </button>
       <SoundPanel open={soundOpen} onClose={() => setSoundOpen(false)} />
-      {/* Only this computer turns home network access on: the server refuses everyone else. */}
-      {onThisComputer && (
-        <>
-          <button
-            type="button"
-            className="nav"
-            aria-haspopup="dialog"
-            onClick={() => setHomeOpen(true)}
-          >
-            <PhoneIcon />
-            Home network
-          </button>
-          <HomeNetworkPanel open={homeOpen} onClose={() => setHomeOpen(false)} />
-        </>
-      )}
 
       <hr className="sidebar-divider" />
       <div className="sidebar-head">

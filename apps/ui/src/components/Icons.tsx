@@ -70,19 +70,6 @@ export const QueueIcon = () => (
   </Stroke>
 );
 
-export const AddToQueueIcon = () => (
-  <Stroke>
-    <path d="M4 6h12M4 12h8M4 18h8M18 13v8M14 17h8" />
-  </Stroke>
-);
-
-export const PhoneIcon = () => (
-  <Stroke>
-    <rect x="7" y="2.5" width="10" height="19" rx="2" />
-    <path d="M11 18.5h2" />
-  </Stroke>
-);
-
 export const VolumeIcon = ({ muted }: { muted: boolean }) => (
   <Stroke>
     <path d="M11 5 6 9H3v6h3l5 4z" />

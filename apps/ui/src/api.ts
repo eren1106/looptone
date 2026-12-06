@@ -4,7 +4,6 @@ import {
   type Artist,
   type Charts,
   type Download,
-  type HomeNetwork,
   type ImportPreview,
   type ImportRequest,
   isLinkProblem,
@@ -241,7 +240,3 @@ export async function putMusicFolders(request: MusicFolders): Promise<LocalLibra
   if (!res.ok) throw new HttpError(res.status, "PUT /api/local/folders");
   return (await res.json()) as LocalLibrary;
 }
-
-export const getHomeNetwork = () => get<HomeNetwork>("/api/home-network");
-export const putHomeNetwork = (on: boolean) =>
-  send<HomeNetwork>("PUT", "/api/home-network", { on });

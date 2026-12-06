@@ -11,7 +11,6 @@ import { MiniBroadcast } from "./mini/channel";
 import { inDesktopApp, MiniPip, useMiniPlayer } from "./mini/useMiniPlayer";
 import { RadioContext } from "./player/radio";
 import { usePlayer } from "./player/usePlayer";
-import { PlayerLink } from "./remote/PlayerLink";
 import { type Navigation, NavigationContext, type Route } from "./route";
 import { AlbumScreen } from "./screens/Album";
 import { ArtistScreen } from "./screens/Artist";
@@ -30,20 +29,7 @@ import { hasStarted, markStarted } from "./storage";
 
 const HOME: Route = { name: "home" };
 
-/** This device plays the music for the home network's remotes. */
-export type Link = {
-  /** What remotes call this device. */
-  name: string;
-  /** Another device took over playing: stop and hand back. Without it, the music plays on. */
-  onReplaced?: () => void;
-};
-
-type Props = {
-  /** Null where the app plays only for itself: a computer that opened it over the network. */
-  link: Link | null;
-};
-
-export function App({ link }: Props) {
+export function App() {
   const [toast, notify, dismissToast] = useToast();
   const player = usePlayer(notify);
   const mini = useMiniPlayer(notify);
@@ -107,12 +93,6 @@ export function App({ link }: Props) {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [openSearch, showWelcome]);
-
-  /** The music stops here before this device turns back into a remote. */
-  const handBack = (onReplaced: () => void) => () => {
-    player.audio.stop();
-    onReplaced();
-  };
 
   const play = (tracks: readonly Track[], start: number) =>
     player.dispatch({ type: "playNow", tracks, start });
@@ -240,14 +220,6 @@ export function App({ link }: Props) {
               />
               <Toast message={toast} onDismiss={dismissToast} />
               {inDesktopApp && <MiniBroadcast player={player} />}
-              {link && (
-                <PlayerLink
-                  player={player}
-                  notify={notify}
-                  name={link.name}
-                  {...(link.onReplaced ? { onReplaced: handBack(link.onReplaced) } : {})}
-                />
-              )}
               {mini.pip && <MiniPip player={player} target={mini.pip} />}
             </div>
           </RadioContext.Provider>

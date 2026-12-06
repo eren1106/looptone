@@ -1,11 +1,9 @@
 import type { Track, TrackId } from "@looptone/core";
-import { useContext } from "react";
 import { artistNames, formatDuration } from "../format";
-import { AddToQueueContext } from "../player/addToQueue";
 import { AddToPlaylist } from "./AddToPlaylist";
 import { Cover } from "./Cover";
 import { DownloadButton } from "./DownloadButton";
-import { AddToQueueIcon, NotForMeIcon } from "./Icons";
+import { NotForMeIcon } from "./Icons";
 import { LikeButton } from "./LikeButton";
 import "./suggestions.css";
 
@@ -25,7 +23,6 @@ type Props = {
 
 export function TrackList(props: Props) {
   const { tracks, nowPlaying, onPlay, numbered, highlightFirst, why, onNotForMe } = props;
-  const addToQueue = useContext(AddToQueueContext);
   return (
     <ol className="track-list">
       {tracks.map((track, i) => {
@@ -54,17 +51,6 @@ export function TrackList(props: Props) {
               <span className="track-duration">{formatDuration(track.durationMs)}</span>
             </button>
             <span className="row-tools">
-              {addToQueue && (
-                <button
-                  type="button"
-                  className="icon-btn row-btn"
-                  aria-label={`Add ${track.title} to the queue`}
-                  title="Add to queue"
-                  onClick={() => addToQueue([track])}
-                >
-                  <AddToQueueIcon />
-                </button>
-              )}
               <LikeButton track={track} />
               <AddToPlaylist track={track} />
               <DownloadButton track={track} />

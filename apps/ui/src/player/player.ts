@@ -41,8 +41,6 @@ export type PlayerState = {
    * tells the two apart.
    */
   readonly suggested: ReadonlyMap<Track, string>;
-  /** Tracks another device added, by object identity, and that device's name. */
-  readonly addedBy: ReadonlyMap<Track, string>;
   readonly cue: Cue;
   readonly error: Notice | null;
   /** Streams that failed in a row. */
@@ -54,8 +52,7 @@ export const MAX_FAILURES = 3;
 
 export type PlayerAction =
   | { type: "playNow"; tracks: readonly Track[]; start: number; fromMs?: number }
-  /** `by`: the device that added the songs, when it was not this one. */
-  | { type: "append"; tracks: readonly Track[]; by?: string }
+  | { type: "append"; tracks: readonly Track[] }
   | { type: "next" }
   | { type: "previous"; positionMs: number }
   | { type: "ended" }
@@ -75,7 +72,6 @@ export type PlayerAction =
 export const initialPlayer: PlayerState = {
   queue: emptyQueue,
   suggested: new Map(),
-  addedBy: new Map(),
   cue: { seq: 0, kind: "stop" },
   error: null,
   failures: 0,
@@ -84,15 +80,11 @@ export const initialPlayer: PlayerState = {
 export function playerReducer(s: PlayerState, a: PlayerAction): PlayerState {
   switch (a.type) {
     case "playNow": {
-      const fresh = { ...s, suggested: new Map<Track, string>(), addedBy: new Map(), failures: 0 };
+      const fresh = { ...s, suggested: new Map<Track, string>(), failures: 0 };
       return start(withQueue(fresh, playNow(s.queue, a.tracks, a.start)), a.fromMs ?? 0);
     }
     case "append": {
-      const { by } = a;
-      const addedBy = by
-        ? new Map([...s.addedBy, ...a.tracks.map((t) => [t, by] as const)])
-        : s.addedBy;
-      const added = withQueue({ ...s, addedBy }, append(s.queue, a.tracks));
+      const added = withQueue(s, append(s.queue, a.tracks));
       return s.queue.position === -1 ? start(added) : added;
     }
     case "next":
@@ -133,7 +125,7 @@ export function playerReducer(s: PlayerState, a: PlayerAction): PlayerState {
       const tracks = [...a.seed, ...a.suggestions.map((x) => x.track)];
       const suggested = new Map(a.suggestions.map((x) => [x.track, x.why]));
       const queue = setAutoplay(playNow(s.queue, tracks, 0), true);
-      return start(withQueue({ ...s, suggested, addedBy: new Map(), failures: 0 }, queue));
+      return start(withQueue({ ...s, suggested, failures: 0 }, queue));
     }
     case "streamFailed":
       return a.track === current(s.queue) ? streamFailed(s, a.track) : s;
@@ -148,8 +140,6 @@ export type QueueEntry = {
   index: number;
   /** Why a suggestion is there. Empty for the user's own songs. */
   why: string;
-  /** The device that added the song, when it was not this one. */
-  by: string | null;
 };
 
 /** The queue as the queue panel shows it: what plays now, then the user's songs, then suggestions. */
@@ -164,8 +154,7 @@ export function queueView(s: PlayerState): {
   for (let index = queue.position + 1; index < queue.order.length; index++) {
     const track = queue.items[queue.order[index] as number];
     const why = track && s.suggested.get(track);
-    const by = (track && s.addedBy.get(track)) ?? null;
-    if (track) (why === undefined ? fromYou : suggested).push({ track, index, why: why ?? "", by });
+    if (track) (why === undefined ? fromYou : suggested).push({ track, index, why: why ?? "" });
   }
   return { now: current(queue), fromYou, suggested };
 }

@@ -106,7 +106,7 @@ function Row({
         aria-label={`Play ${track.title} by ${artistNames(track)}`}
         onClick={onPlay}
       >
-        <TrackText track={track} why={entry.by ? `Added by ${entry.by}` : entry.why} />
+        <TrackText track={track} why={entry.why} />
       </button>
       {children}
     </div>

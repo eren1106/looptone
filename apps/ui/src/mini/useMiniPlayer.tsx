@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
+import { obey, usePlayback } from "../player/playback";
 import type { Notify, Player } from "../player/usePlayer";
-import { MiniPlayer, obey, useMiniState } from "./MiniPlayer";
+import { MiniPlayer } from "./MiniPlayer";
 
 // Neither is in TypeScript's DOM types yet.
 declare global {
@@ -84,7 +85,7 @@ function copyStyles(from: Document, to: Document): void {
 
 /** The mini player drawn into the picture-in-picture window, on this window's player. */
 export function MiniPip({ player, target }: { player: Player; target: Window }) {
-  const state = useMiniState(player);
+  const state = usePlayback(player);
   return createPortal(
     <MiniPlayer state={state} send={(command) => obey(player, command)} />,
     target.document.body,

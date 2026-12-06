@@ -1,4 +1,5 @@
 import { current, type Track } from "@looptone/core";
+import { useQuery } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { BackIcon } from "./components/Icons";
 import { PlayerBar } from "./components/PlayerBar";
@@ -11,6 +12,7 @@ import { MiniBroadcast } from "./mini/channel";
 import { inDesktopApp, MiniPip, useMiniPlayer } from "./mini/useMiniPlayer";
 import { RadioContext } from "./player/radio";
 import { usePlayer } from "./player/usePlayer";
+import { queries } from "./queries";
 import { type Navigation, NavigationContext, type Route } from "./route";
 import { AlbumScreen } from "./screens/Album";
 import { ArtistScreen } from "./screens/Artist";
@@ -23,6 +25,7 @@ import { MixScreen } from "./screens/Mix";
 import { NowPlaying } from "./screens/NowPlaying";
 import { PlaylistScreen } from "./screens/Playlist";
 import { type FocusRequest, SearchScreen } from "./screens/Search";
+import { FirstTaste, TasteScreen } from "./screens/Taste";
 import { Welcome } from "./screens/Welcome";
 import { YearScreen } from "./screens/Year";
 import { hasStarted, markStarted } from "./storage";
@@ -31,6 +34,9 @@ const HOME: Route = { name: "home" };
 
 export function App() {
   const [toast, notify, dismissToast] = useToast();
+  // Null until the owner saved or skipped the first-launch picks. If the server is down, the app
+  // goes on without asking: its screens say what is wrong.
+  const taste = useQuery(queries.taste());
   const player = usePlayer(notify);
   const mini = useMiniPlayer(notify);
   const nowPlaying = current(player.state.queue)?.id ?? null;
@@ -147,6 +153,8 @@ export function App() {
             onYear={(year) => navigation.replace({ name: "year", year })}
           />
         );
+      case "taste":
+        return <TasteScreen notify={notify} onDone={() => go((h) => h.slice(0, -1))} />;
       case "library":
         return <LibraryScreen player={player} notify={notify} />;
       case "liked":
@@ -167,6 +175,15 @@ export function App() {
         );
     }
   };
+
+  if (taste.isPending) return null;
+  if (taste.data === null)
+    return (
+      <>
+        <FirstTaste notify={notify} />
+        <Toast message={toast} onDismiss={dismissToast} />
+      </>
+    );
 
   if (showWelcome)
     return (

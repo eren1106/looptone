@@ -1,5 +1,6 @@
 // Every read the screens make, with its cache key and how long its answer stays fresh. A screen
 // visited again shows the cached answer at once; past its fresh time it is asked again quietly.
+import type { Language } from "@looptone/core";
 import { QueryClient, queryOptions } from "@tanstack/react-query";
 import {
   getAlbum,
@@ -11,6 +12,8 @@ import {
   getMixes,
   getRecent,
   getSong,
+  getSuggestedArtists,
+  getTaste,
   getYear,
   HttpError,
   LinkFailed,
@@ -60,4 +63,11 @@ export const queries = {
   recent: (limit: number) =>
     queryOptions({ queryKey: ["recent", limit], queryFn: () => getRecent(limit), ...LIVE }),
   lastPlay: () => queryOptions({ queryKey: ["last-play"], queryFn: getLastPlay, ...LIVE }),
+  /** Changes only when the owner saves new picks, which updates this cache itself. */
+  taste: () => queryOptions({ queryKey: ["taste"], queryFn: getTaste, staleTime: Infinity }),
+  suggestedArtists: (languages: readonly Language[]) =>
+    queryOptions({
+      queryKey: ["suggested-artists", [...languages].sort()],
+      queryFn: () => getSuggestedArtists(languages),
+    }),
 };

@@ -15,7 +15,9 @@ export type Route =
   | { name: "album"; id: string }
   /** A mix from Home. It lives only as long as the day it was made for, so it travels whole. */
   | { name: "mix"; mix: Mix }
-  | { name: "year"; year: number };
+  | { name: "year"; year: number }
+  /** "Make it yours": the languages and artists picked on first launch. */
+  | { name: "taste" };
 
 export type Navigation = {
   /** Open a screen on top of the current one. Back returns. */

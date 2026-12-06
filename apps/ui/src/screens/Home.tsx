@@ -10,6 +10,7 @@ import { greeting } from "../format";
 import type { Player } from "../player/usePlayer";
 import { queries } from "../queries";
 import type { Route } from "../route";
+import { languageNames } from "./Taste";
 
 const POPULAR_SHOWN = 6;
 const RECENT_SHOWN = 6;
@@ -25,6 +26,7 @@ type Props = {
 
 export function HomeScreen({ player, nowPlaying, onPlay, onNavigate, onOpenSearch }: Props) {
   const charts = useQuery(queries.charts());
+  const taste = useQuery(queries.taste());
   // Loaded each time Home opens, so it includes what played since. If the server is down, the
   // charts below already say so.
   const recent = useQuery(queries.recent(RECENT_SHOWN));
@@ -116,9 +118,21 @@ export function HomeScreen({ player, nowPlaying, onPlay, onNavigate, onOpenSearc
       )}
       {charts.data && charts.data.trending.length > 0 && (
         <section className="section" aria-labelledby="popular">
-          <h2 id="popular" className="section-title">
-            Popular right now
-          </h2>
+          <div className="section-row">
+            <h2 id="popular" className="section-title">
+              Popular right now
+            </h2>
+            <span className="section-note">
+              {taste.data?.languages.length ? `${languageNames(taste.data.languages)} · ` : ""}
+              <button
+                type="button"
+                className="link-btn"
+                onClick={() => onNavigate({ name: "taste" })}
+              >
+                {taste.data?.languages.length ? "Change" : "Pick your languages"}
+              </button>
+            </span>
+          </div>
           <div className="tile-grid">
             {charts.data.trending.slice(0, POPULAR_SHOWN).map((track, i) => (
               <TrackTile

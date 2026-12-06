@@ -2,11 +2,13 @@ import {
   type AddTracks,
   type Album,
   type Artist,
+  type ArtistSummary,
   type Charts,
   type Download,
   type ImportPreview,
   type ImportRequest,
   isLinkProblem,
+  type Language,
   type LastPlay,
   type Like,
   type LinkProblem,
@@ -26,6 +28,7 @@ import {
   type SavedTrack,
   type SearchResults,
   type Suggestion,
+  type TastePicks,
   type Track,
   type TrackId,
   type VideoId,
@@ -109,6 +112,13 @@ export const postImport = (request: ImportRequest) =>
 export const getSong = (id: string) => linkGet<Track>(`/api/song/${id}`);
 
 export const getCharts = () => get<Charts>("/api/charts");
+
+/** The first-launch picks, or null until the owner saved or skipped them. */
+export const getTaste = () => get<TastePicks | null>("/api/taste");
+export const putTaste = (picks: TastePicks) => send<void>("PUT", "/api/taste", picks);
+/** Popular artists in these languages, to pick from. */
+export const getSuggestedArtists = (languages: readonly Language[]) =>
+  get<ArtistSummary[]>(`/api/taste/artists?languages=${languages.join(",")}`);
 
 export const getArtist = (id: string) => get<Artist>(`/api/artist/${encodeURIComponent(id)}`);
 export const getAlbum = (id: string) => get<Album>(`/api/album/${encodeURIComponent(id)}`);

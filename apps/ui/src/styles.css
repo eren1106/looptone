@@ -1221,6 +1221,23 @@ p {
   color: var(--text-2);
 }
 
+.section-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+
+.section-row > :first-child {
+  white-space: nowrap;
+}
+
+.section-note {
+  color: var(--text-2);
+  font-size: 13px;
+}
+
 .greeting {
   font-size: 32px;
   font-weight: 800;

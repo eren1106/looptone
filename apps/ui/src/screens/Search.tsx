@@ -275,7 +275,7 @@ function TopResult({
           <PlayButton label={`Play ${track.title}`} onClick={onPlay} />
         </div>
       </div>
-      <span className="hint">
+      <span className="hint enter-hint">
         Press <kbd className="key key-strong">Enter</kbd> to play it
       </span>
     </section>

@@ -21,7 +21,7 @@ import {
   toTracks,
   type YoutubePlaylist,
 } from "./map";
-import { runYtDlp } from "./streams";
+import { runYtDlp, type YtDlp } from "./streams";
 
 /** The "Trending 20" playlist of a country, and its 40 top artists. */
 export type CountryCharts = { trendingListId: string | null; topArtists: ArtistSummary[] };
@@ -112,14 +112,31 @@ async function ytDlpPlaylist(listId: string): Promise<YoutubePlaylist> {
   throw new Error(`yt-dlp could not read ${listId}: ${err.trim().slice(0, 300)}`);
 }
 
+/**
+ * YouTube's own search through yt-dlp: videos rather than YouTube Music's songs, and no artists,
+ * but enough to find a song and play it. yt-dlp's YouTube Music search takes half a minute and
+ * leaves out artists, lengths and covers, so it is no use here.
+ */
+export async function ytDlpSearch(query: string, ytDlp: YtDlp = runYtDlp): Promise<Track[]> {
+  const { out, err, code } = await ytDlp(["--flat-playlist", "-J", `ytsearch20:${query}`]);
+  if (code !== 0) throw new Error(`yt-dlp could not search: ${err.trim().slice(0, 300)}`);
+  return fromFlatPlaylist(JSON.parse(out)).tracks;
+}
+
 export const youtubeMusic: Catalog = {
+  /** youtubei.js searches YouTube Music; when it breaks, yt-dlp still finds songs. */
   async search(query) {
-    const yt = await innertube();
-    const [songs, artists] = await Promise.all([
-      youtubeMusic.searchSongs(query),
-      yt.music.search(query, { type: "artist" }),
-    ]);
-    return { songs, artists: (firstShelf(artists) ?? []).flatMap((n) => toArtist(n) ?? []) };
+    try {
+      const yt = await innertube();
+      const [songs, artists] = await Promise.all([
+        youtubeMusic.searchSongs(query),
+        yt.music.search(query, { type: "artist" }),
+      ]);
+      return { songs, artists: (firstShelf(artists) ?? []).flatMap((n) => toArtist(n) ?? []) };
+    } catch (e) {
+      console.warn("youtubei.js could not search, trying yt-dlp:", (e as Error).message);
+      return { songs: await ytDlpSearch(query), artists: [] };
+    }
   },
 
   async searchSongs(query) {

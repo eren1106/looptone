@@ -2,6 +2,7 @@ import { current, type Track } from "@looptone/core";
 import { useQuery } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { BackIcon } from "./components/Icons";
+import { PhoneDock } from "./components/PhoneDock";
 import { PlayerBar } from "./components/PlayerBar";
 import { QueuePanel } from "./components/QueuePanel";
 import { Sidebar } from "./components/Sidebar";
@@ -206,7 +207,7 @@ export function App() {
       <DownloadsProvider notify={notify}>
         <NavigationContext.Provider value={navigation}>
           <RadioContext.Provider value={player.startRadio}>
-            <div className="shell">
+            <div className={showNowPlaying ? "shell np-open" : "shell"}>
               <div className="np-stage">
                 <div className="shell-body" inert={showNowPlaying}>
                   <Sidebar route={route} onNavigate={(to) => go(() => [to])} />
@@ -227,6 +228,14 @@ export function App() {
                 </div>
                 {showNowPlaying && <NowPlaying player={player} onClose={closeNowPlaying} />}
               </div>
+              {!showNowPlaying && (
+                <PhoneDock
+                  player={player}
+                  route={route}
+                  onNavigate={(to) => go(() => [to])}
+                  onOpenNowPlaying={() => setLyricsOpen(true)}
+                />
+              )}
               <PlayerBar
                 player={player}
                 queueOpen={queueOpen}

@@ -2137,12 +2137,129 @@ p {
 
 /* Phone width: the main area and the player bar only. */
 
+/* Phone width: the song playing and three tabs, docked at the bottom in place of the sidebar and
+   the player bar. */
+
+.dock {
+  display: none;
+}
+
+.dock-player {
+  position: relative;
+  height: 56px;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 4px 0 8px;
+  background: var(--surface);
+}
+
+.dock-player::before,
+.dock-progress {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  pointer-events: none;
+}
+
+.dock-player::before {
+  content: "";
+  background: var(--line);
+}
+
+.dock-progress {
+  background: var(--pink);
+  transform-origin: left;
+}
+
+.dock-song {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+}
+
+.dock-song .track-title {
+  font-size: 14px;
+}
+
+.dock-btn {
+  width: 48px;
+  height: 48px;
+  color: var(--text);
+}
+
+.dock-tabs {
+  display: flex;
+  border-top: 1px solid var(--line);
+  /* Clear of the phone's home bar. */
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+.dock-tab {
+  flex: 1;
+  height: 56px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  color: var(--text-2);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.dock-tab > .ic {
+  width: 24px;
+  height: 24px;
+}
+
+.dock-tab[aria-current="page"] {
+  color: var(--pink);
+}
+
 @media (max-width: 900px) {
   .sidebar,
   .queue,
   .volume,
   .song-added {
     display: none;
+  }
+
+  /* Edge to edge: a phone has no room for gaps between panels. The small viewport height keeps
+     the dock above the browser's own toolbar. */
+  .shell {
+    height: 100dvh;
+    min-height: 0;
+    padding: env(safe-area-inset-top) 0 0;
+    gap: 0;
+  }
+
+  .main {
+    border-radius: 0;
+    padding: 16px 16px 32px;
+    gap: 28px;
+  }
+
+  /* Now Playing has no controls of its own yet: it keeps the player bar. */
+  .shell:not(.np-open) .player {
+    display: none;
+  }
+
+  .dock {
+    display: flex;
+    flex-direction: column;
+    flex: none;
+    background: var(--bg);
+  }
+
+  .toast-region {
+    bottom: calc(132px + env(safe-area-inset-bottom));
   }
 
   .song-grid {

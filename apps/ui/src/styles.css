@@ -1222,6 +1222,14 @@ p {
   color: var(--text-2);
 }
 
+/* A touch screen has no keyboard shortcuts to show. */
+@media (pointer: coarse) {
+  .search-link > .key,
+  .key-hints {
+    display: none;
+  }
+}
+
 .section-row {
   display: flex;
   align-items: baseline;

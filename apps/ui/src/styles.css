@@ -1753,6 +1753,18 @@ p {
   color: var(--text-2);
 }
 
+/* Downloaded, Local files and Sound, at phone width only: the sidebar has them elsewhere. */
+.library-more {
+  display: none;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.library-more > .chip-btn {
+  border-radius: 999px;
+  background: var(--surface);
+}
+
 /* Song table: a playlist's or Liked songs' rows */
 
 .songs {
@@ -2290,6 +2302,10 @@ p {
 
   .lib-meta {
     display: none;
+  }
+
+  .library-more {
+    display: flex;
   }
 
   .lib-grid {

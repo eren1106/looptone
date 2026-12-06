@@ -2,8 +2,17 @@ import type { Track } from "@looptone/core";
 import { useState } from "react";
 import { getPlaylist } from "../api";
 import { FindBox } from "../components/FindBox";
-import { GridIcon, ListIcon, PlayIcon, PlusIcon, SortIcon } from "../components/Icons";
+import {
+  DownloadIcon,
+  FolderIcon,
+  GridIcon,
+  ListIcon,
+  PlayIcon,
+  PlusIcon,
+  SortIcon,
+} from "../components/Icons";
 import { LikedCover, PlaylistCover } from "../components/PlaylistCover";
+import { SoundIcon, SoundPanel } from "../components/SoundPanel";
 import { LoadError, Loading } from "../components/Status";
 import { formatAgo, songCount } from "../format";
 import {
@@ -28,6 +37,7 @@ export function LibraryScreen({ player, notify }: Props) {
   const { state } = library;
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<LibrarySort>("recent");
+  const [soundOpen, setSoundOpen] = useState(false);
   const [view, setView] = useState<LibraryView>(loadLibraryView);
   const shelves = arrangeLibrary(state.playlists, state.likes, sort, query);
   const now = Date.now();
@@ -90,6 +100,36 @@ export function LibraryScreen({ player, notify }: Props) {
           New playlist
         </button>
       </div>
+
+      {/* At phone width the sidebar is hidden: what only it led to is here. */}
+      <nav className="library-more" aria-label="More in your library">
+        <button
+          type="button"
+          className="chip-btn"
+          onClick={() => navigation.open({ name: "downloaded" })}
+        >
+          <DownloadIcon />
+          Downloaded
+        </button>
+        <button
+          type="button"
+          className="chip-btn"
+          onClick={() => navigation.open({ name: "local" })}
+        >
+          <FolderIcon />
+          Local files
+        </button>
+        <button
+          type="button"
+          className="chip-btn"
+          aria-haspopup="dialog"
+          onClick={() => setSoundOpen(true)}
+        >
+          <SoundIcon />
+          Sound
+        </button>
+      </nav>
+      <SoundPanel open={soundOpen} onClose={() => setSoundOpen(false)} />
 
       <div className="library-tools">
         <FindBox id="find-in-library" label="Find in library" value={query} onChange={setQuery} />

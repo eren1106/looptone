@@ -6,5 +6,12 @@ const server = "http://127.0.0.1:4517";
 
 export default defineConfig({
   plugins: [react()],
-  server: { proxy: { "/api": server, "/stream": server, "/video": server } },
+  server: {
+    proxy: {
+      "/api": server,
+      "/stream": server,
+      "/video": server,
+      "/ws": { target: server, ws: true },
+    },
+  },
 });

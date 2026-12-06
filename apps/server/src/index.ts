@@ -7,6 +7,7 @@ import { createLibrary } from "./library";
 import { createLocalFiles } from "./local";
 import { createLyrics, lyricsRoutes } from "./lyrics";
 import { createRecommender, recommendRoutes } from "./recommend";
+import { createRoom, type Device } from "./room";
 import { createStreams, youtubeLoudness, ytDlp } from "./streams";
 import { serveUi } from "./ui";
 
@@ -36,7 +37,16 @@ app.route("/api", recommendRoutes(createRecommender({ db, library, catalog: yout
 const uiDir = process.env.LOOPTONE_UI_DIR ?? join(import.meta.dir, "../../ui/dist");
 serveUi(app, uiDir);
 
+const room = createRoom();
+
 // Local only: the server never listens on other network interfaces.
-const server = Bun.serve({ hostname: "127.0.0.1", port, fetch: app.fetch, idleTimeout: 0 });
+const server = Bun.serve<Device>({
+  hostname: "127.0.0.1",
+  port,
+  idleTimeout: 0,
+  websocket: room.websocket,
+  fetch: (req, server) =>
+    new URL(req.url).pathname === "/ws" ? room.upgrade(req, server) : app.fetch(req, server),
+});
 console.log(`Looptone server on http://${server.hostname}:${server.port}`);
 console.log(`Library: ${databasePath}`);

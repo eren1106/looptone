@@ -9,6 +9,7 @@ import { createLyrics, lyricsRoutes } from "./lyrics";
 import { createRecommender, recommendRoutes } from "./recommend";
 import { createStreams, youtubeLoudness, ytDlp } from "./streams";
 import { createTaste, tasteRoutes } from "./taste";
+import { createTools, toolsRoutes } from "./tools";
 import { serveUi } from "./ui";
 
 const port = Number(process.env.LOOPTONE_PORT ?? 4517);
@@ -34,6 +35,7 @@ const app = createApp({
 app.route("/api", lyricsRoutes(lyrics));
 const taste = createTaste({ db, catalog: youtubeMusic });
 app.route("/api", tasteRoutes(taste));
+app.route("/api", toolsRoutes(createTools()));
 app.route(
   "/api",
   recommendRoutes(

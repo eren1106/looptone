@@ -16,9 +16,14 @@ export type YtDlpResult = { out: string; err: string; code: number };
 export type YtDlpOptions = { onLine?: (line: string) => void; signal?: AbortSignal };
 
 /** Run yt-dlp (LOOPTONE_YTDLP, else the one on the PATH) and collect what it prints. */
-export async function runYtDlp(args: string[], options: YtDlpOptions = {}): Promise<YtDlpResult> {
+export function runYtDlp(args: string[], options: YtDlpOptions = {}): Promise<YtDlpResult> {
+  return execYtDlp(["--no-update", ...args], options);
+}
+
+/** runYtDlp without its --no-update, for the one call that updates yt-dlp. */
+export async function execYtDlp(args: string[], options: YtDlpOptions = {}): Promise<YtDlpResult> {
   const bin = process.env.LOOPTONE_YTDLP ?? "yt-dlp";
-  const proc = Bun.spawn([bin, "--no-update", ...args], { stdout: "pipe", stderr: "pipe" });
+  const proc = Bun.spawn([bin, ...args], { stdout: "pipe", stderr: "pipe" });
   const stop = () => proc.kill();
   options.signal?.addEventListener("abort", stop, { once: true });
   try {

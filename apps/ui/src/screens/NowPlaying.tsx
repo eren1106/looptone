@@ -12,7 +12,7 @@ import { useQuery } from "@tanstack/react-query";
 import { type CSSProperties, useEffect, useRef, useState } from "react";
 import { Cover } from "../components/Cover";
 import { DownloadButton } from "../components/DownloadButton";
-import { CheckIcon } from "../components/Icons";
+import { CheckIcon, ChevronDownIcon } from "../components/Icons";
 import { LikeButton } from "../components/LikeButton";
 import { artistNames, formatDuration } from "../format";
 import { useAudioState } from "../player/useAudioState";
@@ -307,11 +307,5 @@ const VideoIcon = () => (
   <svg className="ic" viewBox="0 0 24 24" width={16} height={16} aria-hidden="true">
     <rect x="3" y="6" width="13" height="12" rx="2" />
     <path d="m16 10 5-3v10l-5-3" />
-  </svg>
-);
-
-const ChevronDownIcon = ({ size }: { size: number }) => (
-  <svg className="ic" viewBox="0 0 24 24" width={size} height={size} aria-hidden="true">
-    <path d="m6 9 6 6 6-6" />
   </svg>
 );

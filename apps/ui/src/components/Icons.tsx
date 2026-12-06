@@ -39,6 +39,12 @@ export const CloseIcon = () => (
   </Stroke>
 );
 
+export const ChevronDownIcon = ({ size }: Size) => (
+  <Stroke {...(size ? { size } : {})}>
+    <path d="m6 9 6 6 6-6" />
+  </Stroke>
+);
+
 export const BackIcon = () => (
   <Stroke>
     <path d="M15 5l-7 7 7 7" />

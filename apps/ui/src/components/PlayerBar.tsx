@@ -7,6 +7,7 @@ import { AddToPlaylist } from "./AddToPlaylist";
 import { Cover } from "./Cover";
 import { DownloadButton } from "./DownloadButton";
 import {
+  ChevronDownIcon,
   NextIcon,
   PauseIcon,
   PlayIcon,
@@ -70,11 +71,25 @@ export function PlayerBar({
       <div className="player-track">
         {track && (
           <>
-            <Cover src={track.artworkUrl} seed={track.id} size={56} />
-            <span className="track-text">
-              <span className="track-title ellipsis">{track.title}</span>
-              <span className="track-artist ellipsis">{artistNames(track)}</span>
-            </span>
+            <button
+              type="button"
+              className="player-song"
+              data-open={lyricsOpen || undefined}
+              title={lyricsOpen ? "Close Now Playing" : "Open Now Playing"}
+              onClick={onToggleLyrics}
+            >
+              <span className="sr-only">{lyricsOpen ? "Close" : "Open"} Now Playing: </span>
+              <span className="player-cover">
+                <Cover src={track.artworkUrl} seed={track.id} size={56} />
+                <span className="player-expand">
+                  <ChevronDownIcon size={24} />
+                </span>
+              </span>
+              <span className="track-text">
+                <span className="track-title ellipsis">{track.title}</span>
+                <span className="track-artist ellipsis">{artistNames(track)}</span>
+              </span>
+            </button>
             <span className="player-tools">
               <LikeButton track={track} />
               <AddToPlaylist track={track} />

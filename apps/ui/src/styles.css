@@ -380,6 +380,49 @@ p {
   min-width: 0;
 }
 
+/* The song opens Now Playing, as the phone's mini bar does. */
+.player-song {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  margin: -4px;
+  padding: 4px 12px 4px 4px;
+  border-radius: 8px;
+  text-align: left;
+  transition: background 0.15s;
+}
+
+.player-song:hover {
+  background: var(--hover);
+}
+
+.player-cover {
+  position: relative;
+  flex: none;
+}
+
+.player-expand {
+  position: absolute;
+  inset: 0;
+  border-radius: 6px;
+  background: rgb(0 0 0 / 55%);
+  color: #ffffff;
+  display: grid;
+  place-items: center;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+
+.player-song:is(:hover, :focus-visible) .player-expand {
+  opacity: 1;
+}
+
+/* Up to open; down, like Now Playing's own close, once it is open. */
+.player-song:not([data-open]) .player-expand {
+  transform: rotate(180deg);
+}
+
 .player-tools {
   display: flex;
   flex: none;

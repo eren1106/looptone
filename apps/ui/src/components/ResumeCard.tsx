@@ -37,33 +37,35 @@ export function ResumeCard({ player }: { player: Player }) {
   };
 
   return (
-    <div className="resume">
-      <span className="resume-cover">
-        <Cover src={track.artworkUrl} seed={track.id} radius={8} />
-      </span>
-      <div className="resume-text">
-        <span className="resume-label">
-          {playing ? "Now playing" : "Pick up where you left off"}
+    <div className="resume-box">
+      <div className="resume">
+        <span className="resume-cover">
+          <Cover src={track.artworkUrl} seed={track.id} radius={8} />
         </span>
-        <span className="resume-title ellipsis">{track.title}</span>
-        <span className="muted ellipsis">{artistNames(track)}</span>
-        <div className="resume-progress">
-          {durationMs > 0 && (
-            <span className="mini-bar" aria-hidden="true">
-              <span style={{ width: `${Math.min(100, (positionMs / durationMs) * 100)}%` }} />
-            </span>
-          )}
-          <span className="time-inline">
-            {formatTime(positionMs)}
-            {durationMs > 0 && ` / ${formatDuration(durationMs)}`}
+        <div className="resume-text">
+          <span className="resume-label">
+            {playing ? "Now playing" : "Pick up where you left off"}
           </span>
+          <span className="resume-title ellipsis">{track.title}</span>
+          <span className="muted ellipsis">{artistNames(track)}</span>
+          <div className="resume-progress">
+            {durationMs > 0 && (
+              <span className="mini-bar" aria-hidden="true">
+                <span style={{ width: `${Math.min(100, (positionMs / durationMs) * 100)}%` }} />
+              </span>
+            )}
+            <span className="time-inline">
+              {formatTime(positionMs)}
+              {durationMs > 0 && ` / ${formatDuration(durationMs)}`}
+            </span>
+          </div>
         </div>
+        <PlayButton
+          label={playing ? `Pause ${track.title}` : `Play ${track.title}`}
+          playing={playing}
+          onClick={resume}
+        />
       </div>
-      <PlayButton
-        label={playing ? `Pause ${track.title}` : `Play ${track.title}`}
-        playing={playing}
-        onClick={resume}
-      />
     </div>
   );
 }

@@ -8,6 +8,7 @@ import { createLocalFiles } from "./local";
 import { createLyrics, lyricsRoutes } from "./lyrics";
 import { createRecommender, recommendRoutes } from "./recommend";
 import { createStreams, youtubeLoudness, ytDlp } from "./streams";
+import { createTaste, tasteRoutes } from "./taste";
 import { serveUi } from "./ui";
 
 const port = Number(process.env.LOOPTONE_PORT ?? 4517);
@@ -31,7 +32,19 @@ const app = createApp({
   local,
 });
 app.route("/api", lyricsRoutes(lyrics));
-app.route("/api", recommendRoutes(createRecommender({ db, library, catalog: youtubeMusic })));
+const taste = createTaste({ db, catalog: youtubeMusic });
+app.route("/api", tasteRoutes(taste));
+app.route(
+  "/api",
+  recommendRoutes(
+    createRecommender({
+      db,
+      library,
+      catalog: youtubeMusic,
+      picked: () => taste.get()?.artists ?? [],
+    }),
+  ),
+);
 // The UI build. Run `bun run --filter @looptone/ui build` first; in development Vite serves the UI.
 const uiDir = process.env.LOOPTONE_UI_DIR ?? join(import.meta.dir, "../../ui/dist");
 serveUi(app, uiDir);

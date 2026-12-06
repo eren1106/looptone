@@ -1,6 +1,7 @@
 import {
   type Album,
   type Artist,
+  type ArtistSummary,
   type Charts,
   type LinkProblem,
   problemText,
@@ -8,7 +9,7 @@ import {
   type Track,
   type VideoId,
 } from "@looptone/core";
-import { Innertube } from "youtubei.js";
+import { Innertube, YTNodes } from "youtubei.js";
 import {
   fromFlatPlaylist,
   type Node,
@@ -22,6 +23,9 @@ import {
 } from "./map";
 import { runYtDlp } from "./streams";
 
+/** The "Trending 20" playlist of a country, and its 40 top artists. */
+export type CountryCharts = { trendingListId: string | null; topArtists: ArtistSummary[] };
+
 export type Catalog = {
   search(query: string): Promise<SearchResults>;
   /** Songs only: official audio from the artists' own uploads. */
@@ -29,7 +33,13 @@ export type Catalog = {
   artist(id: string): Promise<Artist>;
   album(id: string): Promise<Album>;
   upNext(videoId: string): Promise<Track[]>;
+  /** Trending songs and new releases, in the region YouTube picks from this computer's IP. */
   charts(): Promise<Charts>;
+  /**
+   * One country's YouTube Music charts (TW, US). Unlike charts(), these follow the country asked
+   * for, not the IP: YouTube ignores the session's region on the explore page, and honours it here.
+   */
+  countryCharts(country: string): Promise<CountryCharts>;
   /** Every page of a playlist. Throws a LinkError when it is private or does not exist. */
   playlist(listId: string): Promise<YoutubePlaylist>;
   /** One song by its video id, or null when YouTube has no such video. */
@@ -181,6 +191,23 @@ export const youtubeMusic: Catalog = {
       if (/queue was empty/i.test((e as Error).message)) return null;
       throw e;
     }
+  },
+
+  async countryCharts(country) {
+    const res = await (await innertube()).actions.execute("/browse", {
+      browseId: "FEmusic_charts",
+      formData: { selectedValues: [country] },
+      client: "YTMUSIC",
+      parse: true,
+    });
+    const shelves = (res.contents_memo?.getType(YTNodes.MusicCarouselShelf) ?? []) as unknown;
+    const top = findShelf(shelves, "Top artists");
+    const videos = findShelf(shelves, "Video charts");
+    const trending = (videos?.contents ?? []).find((n) => text(n.title).startsWith("Trending"));
+    return {
+      trendingListId: trending?.id?.replace(/^VL/, "") || null,
+      topArtists: (top?.contents ?? []).flatMap((n) => toArtist(n) ?? []),
+    };
   },
 
   async charts() {

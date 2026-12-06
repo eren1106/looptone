@@ -25,6 +25,7 @@ const catalog: Catalog = {
   album: async (id) => ({ id, title: "B", subtitle: "", artworkUrl: "", artist: "A", tracks: [] }),
   upNext: async () => [song("De6HUC8iR58")],
   charts: async () => ({ trending: [], newReleases: [] }),
+  countryCharts: async () => ({ trendingListId: null, topArtists: [] }),
   searchSongs: async () => [],
   playlist: async () => ({ name: "", tracks: [], unavailable: 0 }),
   song: async () => null,

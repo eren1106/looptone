@@ -3,7 +3,7 @@
 // `mixes` table until the day (or, for the weekly mix, the week) changes.
 import type { Database } from "bun:sqlite";
 import {
-  artistKey,
+  artistKeyIn,
   buildTaste,
   type Candidate,
   isWanted,
@@ -65,6 +65,8 @@ type Options = {
   db: Database;
   library: Library;
   catalog: Pick<Catalog, "upNext" | "song" | "artist" | "album">;
+  /** Artists the owner picked on first launch. */
+  picked?: () => readonly { id: string; name: string }[];
   now?: () => number;
 };
 
@@ -88,7 +90,8 @@ function mondayOf(d: Date): Date {
   return monday;
 }
 
-const primaryKey = (track: Track) => artistKey(track.artists[0]?.name ?? "");
+const primaryKey = (taste: Taste, track: Track) =>
+  artistKeyIn(taste, track.artists[0] ?? { id: "", name: "" });
 
 function covers(tracks: readonly Suggestion[]): string[] {
   const out: string[] = [];
@@ -107,7 +110,13 @@ function artistLine(tracks: readonly Suggestion[], lead?: string): string {
   return names.length > 3 ? `${names.slice(0, 3).join(", ")} and more` : names.join(", ");
 }
 
-export function createRecommender({ db, library, catalog, now = Date.now }: Options) {
+export function createRecommender({
+  db,
+  library,
+  catalog,
+  picked = () => [],
+  now = Date.now,
+}: Options) {
   const q = {
     plays: db.prepare<PlayRow, []>("SELECT track_id, played_at, ms_listened, ended FROM plays"),
     feedback: db.prepare<
@@ -179,7 +188,7 @@ export function createRecommender({ db, library, catalog, now = Date.now }: Opti
         at: f.at,
       })),
     ];
-    return { taste: buildTaste(signals, now()), plays };
+    return { taste: buildTaste(signals, now(), picked()), plays };
   }
 
   /** The owner's favourite songs, best first. */
@@ -233,8 +242,8 @@ export function createRecommender({ db, library, catalog, now = Date.now }: Opti
   async function dailyMixes(taste: Taste): Promise<Mix[]> {
     const liked = favourites(taste);
     const seeds = topArtists(taste, DAILY_MIXES * 2).flatMap((artist) => {
-      const key = artistKey(artist.name);
-      const own = liked.filter((t) => t.artists.some((a) => artistKey(a.name) === key));
+      const key = artistKeyIn(taste, artist);
+      const own = liked.filter((t) => t.artists.some((a) => artistKeyIn(taste, a) === key));
       const seed = own.find((t) => videoIdOf(t.id));
       return seed ? [{ artist, key, own, seed }] : [];
     });
@@ -250,14 +259,14 @@ export function createRecommender({ db, library, catalog, now = Date.now }: Opti
       if (mixes.length === DAILY_MIXES) break;
       if (!next || used.has(key)) continue;
       // Familiar songs from the artists YouTube puts next to this one keep the mix in one sound.
-      const near = new Set([key, ...next.map((c) => primaryKey(c.track))]);
-      const familiar = liked.filter((t) => near.has(primaryKey(t)) && !own.includes(t));
+      const near = new Set([key, ...next.map((c) => primaryKey(taste, c.track))]);
+      const familiar = liked.filter((t) => near.has(primaryKey(taste, t)) && !own.includes(t));
       const candidates = [...own, ...familiar]
         .map((track) => ({ track, seed: artist.name }))
         .concat(next.map((c) => ({ ...c, seed: artist.name })));
       const tracks = rank(taste, candidates, { now: now(), limit: MIX_SIZE, perArtist: 3 });
       if (tracks.length < MIN_MIX) continue;
-      for (const s of tracks) used.add(primaryKey(s.track));
+      for (const s of tracks) used.add(primaryKey(taste, s.track));
       mixes.push({
         id: `around:${key}`,
         title: `Around ${artist.name}`,
@@ -377,10 +386,15 @@ export function createRecommender({ db, library, catalog, now = Date.now }: Opti
     const part = partOfDay(date.getHours());
     const playsToGo = Math.max(0, MIX_AFTER_PLAYS - plays.length);
     const ready = playsToGo === 0;
+    // Picked artists are enough to go on for their new releases; the other mixes need listening.
+    const artists = picked();
+    const pickedKey = artists.map((a) => a.id).join(",");
     const kinds = await Promise.all([
       ready ? cached("daily", today, () => dailyMixes(taste)) : [],
       ready ? cached("discovery", localDay(mondayOf(date)), () => discovery(taste)) : [],
-      ready ? cached("releases", today, () => releases(taste)) : [],
+      ready || artists.length > 0
+        ? cached("releases", `${today} ${pickedKey}`, () => releases(taste))
+        : [],
       cached("time", `${today} ${part}`, async () => timeMix(taste, plays, part)),
     ]);
     // A song marked "Not for me" since the mix was built leaves it at once.

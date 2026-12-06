@@ -69,7 +69,6 @@ export function createApp(deps: Deps) {
 
   app.get("/api/artist/:id", async (c) => c.json(await catalog.artist(c.req.param("id"))));
   app.get("/api/album/:id", async (c) => c.json(await catalog.album(c.req.param("id"))));
-  app.get("/api/charts", async (c) => c.json(await catalog.charts()));
 
   app.get("/api/song/:id", async (c) => {
     const id = videoParam(c.req.param("id"));

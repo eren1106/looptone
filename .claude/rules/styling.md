@@ -18,6 +18,19 @@ squashed to fit the window height instead of making the page scroll.
 
 *The Home search bar was squashed flat.*
 
+## An override must come after the rule it overrides
+
+A `@media` or `@container` block adds no specificity. When it sets the same
+selector as a plain rule, whichever comes later in `styles.css` wins, so a
+narrow-screen block placed above the base rules it means to change never
+applies, and nothing says so. Put each override block at the end of its section,
+after every rule it changes, and after adding one, confirm in the browser
+(`getComputedStyle`) that the value really changed.
+
+*The song table's narrow rules sat above `.song-num` and `.song-time`, so phone
+rows kept the number and squashed every title; a later narrow-screen block
+had also replaced the table's own column rules.*
+
 ## Check spacing by measuring it
 
 In the browser, measure the distance between elements with

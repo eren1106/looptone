@@ -1,8 +1,10 @@
-// What the UI keeps in localStorage: this device's preferences. The library and the resume
-// position live on the server. Stored values can be missing, old or hand-edited, so every read
-// checks the shape and falls back.
+// What the UI keeps in localStorage: this device's preferences and its resume spot. The library
+// and the listening history live on the server. Stored values can be missing, old or hand-edited,
+// so every read checks the shape and falls back.
+import { type LastPlay, parseTrack } from "@looptone/core";
 
 const KEY = {
+  resume: "looptone.resume",
   started: "looptone.started",
   volume: "looptone.volume",
   libraryView: "looptone.libraryView",
@@ -40,3 +42,14 @@ export type LibraryView = "grid" | "list";
 export const loadLibraryView = (): LibraryView =>
   read(KEY.libraryView) === "list" ? "list" : "grid";
 export const saveLibraryView = (view: LibraryView): void => write(KEY.libraryView, view);
+
+/** Where this device stopped: saved every few seconds while a song plays, so it survives a crash. */
+export function loadResume(): LastPlay | null {
+  const value = read(KEY.resume) as Partial<LastPlay> | null;
+  const track = parseTrack(value?.track);
+  if (!track || typeof value?.playedAt !== "number" || typeof value.positionMs !== "number")
+    return null;
+  return { track, playedAt: value.playedAt, positionMs: value.positionMs };
+}
+
+export const saveResume = (resume: LastPlay): void => write(KEY.resume, resume);

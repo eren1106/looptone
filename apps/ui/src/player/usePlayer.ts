@@ -3,6 +3,7 @@ import {
   ended,
   needsAutoplay,
   type RadioFrom,
+  SKIP_MS,
   type Track,
   upcoming,
   type VideoId,
@@ -18,7 +19,7 @@ import {
   putPlay,
   youtubeUnreachable,
 } from "../api";
-import { loadVolume, saveVolume } from "../storage";
+import { loadVolume, saveResume, saveVolume } from "../storage";
 import { finished, heard, type Listen, newListenId, seeked, startListen, toReport } from "./listen";
 import { Output } from "./output";
 import {
@@ -55,8 +56,12 @@ export type Player = {
   startRadio: (source: RadioSource) => void;
 };
 
-/** How often the listen is reported while a song plays: the resume card's position and history. */
-const REPORT_EVERY_MS = 5000;
+/**
+ * How often the resume spot is saved on this device while a song plays. The server hears about a
+ * listen only when it changes meaning: at 30 s (it counts as a play), and when it stops (pause,
+ * skip, end, or the window closing).
+ */
+const SAVE_RESUME_EVERY_MS = 5000;
 
 export function usePlayer(notify: Notify): Player {
   const [audio] = useState(() => new Output(loadVolume()));
@@ -65,17 +70,29 @@ export function usePlayer(notify: Notify): Player {
 
   /** The listen to the current song. A new one starts with every cue to start a song. */
   const listen = useRef<Listen | null>(null);
-  const reported = useRef({ json: "", at: 0 });
-  const report = useCallback((keepalive = false) => {
+  const reported = useRef("");
+  const savedAt = useRef(0);
+  /** Keep the resume spot on this device. Free: no request. */
+  const keep = useCallback(() => {
     const now = listen.current;
     const play = now && toReport(now);
-    reported.current.at = Date.now();
-    if (!now || !play) return;
-    const json = JSON.stringify([now.id, play]);
-    if (json === reported.current.json) return;
-    reported.current.json = json;
-    putPlay(now.id, play, keepalive);
+    savedAt.current = Date.now();
+    if (play)
+      saveResume({ track: play.track, playedAt: play.playedAt, positionMs: play.positionMs });
   }, []);
+  const report = useCallback(
+    (keepalive = false) => {
+      keep();
+      const now = listen.current;
+      const play = now && toReport(now);
+      if (!now || !play) return;
+      const json = JSON.stringify([now.id, play]);
+      if (json === reported.current) return;
+      reported.current = json;
+      putPlay(now.id, play, keepalive);
+    },
+    [keep],
+  );
 
   const playAudio = useCallback(() => {
     audio.play().catch((e: unknown) => {
@@ -130,13 +147,22 @@ export function usePlayer(notify: Notify): Player {
         },
       ],
       ["pause", () => report()],
-      ["seeking", () => update((l) => seeked(l, positionMs()))],
+      [
+        "seeking",
+        () => {
+          update((l) => seeked(l, positionMs()));
+          keep();
+        },
+      ],
       [
         "timeupdate",
         () => {
-          if (audio.paused) return;
+          if (audio.paused || !listen.current) return;
+          const before = listen.current.msListened;
           update((l) => heard(l, positionMs()));
-          if (Date.now() - reported.current.at >= REPORT_EVERY_MS) report();
+          // Past 30 s the listen counts as a play: tell the server now, in case nothing follows.
+          if (before < SKIP_MS && listen.current.msListened >= SKIP_MS) report();
+          else if (Date.now() - savedAt.current >= SAVE_RESUME_EVERY_MS) keep();
         },
       ],
       ["volumechange", () => saveVolume(audio.volume)],
@@ -148,7 +174,7 @@ export function usePlayer(notify: Notify): Player {
       for (const [name, handler] of handlers) audio.removeEventListener(name, handler);
       window.removeEventListener("pagehide", onHide);
     };
-  }, [audio, report]);
+  }, [audio, keep, report]);
 
   useEffect(() => {
     if (state.error) notify(state.error.text, "error");

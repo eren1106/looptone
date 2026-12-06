@@ -4,6 +4,7 @@ import { artistNames, formatDuration, formatTime } from "../format";
 import { useAudioState } from "../player/useAudioState";
 import type { Player } from "../player/usePlayer";
 import { queries } from "../queries";
+import { loadResume } from "../storage";
 import { Cover } from "./Cover";
 import { PlayButton } from "./PlayButton";
 
@@ -11,14 +12,18 @@ import { PlayButton } from "./PlayButton";
 const NEAR_END_MS = 5000;
 
 /**
- * The song playing now, or else the last song played, at the point it stopped. The server keeps
- * that point, so it survives a restart. Shows nothing on a fresh install.
+ * The song playing now, or else the last song played, at the point it stopped. This device keeps
+ * that point every few seconds; the server has it as of the last report, which another device
+ * (the desktop app or a browser) may have sent later. The newer listen wins. Shows nothing on a
+ * fresh install.
  */
 export function ResumeCard({ player }: { player: Player }) {
   const { state, dispatch, audio, togglePlay } = player;
   const live = current(state.queue);
   const now = useAudioState(audio);
-  const saved = useQuery(queries.lastPlay()).data ?? null;
+  const server = useQuery(queries.lastPlay()).data ?? null;
+  const local = loadResume();
+  const saved = local && (!server || local.playedAt >= server.playedAt) ? local : server;
   const track = live ?? saved?.track;
   if (!track) return null;
 

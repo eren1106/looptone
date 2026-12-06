@@ -339,7 +339,7 @@ phone width: the sidebar and the queue panel hide, and grids drop to one column.
    - Footer: a lock icon and "Your library and listening history stay on this
      device."
 2. **Home.** A sidebar, the main area, a queue panel, and a player bar.
-   - Sidebar (248 px): logo; Home, Search (shows `Ctrl K`), Library; then
+   - Sidebar (248 px): logo; Home, Library; then
      "Playlists" with a + button: Liked songs, Downloaded, then the user's
      playlists.
    - Main area: a search field that opens Search; a greeting ("Good

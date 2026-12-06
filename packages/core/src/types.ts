@@ -1,3 +1,5 @@
+import type { Suggestion } from "./recommend";
+
 export type VideoId = string & { readonly brand: "VideoId" };
 
 const VIDEO_ID = /^[A-Za-z0-9_-]{11}$/;
@@ -256,3 +258,38 @@ export type LocalLibrary = {
 
 /** PUT /api/local/folders: absolute paths of folders on the server's computer. Saving starts a scan. */
 export type MusicFolders = { folders: string[] };
+
+// Recommendations: suggestions, radios, mixes and the year in review, built from the owner's plays.
+
+/** A list made for the owner on Home, rebuilt each day (the weekly one each Monday). */
+export type Mix = {
+  id: string;
+  title: string;
+  /** One line on what is inside. */
+  line: string;
+  /** Artwork for the cover: up to 4 different images. */
+  covers: string[];
+  tracks: Suggestion[];
+};
+
+/** GET /api/mixes. `playsToGo`: how many more plays until the mixes have enough to go on. */
+export type Mixes = { mixes: Mix[]; playsToGo: number };
+
+/** GET /api/radio/:from/:id: songs to start a radio with. More come from autoplay. */
+export type RadioFrom = "song" | "artist" | "playlist";
+
+export type YearSong = { track: Track; plays: number };
+export type YearArtist = { id: string; name: string; artworkUrl: string; plays: number };
+
+/** GET /api/year/:year: a year of listening. A play counts once it lasts 30 s or reaches the end. */
+export type YearReview = {
+  year: number;
+  /** Every year with plays, newest first. */
+  years: number[];
+  minutes: number;
+  plays: number;
+  songs: number;
+  artists: number;
+  topSongs: YearSong[];
+  topArtists: YearArtist[];
+};

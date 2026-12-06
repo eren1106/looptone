@@ -174,6 +174,15 @@ export const MIGRATIONS: readonly string[] = [
     checked_at INTEGER NOT NULL
   ) WITHOUT ROWID;
   `,
+  // Home's mixes, one row per kind: record is the kind's mixes as JSON, built for built_for (a day,
+  // the Monday of a week, or a day and its part). A new day replaces the row.
+  `
+  CREATE TABLE mixes (
+    slot TEXT PRIMARY KEY,
+    built_for TEXT NOT NULL,
+    record TEXT NOT NULL
+  ) WITHOUT ROWID;
+  `,
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.length;

@@ -117,7 +117,7 @@ export function createRoom() {
      */
     upgrade(req: Request, server: Server<Device>): Response | undefined {
       const origin = req.headers.get("origin");
-      if (origin && URL.parse(origin)?.host !== req.headers.get("host"))
+      if (origin && URL.parse(origin)?.host !== new URL(req.url).host)
         return new Response("Another site may not connect.", { status: 403 });
       if (server.upgrade(req, { data: { role: null, name: "" } })) return undefined;
       return new Response("Expected a WebSocket.", { status: 400 });

@@ -162,3 +162,15 @@ export function parseClientMessage(text: string): ClientMessage | null {
       return null;
   }
 }
+
+/** Home network access, as the desktop's Home network panel shows it. */
+export type HomeNetwork = {
+  /** Phones and other computers on the home network may connect. Off unless the owner turns it on. */
+  on: boolean;
+  /** Where a phone opens Looptone: this computer's home network addresses. Empty while off. */
+  urls: string[];
+  /** The code a new device enters once to pair, as digits. Null while off. */
+  code: string | null;
+  /** The names of the remotes connected now. */
+  devices: string[];
+};

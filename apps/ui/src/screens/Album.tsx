@@ -1,10 +1,10 @@
 import type { Track, TrackId } from "@looptone/core";
-import { getAlbum } from "../api";
+import { useQuery } from "@tanstack/react-query";
 import { Cover } from "../components/Cover";
 import { PlayButton } from "../components/PlayButton";
 import { LoadError, Loading } from "../components/Status";
 import { TrackList } from "../components/TrackList";
-import { useLoad } from "../useLoad";
+import { queries } from "../queries";
 
 type Props = {
   id: string;
@@ -13,10 +13,10 @@ type Props = {
 };
 
 export function AlbumScreen({ id, nowPlaying, onPlay }: Props) {
-  const [load, retry] = useLoad(id, getAlbum);
-  if (load.status === "loading") return <Loading />;
-  if (load.status === "error")
-    return <LoadError what="this album" error={load.error} onRetry={retry} />;
+  const load = useQuery(queries.album(id));
+  if (load.isError && !load.data)
+    return <LoadError what="this album" error={load.error} onRetry={() => load.refetch()} />;
+  if (!load.data) return <Loading />;
   const album = load.data;
   const count = album.tracks.length;
   return (

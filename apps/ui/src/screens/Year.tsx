@@ -1,11 +1,11 @@
 import type { TrackId, YearReview } from "@looptone/core";
-import { getYear } from "../api";
+import { useQuery } from "@tanstack/react-query";
 import { Cover } from "../components/Cover";
 import { LoadError, Loading } from "../components/Status";
 import { TrackList } from "../components/TrackList";
 import type { Player } from "../player/usePlayer";
+import { queries } from "../queries";
 import type { Route } from "../route";
-import { useLoad } from "../useLoad";
 import "./year.css";
 
 type Props = {
@@ -17,18 +17,17 @@ type Props = {
   onYear: (year: number) => void;
 };
 
-const loadYear = (key: string) => getYear(Number(key));
 const plays = (n: number) => (n === 1 ? "1 play" : `${n.toLocaleString()} plays`);
 
 /** A year of listening: how much, the top songs and the top artists. */
 export function YearScreen({ year, player, nowPlaying, onNavigate, onYear }: Props) {
-  const [load, retry] = useLoad(String(year), loadYear);
+  const load = useQuery(queries.year(year));
   return (
     <>
       <header className="year-head">
         <span className="detail-kind">Year in review</span>
         <h1 className="detail-title">Your {year} in music</h1>
-        {load.status === "ready" && load.data.years.length > 1 && (
+        {load.data && load.data.years.length > 1 && (
           <fieldset className="year-pick" aria-label="Year">
             {load.data.years.map((y) => (
               <button
@@ -44,9 +43,11 @@ export function YearScreen({ year, player, nowPlaying, onNavigate, onYear }: Pro
           </fieldset>
         )}
       </header>
-      {load.status === "loading" && <Loading />}
-      {load.status === "error" && <LoadError what="your year" error={load.error} onRetry={retry} />}
-      {load.status === "ready" && (
+      {load.isPending && <Loading />}
+      {load.isError && !load.data && (
+        <LoadError what="your year" error={load.error} onRetry={() => load.refetch()} />
+      )}
+      {load.data && (
         <Review
           review={load.data}
           player={player}

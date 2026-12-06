@@ -8,8 +8,8 @@ import {
   versionWords,
   videoIdOf,
 } from "@looptone/core";
+import { useQuery } from "@tanstack/react-query";
 import { type CSSProperties, useEffect, useRef, useState } from "react";
-import { search } from "../api";
 import { Cover } from "../components/Cover";
 import { DownloadButton } from "../components/DownloadButton";
 import { CheckIcon } from "../components/Icons";
@@ -17,7 +17,7 @@ import { LikeButton } from "../components/LikeButton";
 import { artistNames, formatDuration } from "../format";
 import { useAudioState } from "../player/useAudioState";
 import type { Player } from "../player/usePlayer";
-import { useLoad } from "../useLoad";
+import { queries } from "../queries";
 import { LyricsPanel } from "./LyricsPanel";
 import { SongVideo } from "./SongVideo";
 import "./nowPlaying.css";
@@ -193,8 +193,8 @@ function UploadPicker({ track, onPick }: { track: Track; onPick: (upload: Track)
 }
 
 function UploadList({ track, onPick }: { track: Track; onPick: (upload: Track) => void }) {
-  const [load, retry] = useLoad(swapQuery(track), search);
-  const others = load.status === "ready" ? otherUploads(track, load.data.songs) : [];
+  const load = useQuery(queries.search(swapQuery(track)));
+  const others = load.data ? otherUploads(track, load.data.songs) : [];
   return (
     <div className="np-menu" role="listbox" aria-label="Choose an upload">
       {[track, ...others].map((t) => (
@@ -216,16 +216,16 @@ function UploadList({ track, onPick }: { track: Track; onPick: (upload: Track) =
           {t === track && <CheckIcon />}
         </button>
       ))}
-      {load.status === "loading" && <p className="np-menu-note">Looking for other uploads…</p>}
-      {load.status === "error" && (
+      {load.isPending && <p className="np-menu-note">Looking for other uploads…</p>}
+      {load.isError && !load.data && (
         <p className="np-menu-note">
           Couldn't search YouTube.{" "}
-          <button type="button" className="np-menu-retry" onClick={retry}>
+          <button type="button" className="np-menu-retry" onClick={() => load.refetch()}>
             Try again
           </button>
         </p>
       )}
-      {load.status === "ready" && others.length === 0 && (
+      {load.data && others.length === 0 && (
         <p className="np-menu-note">No other uploads of this song.</p>
       )}
     </div>

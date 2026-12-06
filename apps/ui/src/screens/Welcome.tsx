@@ -1,10 +1,10 @@
 import type { Track } from "@looptone/core";
+import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
-import { getCharts } from "../api";
 import { LockIcon, Logo, SearchIcon } from "../components/Icons";
 import { LoadError } from "../components/Status";
 import { TrackTile } from "../components/TrackTile";
-import { useLoad } from "../useLoad";
+import { queries } from "../queries";
 
 const TILES = 6;
 const PLACEHOLDERS = ["p1", "p2", "p3", "p4", "p5", "p6"];
@@ -17,7 +17,7 @@ type Props = {
 
 /** First launch: shown until the first song plays. */
 export function Welcome({ onType, onPlay }: Props) {
-  const [charts, retry] = useLoad("charts", getCharts);
+  const charts = useQuery(queries.charts());
   const input = useRef<HTMLInputElement>(null);
   useEffect(() => input.current?.focus(), []);
 
@@ -50,16 +50,20 @@ export function Welcome({ onType, onPlay }: Props) {
             </p>
           </div>
 
-          {(charts.status !== "ready" || charts.data.trending.length > 0) && (
+          {(!charts.data || charts.data.trending.length > 0) && (
             <section className="section welcome-popular" aria-labelledby="popular">
               <h2 id="popular" className="welcome-subtitle">
                 Or start with what is popular right now
               </h2>
-              {charts.status === "error" ? (
-                <LoadError what="popular songs" error={charts.error} onRetry={retry} />
+              {charts.isError && !charts.data ? (
+                <LoadError
+                  what="popular songs"
+                  error={charts.error}
+                  onRetry={() => charts.refetch()}
+                />
               ) : (
                 <div className="tile-grid tile-grid-welcome">
-                  {charts.status === "loading"
+                  {!charts.data
                     ? PLACEHOLDERS.map((key) => (
                         <span key={key} className="tile tile-welcome tile-placeholder" />
                       ))

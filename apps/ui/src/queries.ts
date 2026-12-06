@@ -1,0 +1,63 @@
+// Every read the screens make, with its cache key and how long its answer stays fresh. A screen
+// visited again shows the cached answer at once; past its fresh time it is asked again quietly.
+import { QueryClient, queryOptions } from "@tanstack/react-query";
+import {
+  getAlbum,
+  getArtist,
+  getCharts,
+  getImportPreview,
+  getLastPlay,
+  getLyrics,
+  getMixes,
+  getRecent,
+  getSong,
+  getYear,
+  HttpError,
+  LinkFailed,
+  search,
+} from "./api";
+
+const MINUTE = 60_000;
+
+export const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      // YouTube answers: charts, artists, albums and searches change slowly.
+      staleTime: 5 * MINUTE,
+      gcTime: 30 * MINUTE,
+      // One more try for a hiccup. A refusal (a bad id, a private playlist) won't change.
+      retry: (failures, error) =>
+        failures < 1 &&
+        !(error instanceof LinkFailed) &&
+        !(error instanceof HttpError && error.status < 500),
+      // A desktop window gains focus all the time: that alone should not ask YouTube again.
+      refetchOnWindowFocus: false,
+    },
+  },
+});
+
+/** The owner's own listening changes with every song, so it is always asked again on a visit. */
+const LIVE = { staleTime: 0 };
+
+export const queries = {
+  charts: () => queryOptions({ queryKey: ["charts"], queryFn: getCharts }),
+  artist: (id: string) => queryOptions({ queryKey: ["artist", id], queryFn: () => getArtist(id) }),
+  album: (id: string) => queryOptions({ queryKey: ["album", id], queryFn: () => getAlbum(id) }),
+  search: (query: string) =>
+    queryOptions({ queryKey: ["search", query], queryFn: () => search(query) }),
+  /** The song of a pasted song link. */
+  song: (videoId: string) =>
+    queryOptions({ queryKey: ["song", videoId], queryFn: () => getSong(videoId) }),
+  /** What importing a pasted playlist would save. Reading it can take several seconds. */
+  importPreview: (listId: string) =>
+    queryOptions({ queryKey: ["import-preview", listId], queryFn: () => getImportPreview(listId) }),
+  /** The server keeps found lyrics, so asking again is cheap, and an "offline" answer heals. */
+  lyrics: (trackId: string) =>
+    queryOptions({ queryKey: ["lyrics", trackId], queryFn: () => getLyrics(trackId), ...LIVE }),
+  mixes: () => queryOptions({ queryKey: ["mixes"], queryFn: getMixes, ...LIVE }),
+  year: (year: number) =>
+    queryOptions({ queryKey: ["year", year], queryFn: () => getYear(year), ...LIVE }),
+  recent: (limit: number) =>
+    queryOptions({ queryKey: ["recent", limit], queryFn: () => getRecent(limit), ...LIVE }),
+  lastPlay: () => queryOptions({ queryKey: ["last-play"], queryFn: getLastPlay, ...LIVE }),
+};

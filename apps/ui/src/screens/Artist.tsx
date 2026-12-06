@@ -1,5 +1,5 @@
 import type { Track, TrackId } from "@looptone/core";
-import { getArtist } from "../api";
+import { useQuery } from "@tanstack/react-query";
 import { AlbumCard } from "../components/AlbumCard";
 import { Cover } from "../components/Cover";
 import { MoreIcon } from "../components/Icons";
@@ -8,8 +8,8 @@ import { PlayButton } from "../components/PlayButton";
 import { LoadError, Loading } from "../components/Status";
 import { TrackList } from "../components/TrackList";
 import { RadioItem } from "../player/radio";
+import { queries } from "../queries";
 import type { Route } from "../route";
-import { useLoad } from "../useLoad";
 
 type Props = {
   id: string;
@@ -19,10 +19,10 @@ type Props = {
 };
 
 export function ArtistScreen({ id, nowPlaying, onPlay, onNavigate }: Props) {
-  const [load, retry] = useLoad(id, getArtist);
-  if (load.status === "loading") return <Loading />;
-  if (load.status === "error")
-    return <LoadError what="this artist" error={load.error} onRetry={retry} />;
+  const load = useQuery(queries.artist(id));
+  if (load.isError && !load.data)
+    return <LoadError what="this artist" error={load.error} onRetry={() => load.refetch()} />;
+  if (!load.data) return <Loading />;
   const artist = load.data;
   const songs = artist.topSongs;
   return (

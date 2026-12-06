@@ -1,9 +1,9 @@
 import { current } from "@looptone/core";
-import { getLastPlay } from "../api";
+import { useQuery } from "@tanstack/react-query";
 import { artistNames, formatDuration, formatTime } from "../format";
 import { useAudioState } from "../player/useAudioState";
 import type { Player } from "../player/usePlayer";
-import { useLoad } from "../useLoad";
+import { queries } from "../queries";
 import { Cover } from "./Cover";
 import { PlayButton } from "./PlayButton";
 
@@ -18,8 +18,7 @@ export function ResumeCard({ player }: { player: Player }) {
   const { state, dispatch, audio, togglePlay } = player;
   const live = current(state.queue);
   const now = useAudioState(audio);
-  const [last] = useLoad("last-play", getLastPlay);
-  const saved = last.status === "ready" ? last.data : null;
+  const saved = useQuery(queries.lastPlay()).data ?? null;
   const track = live ?? saved?.track;
   if (!track) return null;
 

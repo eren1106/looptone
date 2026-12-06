@@ -11,6 +11,7 @@ import {
   type Like,
   type LinkProblem,
   type LocalLibrary,
+  type Lyrics,
   type Mixes,
   type MoveTrack,
   type MusicFolders,
@@ -69,19 +70,8 @@ async function send<T>(method: string, path: string, body?: unknown): Promise<T>
   return (res.status === 204 ? undefined : await res.json()) as T;
 }
 
-/** Recent searches, so that Enter reuses the request the debounced search already sent. */
-const searches = new Map<string, Promise<SearchResults>>();
-const MAX_SEARCHES = 50;
-
-export function search(query: string): Promise<SearchResults> {
-  const cached = searches.get(query);
-  if (cached) return cached;
-  const request = get<SearchResults>(`/api/search?q=${encodeURIComponent(query)}`);
-  request.catch(() => searches.delete(query));
-  searches.set(query, request);
-  if (searches.size > MAX_SEARCHES) searches.delete(searches.keys().next().value as string);
-  return request;
-}
+export const search = (query: string) =>
+  get<SearchResults>(`/api/search?q=${encodeURIComponent(query)}`);
 
 /** A pasted link could not be used. `problem` says why. */
 export class LinkFailed extends Error {
@@ -106,43 +96,19 @@ async function linkGet<T>(path: string): Promise<T> {
   throw new LinkFailed(isLinkProblem(body?.problem) ? body.problem : body ? "youtube" : "offline");
 }
 
-/** Answers about recent links, so the same paste again does not ask YouTube twice. */
-const links = new Map<string, Promise<unknown>>();
-const MAX_LINKS = 20;
-
-function rememberLink<T>(key: string, load: () => Promise<T>): Promise<T> {
-  const cached = links.get(key);
-  if (cached) return cached as Promise<T>;
-  const request = load();
-  request.catch(() => links.delete(key));
-  links.set(key, request);
-  if (links.size > MAX_LINKS) links.delete(links.keys().next().value as string);
-  return request;
-}
-
 /** What importing a pasted playlist would save. Reading it can take several seconds. */
-export const getImportPreview = (listId: string) =>
-  rememberLink(`playlist:${listId}`, () => {
-    const url = `https://www.youtube.com/playlist?list=${listId}`;
-    return linkGet<ImportPreview>(`/api/import/preview?url=${encodeURIComponent(url)}`);
-  });
+export function getImportPreview(listId: string): Promise<ImportPreview> {
+  const url = `https://www.youtube.com/playlist?list=${listId}`;
+  return linkGet<ImportPreview>(`/api/import/preview?url=${encodeURIComponent(url)}`);
+}
 
 export const postImport = (request: ImportRequest) =>
   send<Playlist>("POST", "/api/import", request);
 
 /** The song of a pasted song link. */
-export const getSong = (id: string) =>
-  rememberLink(`song:${id}`, () => linkGet<Track>(`/api/song/${id}`));
+export const getSong = (id: string) => linkGet<Track>(`/api/song/${id}`);
 
-let charts: Promise<Charts> | undefined;
-
-export function getCharts(): Promise<Charts> {
-  charts ??= get<Charts>("/api/charts");
-  charts.catch(() => {
-    charts = undefined;
-  });
-  return charts;
-}
+export const getCharts = () => get<Charts>("/api/charts");
 
 export const getArtist = (id: string) => get<Artist>(`/api/artist/${encodeURIComponent(id)}`);
 export const getAlbum = (id: string) => get<Album>(`/api/album/${encodeURIComponent(id)}`);
@@ -152,6 +118,12 @@ export const getRadio = (from: RadioFrom, id: string) =>
   get<Suggestion[]>(`/api/radio/${from}/${encodeURIComponent(id)}`);
 export const getMixes = () => get<Mixes>("/api/mixes");
 export const getYear = (year: number) => get<YearReview>(`/api/year/${year}`);
+
+/** The server always answers with one of the 5 states. A failed request means no connection. */
+export async function getLyrics(id: string): Promise<Lyrics> {
+  const res = await fetch(`/api/lyrics/${encodeURIComponent(id)}`).catch(() => null);
+  return res?.ok ? ((await res.json()) as Lyrics) : { kind: res ? "none" : "offline" };
+}
 /** "Not for me": the song is no longer suggested. */
 export const putDislike = (track: Track) =>
   send<void>("PUT", `/api/dislikes/${track.id}`, { track });

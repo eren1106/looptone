@@ -1,37 +1,34 @@
 import type { SearchResults } from "@looptone/core";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { search } from "./api";
+import { queries } from "./queries";
 
+/** A search goes out once typing stops for this long, so each key press does not ask YouTube. */
 const DEBOUNCE_MS = 250;
 
-export type Results = { query: string; data: SearchResults };
-
 /**
- * Debounced search. Keeps the last results on screen while the next ones load. `error` is what the
- * search for this query threw, or null.
+ * Debounced search. Keeps the last results on screen while the next ones load. `fresh` says the
+ * results are for `query` itself. `error` is what the search for `query` threw, or null.
  */
-export function useSearchResults(query: string): { results: Results | null; error: unknown } {
-  const [results, setResults] = useState<Results | null>(null);
-  const [failure, setFailure] = useState<{ query: string; error: unknown } | null>(null);
+export function useSearchResults(query: string): {
+  data: SearchResults | undefined;
+  fresh: boolean;
+  error: unknown;
+} {
+  const [settled, setSettled] = useState(query);
   useEffect(() => {
-    if (!query) return;
-    let live = true;
-    const timer = setTimeout(() => {
-      search(query).then(
-        (data) => {
-          if (!live) return;
-          setResults({ query, data });
-          setFailure(null);
-        },
-        (error: unknown) => {
-          if (live) setFailure({ query, error: error ?? "failed" });
-        },
-      );
-    }, DEBOUNCE_MS);
-    return () => {
-      live = false;
-      clearTimeout(timer);
-    };
+    const timer = setTimeout(() => setSettled(query), DEBOUNCE_MS);
+    return () => clearTimeout(timer);
   }, [query]);
-  return { results, error: failure?.query === query ? failure.error : null };
+  const result = useQuery({
+    ...queries.search(settled),
+    enabled: settled !== "",
+    placeholderData: keepPreviousData,
+  });
+  const current = settled === query && !result.isPlaceholderData;
+  return {
+    data: result.data,
+    fresh: current && result.data !== undefined,
+    error: current && result.isError ? result.error : null,
+  };
 }

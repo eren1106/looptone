@@ -7,8 +7,9 @@ import {
   type TrackId,
   type YoutubeLink,
 } from "@looptone/core";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type KeyboardEvent, useEffect, useRef } from "react";
-import { getSong, linkProblem, search } from "../api";
+import { linkProblem } from "../api";
 import { Cover } from "../components/Cover";
 import { CloseIcon, SearchIcon } from "../components/Icons";
 import { LinkNote } from "../components/LinkNote";
@@ -18,8 +19,8 @@ import { TrackList } from "../components/TrackList";
 import { artistNames } from "../format";
 import type { PlayerAction } from "../player/player";
 import type { Notify } from "../player/usePlayer";
+import { queries } from "../queries";
 import type { Route } from "../route";
-import { useLoad } from "../useLoad";
 import { useSearchResults } from "../useSearchResults";
 import { enterAction, SONGS_SHOWN } from "./enter";
 import { ImportCard } from "./ImportCard";
@@ -44,10 +45,10 @@ export function SearchScreen(props: Props) {
   const input = useRef<HTMLInputElement>(null);
   const trimmed = query.trim();
   const link = parseYoutubeLink(trimmed);
-  const { results, error } = useSearchResults(link ? "" : trimmed);
-  const fresh = results?.query === trimmed;
-  const songs = results?.data.songs.slice(0, SONGS_SHOWN) ?? [];
-  const artists = results?.data.artists.slice(0, ARTISTS_SHOWN) ?? [];
+  const { data: results, fresh, error } = useSearchResults(link ? "" : trimmed);
+  const songs = results?.songs.slice(0, SONGS_SHOWN) ?? [];
+  const artists = results?.artists.slice(0, ARTISTS_SHOWN) ?? [];
+  const client = useQueryClient();
 
   useEffect(() => {
     const el = input.current;
@@ -71,8 +72,8 @@ export function SearchScreen(props: Props) {
     try {
       data =
         link?.kind === "song"
-          ? { songs: [await getSong(link.videoId)], artists: [] }
-          : await search(trimmed);
+          ? { songs: [await client.fetchQuery(queries.song(link.videoId))], artists: [] }
+          : await client.fetchQuery(queries.search(trimmed));
     } catch (e) {
       notify(link ? problemText(linkProblem(e)) : searchFailure(e), "error");
       return;
@@ -216,16 +217,16 @@ function SongFromLink({
   nowPlaying: TrackId | null;
   onPlay: (track: Track) => void;
 }) {
-  const [song, retry] = useLoad(link.videoId, getSong);
+  const song = useQuery(queries.song(link.videoId));
   return (
     <div className="results">
       {link.refused && <LinkNote problem={link.refused} />}
-      {song.status === "loading" ? (
+      {song.isError && !song.data ? (
+        <LinkNote problem={linkProblem(song.error)} onRetry={() => song.refetch()} />
+      ) : !song.data ? (
         <p className="muted" role="status">
           Finding the song…
         </p>
-      ) : song.status === "error" ? (
-        <LinkNote problem={linkProblem(song.error)} onRetry={retry} />
       ) : (
         <div className="results-top">
           <TopResult

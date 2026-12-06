@@ -1,34 +1,34 @@
 import type { PlaylistSummary } from "@looptone/core";
+import { useQuery } from "@tanstack/react-query";
 import { useId, useState } from "react";
-import { getRecent } from "../api";
 import { artistNames, formatDuration, songCount } from "../format";
 import { type Suggestion, suggestions } from "../library/suggest";
 import { useLibrary } from "../library/useLibrary";
-import { useLoad } from "../useLoad";
+import { queries } from "../queries";
 import { useSearchResults } from "../useSearchResults";
 import { Cover } from "./Cover";
 import { CloseIcon, SearchIcon } from "./Icons";
 import { searchFailure } from "./Status";
 
 const RESULTS = 10;
-const loadRecent = () => getRecent(20);
+const RECENT_SHOWN = 20;
 
 /** "Find songs for your playlist": search all music, or pick from what the user plays. */
 export function AddSongs({ playlist }: { playlist: PlaylistSummary }) {
   const { state, addToPlaylist } = useLibrary();
   const [query, setQuery] = useState("");
   const trimmed = query.trim();
-  const { results, error } = useSearchResults(trimmed);
-  const [recent] = useLoad("recent-for-playlists", loadRecent);
+  const { data: results, fresh, error } = useSearchResults(trimmed);
+  const recent = useQuery(queries.recent(RECENT_SHOWN));
   const inputId = useId();
   const have = new Set<string>(playlist.trackIds);
 
   const rows: Suggestion[] = trimmed
-    ? results?.query === trimmed
-      ? results.data.songs.slice(0, RESULTS).map((track) => ({ track, why: "" }))
+    ? fresh && results
+      ? results.songs.slice(0, RESULTS).map((track) => ({ track, why: "" }))
       : []
     : suggestions(
-        recent.status === "ready" ? recent.data : [],
+        recent.data ?? [],
         state.likes.map((l) => l.track),
         have,
       );
@@ -39,7 +39,7 @@ export function AddSongs({ playlist }: { playlist: PlaylistSummary }) {
       : "Search for a song, then add it."
     : error
       ? searchFailure(error)
-      : results?.query !== trimmed
+      : !fresh
         ? "Searching…"
         : songCount(rows.length);
 
@@ -82,7 +82,7 @@ export function AddSongs({ playlist }: { playlist: PlaylistSummary }) {
       <p className="hint" role="status">
         {label}
       </p>
-      {trimmed && results?.query === trimmed && rows.length === 0 ? (
+      {trimmed && fresh && rows.length === 0 ? (
         <div className="status">
           <p className="status-title">No songs match "{trimmed}"</p>
           <p className="muted">Check the spelling, or try an artist name.</p>

@@ -1,6 +1,7 @@
 import type { ImportPreview, Playlist } from "@looptone/core";
+import { useQuery } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
-import { getImportPreview, linkProblem } from "../api";
+import { linkProblem } from "../api";
 import { Cover } from "../components/Cover";
 import { CheckedIcon, CheckIcon, InfoIcon, LinkIcon } from "../components/Icons";
 import { LinkNote } from "../components/LinkNote";
@@ -8,8 +9,8 @@ import { PlaylistCover } from "../components/PlaylistCover";
 import { artistNames, formatDuration, formatLength, songCount } from "../format";
 import { useLibrary } from "../library/useLibrary";
 import type { Notify } from "../player/usePlayer";
+import { queries } from "../queries";
 import { useNavigation } from "../route";
-import { useLoad } from "../useLoad";
 import { importNotes } from "./importNotes";
 
 const ROWS_SHOWN = 5;
@@ -21,8 +22,10 @@ type Props = { listId: string; onCancel: () => void; notify: Notify };
 
 /** A pasted playlist link: read it, show what would be saved, and save it as a new playlist. */
 export function ImportCard({ listId, onCancel, notify }: Props) {
-  const [preview, retry] = useLoad(listId, getImportPreview);
-  if (preview.status === "loading")
+  const preview = useQuery(queries.importPreview(listId));
+  if (preview.isError && !preview.data)
+    return <LinkNote problem={linkProblem(preview.error)} onRetry={() => preview.refetch()} />;
+  if (!preview.data)
     return (
       <div className="import-reading" role="status">
         <span className="spinner" aria-hidden="true" />
@@ -34,8 +37,6 @@ export function ImportCard({ listId, onCancel, notify }: Props) {
         </span>
       </div>
     );
-  if (preview.status === "error")
-    return <LinkNote problem={linkProblem(preview.error)} onRetry={retry} />;
   return <ImportReady key={listId} preview={preview.data} onCancel={onCancel} notify={notify} />;
 }
 

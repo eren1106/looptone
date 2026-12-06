@@ -1,5 +1,5 @@
 import type { Track, TrackId } from "@looptone/core";
-import { getCharts, getMixes, getRecent } from "../api";
+import { useQuery } from "@tanstack/react-query";
 import { AlbumCard } from "../components/AlbumCard";
 import { SearchIcon } from "../components/Icons";
 import { MixCard } from "../components/MixCard";
@@ -8,12 +8,11 @@ import { LoadError, Loading } from "../components/Status";
 import { TrackTile } from "../components/TrackTile";
 import { greeting } from "../format";
 import type { Player } from "../player/usePlayer";
+import { queries } from "../queries";
 import type { Route } from "../route";
-import { useLoad } from "../useLoad";
 
 const POPULAR_SHOWN = 6;
 const RECENT_SHOWN = 6;
-const loadRecent = () => getRecent(RECENT_SHOWN);
 const RELEASES_SHOWN = 12;
 
 type Props = {
@@ -25,13 +24,13 @@ type Props = {
 };
 
 export function HomeScreen({ player, nowPlaying, onPlay, onNavigate, onOpenSearch }: Props) {
-  const [charts, retry] = useLoad("charts", getCharts);
+  const charts = useQuery(queries.charts());
   // Loaded each time Home opens, so it includes what played since. If the server is down, the
   // charts below already say so.
-  const [recent] = useLoad("recent", loadRecent);
+  const recent = useQuery(queries.recent(RECENT_SHOWN));
   // Built on the server once a day, so this is quick after the first visit. If it fails, Home
   // still has the rest: the charts below say when YouTube is out of reach.
-  const [mixes] = useLoad("mixes", getMixes);
+  const mixes = useQuery(queries.mixes());
 
   return (
     <>
@@ -53,7 +52,7 @@ export function HomeScreen({ player, nowPlaying, onPlay, onNavigate, onOpenSearc
         <ResumeCard player={player} />
       </section>
 
-      {recent.status === "ready" && recent.data.length > 0 && (
+      {recent.data && recent.data.length > 0 && (
         <section className="section" aria-labelledby="jump-back">
           <h2 id="jump-back" className="section-title">
             Jump back in
@@ -72,8 +71,8 @@ export function HomeScreen({ player, nowPlaying, onPlay, onNavigate, onOpenSearc
         </section>
       )}
 
-      {mixes.status === "loading" && <Loading />}
-      {mixes.status === "ready" && (mixes.data.mixes.length > 0 || mixes.data.playsToGo > 0) && (
+      {mixes.isPending && <Loading />}
+      {mixes.data && (mixes.data.mixes.length > 0 || mixes.data.playsToGo > 0) && (
         <section className="section" aria-labelledby="made-for-you">
           <h2 id="made-for-you" className="section-title">
             Made for you
@@ -94,7 +93,7 @@ export function HomeScreen({ player, nowPlaying, onPlay, onNavigate, onOpenSearc
         </section>
       )}
 
-      {recent.status === "ready" && recent.data.length > 0 && (
+      {recent.data && recent.data.length > 0 && (
         <section className="section" aria-label="Your year">
           <button
             type="button"
@@ -111,11 +110,11 @@ export function HomeScreen({ player, nowPlaying, onPlay, onNavigate, onOpenSearc
         </section>
       )}
 
-      {charts.status === "loading" && <Loading />}
-      {charts.status === "error" && (
-        <LoadError what="what is popular" error={charts.error} onRetry={retry} />
+      {charts.isPending && <Loading />}
+      {charts.isError && !charts.data && (
+        <LoadError what="what is popular" error={charts.error} onRetry={() => charts.refetch()} />
       )}
-      {charts.status === "ready" && charts.data.trending.length > 0 && (
+      {charts.data && charts.data.trending.length > 0 && (
         <section className="section" aria-labelledby="popular">
           <h2 id="popular" className="section-title">
             Popular right now
@@ -133,7 +132,7 @@ export function HomeScreen({ player, nowPlaying, onPlay, onNavigate, onOpenSearc
           </div>
         </section>
       )}
-      {charts.status === "ready" && charts.data.newReleases.length > 0 && (
+      {charts.data && charts.data.newReleases.length > 0 && (
         <section className="section" aria-labelledby="releases">
           <h2 id="releases" className="section-title">
             New releases

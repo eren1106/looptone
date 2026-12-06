@@ -1,13 +1,8 @@
 import { currentLine, type LyricLine, type Lyrics, type TrackId } from "@looptone/core";
+import { useQuery } from "@tanstack/react-query";
 import { type ReactNode, useEffect, useRef } from "react";
 import { InfoIcon, NoteIcon } from "../components/Icons";
-import { useLoad } from "../useLoad";
-
-/** The server always answers with one of the 5 states. A failed request means no connection. */
-async function fetchLyrics(id: string): Promise<Lyrics> {
-  const res = await fetch(`/api/lyrics/${encodeURIComponent(id)}`);
-  return res.ok ? ((await res.json()) as Lyrics) : { kind: "none" };
-}
+import { queries } from "../queries";
 
 /** After the user scrolls the lyrics, they stay where the user put them for this long. */
 const HOLD_SCROLL_MS = 4000;
@@ -21,9 +16,7 @@ type Props = {
 
 /** The right half of Now Playing: the song's lyrics, or a message that says why there are none. */
 export function LyricsPanel({ trackId, positionMs, onSeek }: Props) {
-  const [load] = useLoad(trackId, fetchLyrics);
-  const lyrics: Lyrics | null =
-    load.status === "ready" ? load.data : load.status === "error" ? { kind: "offline" } : null;
+  const lyrics: Lyrics | null = useQuery(queries.lyrics(trackId)).data ?? null;
 
   if (!lyrics) return <p className="np-finding">Finding the lyrics…</p>;
   switch (lyrics.kind) {

@@ -1,7 +1,8 @@
 import type { Track, TrackId } from "@looptone/core";
-import { getCharts, getRecent } from "../api";
+import { getCharts, getMixes, getRecent } from "../api";
 import { AlbumCard } from "../components/AlbumCard";
 import { SearchIcon } from "../components/Icons";
+import { MixCard } from "../components/MixCard";
 import { ResumeCard } from "../components/ResumeCard";
 import { LoadError, Loading } from "../components/Status";
 import { TrackTile } from "../components/TrackTile";
@@ -28,6 +29,9 @@ export function HomeScreen({ player, nowPlaying, onPlay, onNavigate, onOpenSearc
   // Loaded each time Home opens, so it includes what played since. If the server is down, the
   // charts below already say so.
   const [recent] = useLoad("recent", loadRecent);
+  // Built on the server once a day, so this is quick after the first visit. If it fails, Home
+  // still has the rest: the charts below say when YouTube is out of reach.
+  const [mixes] = useLoad("mixes", getMixes);
 
   return (
     <>
@@ -65,6 +69,28 @@ export function HomeScreen({ player, nowPlaying, onPlay, onNavigate, onOpenSearc
               />
             ))}
           </div>
+        </section>
+      )}
+
+      {mixes.status === "loading" && <Loading />}
+      {mixes.status === "ready" && (mixes.data.mixes.length > 0 || mixes.data.playsToGo > 0) && (
+        <section className="section" aria-labelledby="made-for-you">
+          <h2 id="made-for-you" className="section-title">
+            Made for you
+          </h2>
+          {mixes.data.playsToGo > 0 && (
+            <p className="mixes-note">
+              Play {mixes.data.playsToGo} more {mixes.data.playsToGo === 1 ? "song" : "songs"} and
+              Looptone starts making daily and weekly mixes for you.
+            </p>
+          )}
+          {mixes.data.mixes.length > 0 && (
+            <div className="card-grid">
+              {mixes.data.mixes.map((mix) => (
+                <MixCard key={mix.id} mix={mix} onOpen={() => onNavigate({ name: "mix", mix })} />
+              ))}
+            </div>
+          )}
         </section>
       )}
 

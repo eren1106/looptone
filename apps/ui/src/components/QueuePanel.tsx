@@ -5,7 +5,7 @@ import { type QueueEntry, queueView } from "../player/player";
 import type { Player } from "../player/usePlayer";
 import { Cover } from "./Cover";
 import { CloseIcon, NotForMeIcon } from "./Icons";
-import "./queue.css";
+import "./suggestions.css";
 
 type Props = { player: Player; onClose: () => void };
 

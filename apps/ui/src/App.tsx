@@ -19,6 +19,7 @@ import { HomeScreen } from "./screens/Home";
 import { LibraryScreen } from "./screens/Library";
 import { LikedScreen } from "./screens/Liked";
 import { LocalFilesScreen } from "./screens/LocalFiles";
+import { MixScreen } from "./screens/Mix";
 import { NowPlaying } from "./screens/NowPlaying";
 import { PlaylistScreen } from "./screens/Playlist";
 import { type FocusRequest, SearchScreen } from "./screens/Search";
@@ -131,6 +132,10 @@ export function App() {
         );
       case "album":
         return <AlbumScreen key={route.id} id={route.id} nowPlaying={nowPlaying} onPlay={play} />;
+      case "mix":
+        return (
+          <MixScreen key={route.mix.id} mix={route.mix} player={player} nowPlaying={nowPlaying} />
+        );
       case "library":
         return <LibraryScreen player={player} notify={notify} />;
       case "liked":

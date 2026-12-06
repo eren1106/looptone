@@ -3,7 +3,9 @@ import { artistNames, formatDuration } from "../format";
 import { AddToPlaylist } from "./AddToPlaylist";
 import { Cover } from "./Cover";
 import { DownloadButton } from "./DownloadButton";
+import { NotForMeIcon } from "./Icons";
 import { LikeButton } from "./LikeButton";
+import "./suggestions.css";
 
 type Props = {
   tracks: readonly Track[];
@@ -13,9 +15,14 @@ type Props = {
   numbered?: boolean;
   /** Search marks the first row as the song Enter plays. */
   highlightFirst?: boolean;
+  /** Suggested songs: why each one is there, by row. */
+  why?: readonly string[];
+  /** Suggested songs get a "Not for me" button. */
+  onNotForMe?: (index: number) => void;
 };
 
-export function TrackList({ tracks, nowPlaying, onPlay, numbered, highlightFirst }: Props) {
+export function TrackList(props: Props) {
+  const { tracks, nowPlaying, onPlay, numbered, highlightFirst, why, onNotForMe } = props;
   return (
     <ol className="track-list">
       {tracks.map((track, i) => {
@@ -39,6 +46,7 @@ export function TrackList({ tracks, nowPlaying, onPlay, numbered, highlightFirst
                   {track.title}
                 </span>
                 <span className="track-artist ellipsis">{artistNames(track)}</span>
+                {why?.[i] && <span className="why ellipsis">{why[i]}</span>}
               </span>
               <span className="track-duration">{formatDuration(track.durationMs)}</span>
             </button>
@@ -46,6 +54,17 @@ export function TrackList({ tracks, nowPlaying, onPlay, numbered, highlightFirst
               <LikeButton track={track} />
               <AddToPlaylist track={track} />
               <DownloadButton track={track} />
+              {onNotForMe && (
+                <button
+                  type="button"
+                  className="icon-btn row-btn"
+                  aria-label={`Not for me: ${track.title}`}
+                  title="Not for me"
+                  onClick={() => onNotForMe(i)}
+                >
+                  <NotForMeIcon />
+                </button>
+              )}
             </span>
           </li>
         );

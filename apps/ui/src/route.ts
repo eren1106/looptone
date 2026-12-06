@@ -1,4 +1,4 @@
-import type { PlaylistId } from "@looptone/core";
+import type { Mix, PlaylistId } from "@looptone/core";
 import { createContext, useContext } from "react";
 
 /** The screen in the main area. The app keeps it in state; there are no URLs. */
@@ -12,7 +12,9 @@ export type Route =
   /** `fresh`: the playlist was just made, so its screen asks for a name and songs first. */
   | { name: "playlist"; id: PlaylistId; fresh?: boolean }
   | { name: "artist"; id: string }
-  | { name: "album"; id: string };
+  | { name: "album"; id: string }
+  /** A mix from Home. It lives only as long as the day it was made for, so it travels whole. */
+  | { name: "mix"; mix: Mix };
 
 export type Navigation = {
   /** Open a screen on top of the current one. Back returns. */

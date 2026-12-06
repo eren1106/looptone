@@ -48,8 +48,10 @@ export type Player = {
   audio: Output;
   togglePlay: () => void;
   previous: () => void;
-  /** "Not for me" on a suggestion: it leaves the queue and is not suggested again. */
+  /** "Not for me" on a suggestion in the queue: it leaves the queue and is not suggested again. */
   notForMe: (entry: QueueEntry) => void;
+  /** "Not for me" anywhere else. `onUndo` runs when the owner takes it back. */
+  dislike: (track: Track, onUndo?: () => void) => void;
   startRadio: (source: RadioSource) => void;
 };
 
@@ -181,6 +183,16 @@ export function usePlayer(notify: Notify): Player {
 
   useMediaSession(audio, track, dispatch, playAudio);
 
+  const dislike = (song: Track, onUndo?: () => void) => {
+    const undo = () =>
+      deleteDislike(song.id).then(onUndo, () => notify(`Couldn't undo. ${SERVER_DOWN}`, "error"));
+    putDislike(song).then(
+      () =>
+        notify(`"${song.title}" won't be suggested again`, "info", { label: "Undo", run: undo }),
+      () => notify(`Couldn't save that. ${SERVER_DOWN}`, "error"),
+    );
+  };
+
   return {
     state,
     dispatch,
@@ -194,14 +206,9 @@ export function usePlayer(notify: Notify): Player {
     previous: () => dispatch({ type: "previous", positionMs: audio.currentTime * 1000 }),
     notForMe: ({ track, index }) => {
       dispatch({ type: "remove", index });
-      const undo = () =>
-        deleteDislike(track.id).catch(() => notify(`Couldn't undo. ${SERVER_DOWN}`, "error"));
-      putDislike(track).then(
-        () =>
-          notify(`"${track.title}" won't be suggested again`, "info", { label: "Undo", run: undo }),
-        () => notify(`Couldn't save that. ${SERVER_DOWN}`, "error"),
-      );
+      dislike(track);
     },
+    dislike,
     startRadio: (source) => {
       // A song's radio plays the song at once; autoplay brings the rest, ranked, as it does anyway.
       if (source.from === "song") {

@@ -869,6 +869,13 @@ p {
   margin: 0 -12px;
 }
 
+/* A small phone still gets two cards a row, not one card the width of the screen. */
+@media (max-width: 420px) {
+  .card-grid {
+    grid-template-columns: repeat(auto-fill, minmax(min(136px, 100%), 1fr));
+  }
+}
+
 .card {
   display: flex;
   flex-direction: column;
@@ -1338,6 +1345,25 @@ p {
   font-size: 12px;
   color: var(--text-2);
   font-variant-numeric: tabular-nums;
+}
+
+.resume-cover {
+  width: 88px;
+  flex: none;
+}
+
+/* A small phone: a smaller cover leaves the title room. After every resume rule above. */
+@media (max-width: 420px) {
+  .resume {
+    gap: 12px;
+    padding: 12px;
+  }
+  .resume-cover {
+    width: 56px;
+  }
+  .resume-title {
+    font-size: 18px;
+  }
 }
 
 /* Sidebar library */

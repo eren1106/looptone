@@ -303,11 +303,17 @@ export const SortIcon = () => (
 export function Logo() {
   return (
     <span className="logo">
-      <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true">
-        <circle cx="14" cy="14" r="14" fill="#FF4E6B" />
-        <rect x="8" y="11" width="3" height="8" rx="1.5" fill="#000" />
-        <rect x="12.5" y="7" width="3" height="14" rx="1.5" fill="#000" />
-        <rect x="17" y="10" width="3" height="9" rx="1.5" fill="#000" />
+      {/* The app icon, as in public/favicon.svg: a handwritten "l", which is a loop. */}
+      <svg width="28" height="28" viewBox="0 0 100 100" aria-hidden="true">
+        <rect width="100" height="100" rx="23" fill="#0F0C0C" />
+        <path
+          d="M24 74 C 42 70, 64 52, 66 34 C 67.5 21, 56 16, 50 25 C 43 36, 42 62, 52 74 C 58 81, 68 80, 76 72"
+          fill="none"
+          stroke="#FF4E6B"
+          strokeWidth="9"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
       </svg>
       Looptone
     </span>

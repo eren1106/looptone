@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 100 100">
+  <title>Looptone</title>
+  <rect width="100" height="100" rx="23" fill="#0F0C0C"/>
+  <path d="M24 74 C 42 70, 64 52, 66 34 C 67.5 21, 56 16, 50 25 C 43 36, 42 62, 52 74 C 58 81, 68 80, 76 72" fill="none" stroke="#FF4E6B" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

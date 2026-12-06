@@ -335,3 +335,20 @@
     font-size: 28px;
   }
 }
+
+/* A phone turned sideways: the cover beside the lyrics, not a screen-tall cover above them.
+   After the 900px block, which it overrides. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .np-body {
+    flex-wrap: nowrap;
+    align-items: flex-start;
+    gap: 32px;
+    padding: 56px 24px 16px;
+  }
+
+  .np-song {
+    flex: 0 0 220px;
+    min-width: 0;
+    gap: 16px;
+  }
+}

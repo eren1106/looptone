@@ -275,8 +275,11 @@ export type Mix = {
 /** GET /api/mixes. `playsToGo`: how many more plays until the mixes have enough to go on. */
 export type Mixes = { mixes: Mix[]; playsToGo: number };
 
-/** GET /api/radio/:from/:id: songs to start a radio with. More come from autoplay. */
-export type RadioFrom = "song" | "artist" | "playlist";
+/**
+ * GET /api/radio/:from/:id: songs to start a radio with. More come from autoplay. A song's radio
+ * needs no call: the song plays, and autoplay's suggestions follow it.
+ */
+export type RadioFrom = "artist" | "playlist";
 
 export type YearSong = { track: Track; plays: number };
 export type YearArtist = { id: string; name: string; artworkUrl: string; plays: number };

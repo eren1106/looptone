@@ -199,17 +199,13 @@ export function createRecommender({ db, library, catalog, now = Date.now }: Opti
     return (await catalog.upNext(id)).map((track) => ({ track, seed: name }));
   }
 
-  async function suggestions(id: VideoId, limit = SUGGESTIONS): Promise<Suggestion[]> {
+  async function suggestions(id: VideoId): Promise<Suggestion[]> {
     const seed = library.tracks([id])[0] ?? (await catalog.song(id));
     if (!seed) return [];
-    return rank(listening().taste, await upNext(seed), { now: now(), limit });
+    return rank(listening().taste, await upNext(seed), { now: now(), limit: SUGGESTIONS });
   }
 
   async function radio(from: RadioFrom, id: string): Promise<Suggestion[] | null> {
-    if (from === "song") {
-      const videoId = parseVideoId(id);
-      return videoId ? suggestions(videoId, RADIO_SIZE) : null;
-    }
     const { taste } = listening();
     if (from === "artist") {
       const artist = await catalog.artist(id);
@@ -441,7 +437,7 @@ export function createRecommender({ db, library, catalog, now = Date.now }: Opti
   };
 }
 
-const RADIO_FROM: readonly RadioFrom[] = ["song", "artist", "playlist"];
+const RADIO_FROM: readonly RadioFrom[] = ["artist", "playlist"];
 const YEAR = /^\d{4}$/;
 
 export function recommendRoutes(recommender: Recommender) {

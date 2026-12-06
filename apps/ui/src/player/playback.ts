@@ -15,8 +15,8 @@ export function usePlayback(player: Player): Playback {
   };
 }
 
-/** Do what another window or device asked, on the player in this window. */
-export function obey(player: Player, command: PlayerCommand): void {
+/** Do what another window or device asked, on the player in this window. `from` names a device. */
+export function obey(player: Player, command: PlayerCommand, from?: string): void {
   switch (command.type) {
     case "toggle":
       player.togglePlay();
@@ -38,6 +38,6 @@ export function obey(player: Player, command: PlayerCommand): void {
       player.dispatch({ type: "playNow", tracks: command.tracks, start: command.start });
       break;
     case "add":
-      player.dispatch({ type: "append", tracks: command.tracks });
+      player.dispatch({ type: "append", tracks: command.tracks, ...(from ? { by: from } : {}) });
   }
 }

@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import {
   isLocalId,
   parseLocalId,
+  parseTastePicks,
   parseTrack,
   parseTrackId,
   parseVideoId,
@@ -100,4 +101,22 @@ test("parseTrack rejects every malformed field", () => {
   for (const patch of bad) expect(parseTrack({ ...valid, ...patch })).toBeNull();
   expect(parseTrack(null)).toBeNull();
   expect(parseTrack([valid])).toBeNull();
+});
+
+test("parseTastePicks keeps known languages and each artist once", () => {
+  const artist = { id: "UCmock", name: "Mock Artist", artworkUrl: "" };
+  expect(
+    parseTastePicks({ languages: ["mandarin", "mandarin"], artists: [artist, artist] }),
+  ).toEqual({ languages: ["mandarin"], artists: [artist] });
+});
+
+test("parseTastePicks refuses an unknown language, an artist with no id, or a picture that is not a web address", () => {
+  const artist = { id: "UCmock", name: "Mock Artist", artworkUrl: "" };
+  for (const bad of [
+    null,
+    { languages: ["klingon"], artists: [] },
+    { languages: [], artists: [{ ...artist, id: "" }] },
+    { languages: [], artists: [{ ...artist, artworkUrl: "javascript:alert(1)" }] },
+  ])
+    expect(parseTastePicks(bad)).toBeNull();
 });

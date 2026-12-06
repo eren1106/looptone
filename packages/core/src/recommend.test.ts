@@ -86,3 +86,15 @@ test("about 30% of a list goes to artists the owner does not play yet", () => {
   expect(ranked.filter((s) => s.track.title.startsWith("N"))).toHaveLength(3);
   expect(ranked.find((s) => s.track.title === "N1")?.why).toBe("Fans of K1 play this");
 });
+
+test("a picked artist counts as a like from day one, matched by id when the song credits a shorter name", () => {
+  const picked = { id: "UCmockpicked", name: "模擬 - Mock Picked" };
+  const credited = { ...song("picked", ""), artists: [{ id: picked.id, name: "Mock Picked" }] };
+  const ranked = rank(
+    buildTaste([], NOW, [picked]),
+    from("Mock Seed", song("other", "Mock Other"), credited),
+    { now: NOW, limit: 10, newShare: 0 },
+  );
+  expect(titles(ranked)).toEqual(["picked", "other"]);
+  expect(ranked[0]?.why).toBe("You picked Mock Picked");
+});

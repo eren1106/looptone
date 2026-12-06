@@ -107,6 +107,43 @@ export type Feedback = {
 
 export type ArtistSummary = { id: string; name: string; artworkUrl: string };
 
+/** The languages the owner can pick on first launch. Each points Home's charts at a region. */
+export const LANGUAGES = [
+  "mandarin",
+  "cantonese",
+  "english",
+  "malay",
+  "hokkien",
+  "korean",
+  "japanese",
+  "hindi",
+  "tamil",
+  "other",
+] as const;
+export type Language = (typeof LANGUAGES)[number];
+
+/** GET and PUT /api/taste: what the owner picked on first launch. GET answers null until then. */
+export type TastePicks = { languages: Language[]; artists: ArtistSummary[] };
+
+const MAX_PICKED_ARTISTS = 50;
+
+/** Parse untrusted JSON into picks. Returns null when any field has the wrong shape. */
+export function parseTastePicks(value: unknown): TastePicks | null {
+  if (!isRecord(value) || !Array.isArray(value.languages) || !Array.isArray(value.artists))
+    return null;
+  if (!value.languages.every((l) => LANGUAGES.includes(l as Language))) return null;
+  if (value.artists.length > MAX_PICKED_ARTISTS) return null;
+  const artists: ArtistSummary[] = [];
+  for (const a of value.artists as unknown[]) {
+    if (!isNamed(a) || !a.id) return null;
+    const art = (a as { artworkUrl?: unknown }).artworkUrl;
+    if (typeof art !== "string" || (art && !ARTWORK_URL.test(art))) return null;
+    if (!artists.some((b) => b.id === a.id))
+      artists.push({ id: a.id, name: a.name, artworkUrl: art });
+  }
+  return { languages: [...new Set(value.languages as Language[])], artists };
+}
+
 export type AlbumSummary = {
   id: string;
   title: string;

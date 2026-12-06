@@ -2,9 +2,12 @@ import type { Track, TrackId } from "@looptone/core";
 import { getArtist } from "../api";
 import { AlbumCard } from "../components/AlbumCard";
 import { Cover } from "../components/Cover";
+import { MoreIcon } from "../components/Icons";
+import { Menu } from "../components/Menu";
 import { PlayButton } from "../components/PlayButton";
 import { LoadError, Loading } from "../components/Status";
 import { TrackList } from "../components/TrackList";
+import { RadioItem } from "../player/radio";
 import type { Route } from "../route";
 import { useLoad } from "../useLoad";
 
@@ -32,11 +35,27 @@ export function ArtistScreen({ id, nowPlaying, onPlay, onNavigate }: Props) {
         </div>
       </header>
       <section className="detail-body" aria-labelledby="top-songs">
-        <PlayButton
-          label={`Play ${artist.name}`}
-          disabled={songs.length === 0}
-          onClick={() => onPlay(songs, 0)}
-        />
+        <div className="list-actions">
+          <PlayButton
+            label={`Play ${artist.name}`}
+            disabled={songs.length === 0}
+            onClick={() => onPlay(songs, 0)}
+          />
+          <Menu
+            label={`More options for ${artist.name}`}
+            className="icon-btn"
+            icon={<MoreIcon />}
+            menuLabel={`${artist.name} options`}
+            width={220}
+          >
+            {(close) => (
+              <RadioItem
+                source={{ from: "artist", id: artist.id, name: artist.name }}
+                close={close}
+              />
+            )}
+          </Menu>
+        </div>
         <h2 id="top-songs" className="section-title">
           Top songs
         </h2>

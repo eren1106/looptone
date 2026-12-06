@@ -1,5 +1,6 @@
-import type { Track } from "@looptone/core";
+import { type Track, videoIdOf } from "@looptone/core";
 import { useLibrary } from "../library/useLibrary";
+import { RadioItem } from "../player/radio";
 import { useNavigation } from "../route";
 import { AddCircleIcon, CheckedIcon, PlusIcon } from "./Icons";
 import { Menu } from "./Menu";
@@ -90,6 +91,12 @@ export function AddToPlaylist({ track }: { track: Track }) {
               </button>
             );
           })}
+          {videoIdOf(track.id) && (
+            <>
+              <hr className="menu-divider" />
+              <RadioItem source={{ from: "song", track }} close={close} />
+            </>
+          )}
           <button
             type="button"
             role="menuitem"

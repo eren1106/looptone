@@ -12,6 +12,7 @@ import { SongTable } from "../components/SongTable";
 import { LoadError, Loading } from "../components/Status";
 import { formatLength, songCount } from "../format";
 import { type PlaylistLoad, useLibrary } from "../library/useLibrary";
+import { RadioItem } from "../player/radio";
 import type { Player } from "../player/usePlayer";
 import { useNavigation } from "../route";
 
@@ -180,6 +181,7 @@ function PlaylistView({ playlist, fresh, player, nowPlaying }: ViewProps) {
                 <PenIcon size={18} />
                 Rename
               </button>
+              {count > 0 && <RadioItem source={{ from: "playlist", id, name }} close={close} />}
               <hr className="menu-divider" />
               <button
                 type="button"

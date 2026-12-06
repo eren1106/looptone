@@ -2,6 +2,7 @@ import {
   current,
   ended,
   needsAutoplay,
+  type RadioFrom,
   type Track,
   upcoming,
   type VideoId,
@@ -10,10 +11,12 @@ import {
 import { type Dispatch, useCallback, useEffect, useReducer, useRef, useState } from "react";
 import {
   deleteDislike,
+  getRadio,
   getSuggestions,
   prefetch,
   putDislike,
   putPlay,
+  youtubeUnreachable,
 } from "../api";
 import { loadVolume, saveVolume } from "../storage";
 import { finished, heard, type Listen, newListenId, seeked, startListen, toReport } from "./listen";
@@ -31,6 +34,11 @@ export type ToastAction = { label: string; run: () => void };
 
 export type Notify = (text: string, tone?: "info" | "error", action?: ToastAction) => void;
 
+/** Where a radio starts: a song plays first; an artist or a playlist leads to similar songs. */
+export type RadioSource =
+  | { from: "song"; track: Track }
+  | { from: RadioFrom; id: string; name: string };
+
 const SERVER_DOWN = "Check that the Looptone server is running.";
 
 export type Player = {
@@ -42,6 +50,7 @@ export type Player = {
   previous: () => void;
   /** "Not for me" on a suggestion: it leaves the queue and is not suggested again. */
   notForMe: (entry: QueueEntry) => void;
+  startRadio: (source: RadioSource) => void;
 };
 
 /** How often the listen is reported while a song plays: the resume card's position and history. */
@@ -191,6 +200,31 @@ export function usePlayer(notify: Notify): Player {
         () =>
           notify(`"${track.title}" won't be suggested again`, "info", { label: "Undo", run: undo }),
         () => notify(`Couldn't save that. ${SERVER_DOWN}`, "error"),
+      );
+    },
+    startRadio: (source) => {
+      // A song's radio plays the song at once; autoplay brings the rest, ranked, as it does anyway.
+      if (source.from === "song") {
+        dispatch({ type: "radio", seed: [source.track], suggestions: [] });
+        notify(`Playing a radio from "${source.track.title}"`);
+        return;
+      }
+      getRadio(source.from, source.id).then(
+        (suggestions) => {
+          if (suggestions.length === 0) {
+            notify(`Couldn't find songs for a radio from ${source.name}.`, "error");
+            return;
+          }
+          dispatch({ type: "radio", seed: [], suggestions });
+          notify(`Playing a radio from ${source.name}`);
+        },
+        (e: unknown) =>
+          notify(
+            youtubeUnreachable(e)
+              ? "A radio needs YouTube. Check your internet connection."
+              : `Couldn't start the radio. ${SERVER_DOWN}`,
+            "error",
+          ),
       );
     },
   };

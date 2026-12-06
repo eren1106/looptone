@@ -9,6 +9,7 @@ import { DownloadsProvider } from "./library/useDownloads";
 import { LibraryProvider } from "./library/useLibrary";
 import { MiniBroadcast } from "./mini/channel";
 import { inDesktopApp, MiniPip, useMiniPlayer } from "./mini/useMiniPlayer";
+import { RadioContext } from "./player/radio";
 import { usePlayer } from "./player/usePlayer";
 import { type Navigation, NavigationContext, type Route } from "./route";
 import { AlbumScreen } from "./screens/Album";
@@ -171,39 +172,41 @@ export function App() {
     <LibraryProvider notify={notify}>
       <DownloadsProvider notify={notify}>
         <NavigationContext.Provider value={navigation}>
-          <div className="shell">
-            <div className="np-stage">
-              <div className="shell-body" inert={showNowPlaying}>
-                <Sidebar route={route} onNavigate={(to) => go(() => [to])} />
-                <main ref={main} className="main panel scroll">
-                  {history.length > 1 && (
-                    <button
-                      type="button"
-                      className="back-btn"
-                      onClick={() => go((h) => h.slice(0, -1))}
-                    >
-                      <BackIcon />
-                      Back
-                    </button>
-                  )}
-                  {screen()}
-                </main>
-                {queueOpen && <QueuePanel player={player} onClose={() => setQueueOpen(false)} />}
+          <RadioContext.Provider value={player.startRadio}>
+            <div className="shell">
+              <div className="np-stage">
+                <div className="shell-body" inert={showNowPlaying}>
+                  <Sidebar route={route} onNavigate={(to) => go(() => [to])} />
+                  <main ref={main} className="main panel scroll">
+                    {history.length > 1 && (
+                      <button
+                        type="button"
+                        className="back-btn"
+                        onClick={() => go((h) => h.slice(0, -1))}
+                      >
+                        <BackIcon />
+                        Back
+                      </button>
+                    )}
+                    {screen()}
+                  </main>
+                  {queueOpen && <QueuePanel player={player} onClose={() => setQueueOpen(false)} />}
+                </div>
+                {showNowPlaying && <NowPlaying player={player} onClose={closeNowPlaying} />}
               </div>
-              {showNowPlaying && <NowPlaying player={player} onClose={closeNowPlaying} />}
+              <PlayerBar
+                player={player}
+                queueOpen={queueOpen}
+                onToggleQueue={() => setQueueOpen((open) => !open)}
+                lyricsOpen={showNowPlaying}
+                onToggleLyrics={() => setLyricsOpen((open) => !open)}
+                mini={mini.control}
+              />
+              <Toast message={toast} onDismiss={dismissToast} />
+              {inDesktopApp && <MiniBroadcast player={player} />}
+              {mini.pip && <MiniPip player={player} target={mini.pip} />}
             </div>
-            <PlayerBar
-              player={player}
-              queueOpen={queueOpen}
-              onToggleQueue={() => setQueueOpen((open) => !open)}
-              lyricsOpen={showNowPlaying}
-              onToggleLyrics={() => setLyricsOpen((open) => !open)}
-              mini={mini.control}
-            />
-            <Toast message={toast} onDismiss={dismissToast} />
-            {inDesktopApp && <MiniBroadcast player={player} />}
-            {mini.pip && <MiniPip player={player} target={mini.pip} />}
-          </div>
+          </RadioContext.Provider>
         </NavigationContext.Provider>
       </DownloadsProvider>
     </LibraryProvider>

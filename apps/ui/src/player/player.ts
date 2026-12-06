@@ -36,7 +36,7 @@ export type Notice = { readonly seq: number; readonly text: string };
 export type PlayerState = {
   readonly queue: Queue;
   /**
-   * Tracks that autoplay added, by object identity, and why each is there. Core keeps
+   * Tracks that autoplay or a radio added, by object identity, and why each is there. Core keeps
    * the Track objects it is given, and a song the user adds is always a new object, so identity
    * tells the two apart.
    */
@@ -64,6 +64,8 @@ export type PlayerAction =
   | { type: "repeat"; repeat: Repeat }
   | { type: "autoplay"; on: boolean }
   | { type: "suggestions"; suggestions: readonly Suggestion[] }
+  /** Start a radio: `seed` (the song it starts from, if any), then endless suggestions. */
+  | { type: "radio"; seed: readonly Track[]; suggestions: readonly Suggestion[] }
   | { type: "streamFailed"; track: Track }
   | { type: "playing" };
 
@@ -118,6 +120,12 @@ export function playerReducer(s: PlayerState, a: PlayerAction): PlayerState {
         ...added.map((t) => [t, why.get(t) ?? ""] as const),
       ]);
       return withQueue({ ...s, suggested }, queue);
+    }
+    case "radio": {
+      const tracks = [...a.seed, ...a.suggestions.map((x) => x.track)];
+      const suggested = new Map(a.suggestions.map((x) => [x.track, x.why]));
+      const queue = setAutoplay(playNow(s.queue, tracks, 0), true);
+      return start(withQueue({ ...s, suggested, failures: 0 }, queue));
     }
     case "streamFailed":
       return a.track === current(s.queue) ? streamFailed(s, a.track) : s;

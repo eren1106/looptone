@@ -14,6 +14,7 @@ import {
   remove,
   replaceCurrent,
   type Step,
+  type Suggestion,
   setAutoplay,
   setRepeat,
   setShuffle,
@@ -35,10 +36,11 @@ export type Notice = { readonly seq: number; readonly text: string };
 export type PlayerState = {
   readonly queue: Queue;
   /**
-   * Tracks that autoplay added, by object identity. Core keeps the Track objects it is given,
-   * and a song the user adds is always a new object, so identity tells the two apart.
+   * Tracks that autoplay added, by object identity, and why each is there. Core keeps
+   * the Track objects it is given, and a song the user adds is always a new object, so identity
+   * tells the two apart.
    */
-  readonly suggested: ReadonlySet<Track>;
+  readonly suggested: ReadonlyMap<Track, string>;
   readonly cue: Cue;
   readonly error: Notice | null;
   /** Streams that failed in a row. */
@@ -61,13 +63,13 @@ export type PlayerAction =
   | { type: "shuffle"; on: boolean }
   | { type: "repeat"; repeat: Repeat }
   | { type: "autoplay"; on: boolean }
-  | { type: "suggestions"; tracks: readonly Track[] }
+  | { type: "suggestions"; suggestions: readonly Suggestion[] }
   | { type: "streamFailed"; track: Track }
   | { type: "playing" };
 
 export const initialPlayer: PlayerState = {
   queue: emptyQueue,
-  suggested: new Set(),
+  suggested: new Map(),
   cue: { seq: 0, kind: "stop" },
   error: null,
   failures: 0,
@@ -76,7 +78,7 @@ export const initialPlayer: PlayerState = {
 export function playerReducer(s: PlayerState, a: PlayerAction): PlayerState {
   switch (a.type) {
     case "playNow": {
-      const fresh = { ...s, suggested: new Set<Track>(), failures: 0 };
+      const fresh = { ...s, suggested: new Map<Track, string>(), failures: 0 };
       return start(withQueue(fresh, playNow(s.queue, a.tracks, a.start)), a.fromMs ?? 0);
     }
     case "append": {
@@ -105,8 +107,16 @@ export function playerReducer(s: PlayerState, a: PlayerAction): PlayerState {
     }
     case "suggestions": {
       if (!s.queue.autoplay) return s;
-      const queue = appendAutoplay(s.queue, a.tracks);
-      const suggested = new Set([...s.suggested, ...queue.items.slice(s.queue.items.length)]);
+      const queue = appendAutoplay(
+        s.queue,
+        a.suggestions.map((x) => x.track),
+      );
+      const why = new Map(a.suggestions.map((x) => [x.track, x.why]));
+      const added = queue.items.slice(s.queue.items.length);
+      const suggested = new Map([
+        ...s.suggested,
+        ...added.map((t) => [t, why.get(t) ?? ""] as const),
+      ]);
       return withQueue({ ...s, suggested }, queue);
     }
     case "streamFailed":
@@ -120,6 +130,8 @@ export type QueueEntry = {
   track: Track;
   /** Index into the play order, for jumpTo and remove. */
   index: number;
+  /** Why a suggestion is there. Empty for the user's own songs. */
+  why: string;
 };
 
 /** The queue as the queue panel shows it: what plays now, then the user's songs, then suggestions. */
@@ -133,7 +145,8 @@ export function queueView(s: PlayerState): {
   const { queue } = s;
   for (let index = queue.position + 1; index < queue.order.length; index++) {
     const track = queue.items[queue.order[index] as number];
-    if (track) (s.suggested.has(track) ? suggested : fromYou).push({ track, index });
+    const why = track && s.suggested.get(track);
+    if (track) (why === undefined ? fromYou : suggested).push({ track, index, why: why ?? "" });
   }
   return { now: current(queue), fromYou, suggested };
 }
@@ -170,7 +183,7 @@ function withQueue(s: PlayerState, queue: Queue): PlayerState {
 }
 
 /** Keep the user's own songs ahead of autoplay suggestions in what plays next. */
-function userFirst(q: Queue, suggested: ReadonlySet<Track>): Queue {
+function userFirst(q: Queue, suggested: ReadonlyMap<Track, string>): Queue {
   let out = q;
   let slot = q.position + 1;
   for (let index = slot; index < q.order.length; index++) {
@@ -181,7 +194,7 @@ function userFirst(q: Queue, suggested: ReadonlySet<Track>): Queue {
 }
 
 /** Remove the suggestions that have not played yet. */
-function dropSuggestions(q: Queue, suggested: ReadonlySet<Track>): Queue {
+function dropSuggestions(q: Queue, suggested: ReadonlyMap<Track, string>): Queue {
   let out = q;
   for (let index = q.order.length - 1; index > q.position; index--) {
     const track = q.items[q.order[index] as number];

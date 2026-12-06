@@ -4,7 +4,8 @@ import { artistNames } from "../format";
 import { type QueueEntry, queueView } from "../player/player";
 import type { Player } from "../player/usePlayer";
 import { Cover } from "./Cover";
-import { CloseIcon } from "./Icons";
+import { CloseIcon, NotForMeIcon } from "./Icons";
+import "./queue.css";
 
 type Props = { player: Player; onClose: () => void };
 
@@ -70,7 +71,19 @@ export function QueuePanel({ player, onClose }: Props) {
         <span className="switch" />
       </button>
       {autoplay &&
-        suggested.map((entry) => <Row key={entry.index} entry={entry} onPlay={play(entry)} />)}
+        suggested.map((entry) => (
+          <Row key={entry.index} entry={entry} onPlay={play(entry)}>
+            <button
+              type="button"
+              className="icon-btn row-action"
+              aria-label={`Not for me: ${entry.track.title}`}
+              title="Not for me"
+              onClick={() => player.notForMe(entry)}
+            >
+              <NotForMeIcon />
+            </button>
+          </Row>
+        ))}
     </aside>
   );
 }
@@ -93,20 +106,23 @@ function Row({
         aria-label={`Play ${track.title} by ${artistNames(track)}`}
         onClick={onPlay}
       >
-        <TrackText track={track} />
+        <TrackText track={track} why={entry.why} />
       </button>
       {children}
     </div>
   );
 }
 
-function TrackText({ track, active = false }: { track: Track; active?: boolean }) {
+type TextProps = { track: Track; active?: boolean; why?: string };
+
+function TrackText({ track, active = false, why = "" }: TextProps) {
   return (
     <>
       <Cover src={track.artworkUrl} seed={track.id} size={44} />
       <span className="track-text">
         <span className={`track-title ellipsis${active ? " active" : ""}`}>{track.title}</span>
         <span className="track-artist ellipsis">{artistNames(track)}</span>
+        {why && <span className="why ellipsis">{why}</span>}
       </span>
     </>
   );

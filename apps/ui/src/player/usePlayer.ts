@@ -8,16 +8,30 @@ import {
   videoIdOf,
 } from "@looptone/core";
 import { type Dispatch, useCallback, useEffect, useReducer, useRef, useState } from "react";
-import { getUpNext, prefetch, putPlay } from "../api";
+import {
+  deleteDislike,
+  getSuggestions,
+  prefetch,
+  putDislike,
+  putPlay,
+} from "../api";
 import { loadVolume, saveVolume } from "../storage";
 import { finished, heard, type Listen, newListenId, seeked, startListen, toReport } from "./listen";
 import { Output } from "./output";
-import { initialPlayer, type PlayerAction, type PlayerState, playerReducer } from "./player";
+import {
+  initialPlayer,
+  type PlayerAction,
+  type PlayerState,
+  playerReducer,
+  type QueueEntry,
+} from "./player";
 
 /** A button on a message, such as Undo. */
 export type ToastAction = { label: string; run: () => void };
 
 export type Notify = (text: string, tone?: "info" | "error", action?: ToastAction) => void;
+
+const SERVER_DOWN = "Check that the Looptone server is running.";
 
 export type Player = {
   state: PlayerState;
@@ -26,6 +40,8 @@ export type Player = {
   audio: Output;
   togglePlay: () => void;
   previous: () => void;
+  /** "Not for me" on a suggestion: it leaves the queue and is not suggested again. */
+  notForMe: (entry: QueueEntry) => void;
 };
 
 /** How often the listen is reported while a song plays: the resume card's position and history. */
@@ -147,8 +163,8 @@ export function usePlayer(notify: Notify): Player {
     }
     if (askedFor.current === seed) return;
     askedFor.current = seed;
-    getUpNext(seed).then(
-      (tracks) => dispatch({ type: "suggestions", tracks }),
+    getSuggestions(seed).then(
+      (suggestions) => dispatch({ type: "suggestions", suggestions }),
       // Autoplay is extra. When it fails, the queue ends as it would with autoplay off.
       () => {},
     );
@@ -167,6 +183,16 @@ export function usePlayer(notify: Notify): Player {
       else audio.pause();
     },
     previous: () => dispatch({ type: "previous", positionMs: audio.currentTime * 1000 }),
+    notForMe: ({ track, index }) => {
+      dispatch({ type: "remove", index });
+      const undo = () =>
+        deleteDislike(track.id).catch(() => notify(`Couldn't undo. ${SERVER_DOWN}`, "error"));
+      putDislike(track).then(
+        () =>
+          notify(`"${track.title}" won't be suggested again`, "info", { label: "Undo", run: undo }),
+        () => notify(`Couldn't save that. ${SERVER_DOWN}`, "error"),
+      );
+    },
   };
 }
 

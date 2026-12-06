@@ -142,6 +142,14 @@ export const TrashIcon = ({ size }: Size) => (
   </Stroke>
 );
 
+/** "Not for me": a circle with a line through it. */
+export const NotForMeIcon = ({ size }: Size) => (
+  <Stroke {...(size ? { size } : {})}>
+    <circle cx="12" cy="12" r="9" />
+    <path d="m5.6 5.6 12.8 12.8" />
+  </Stroke>
+);
+
 export const MoreIcon = () => (
   <Fill size={24}>
     <circle cx="5" cy="12" r="1.8" />

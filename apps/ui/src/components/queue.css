@@ -1,0 +1,5 @@
+/* A suggestion's line on why it is there, under the artist. */
+.why {
+  font-size: 12px;
+  color: var(--text-3);
+}

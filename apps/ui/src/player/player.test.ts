@@ -26,6 +26,7 @@ const started = (s: PlayerState) => (s.cue.kind === "start" ? s.cue.track.title 
 
 const [a, b, c] = [track("a"), track("b"), track("c")];
 const [x, y] = [track("x"), track("y")];
+const suggest = (...tracks: Track[]) => tracks.map((t) => ({ track: t, why: "Mock reason" }));
 
 describe("playing", () => {
   test("playNow starts the chosen track, at the saved position when one is given", () => {
@@ -73,7 +74,10 @@ describe("playing", () => {
 
 describe("autoplay suggestions", () => {
   const withSuggestions = () =>
-    run({ type: "playNow", tracks: [a], start: 0 }, { type: "suggestions", tracks: [x, y] });
+    run(
+      { type: "playNow", tracks: [a], start: 0 },
+      { type: "suggestions", suggestions: suggest(x, y) },
+    );
 
   test("suggestions play after the user's songs and show apart from them", () => {
     const s = withSuggestions();
@@ -110,7 +114,7 @@ describe("autoplay suggestions", () => {
     const s = run(
       { type: "playNow", tracks: [a], start: 0 },
       { type: "autoplay", on: false },
-      { type: "suggestions", tracks: [x] },
+      { type: "suggestions", suggestions: suggest(x) },
     );
     expect(queueView(s).suggested).toEqual([]);
   });

@@ -11,6 +11,7 @@ import {
   type Like,
   type LinkProblem,
   type LocalLibrary,
+  type Mixes,
   type MoveTrack,
   type MusicFolders,
   type NewDownloads,
@@ -20,11 +21,14 @@ import {
   type PlaylistSummary,
   type PlayReport,
   problemText,
+  type RadioFrom,
   type SavedTrack,
   type SearchResults,
+  type Suggestion,
   type Track,
   type TrackId,
   type VideoId,
+  type YearReview,
 } from "@looptone/core";
 
 /**
@@ -142,7 +146,16 @@ export function getCharts(): Promise<Charts> {
 
 export const getArtist = (id: string) => get<Artist>(`/api/artist/${encodeURIComponent(id)}`);
 export const getAlbum = (id: string) => get<Album>(`/api/album/${encodeURIComponent(id)}`);
-export const getUpNext = (id: VideoId) => get<Track[]>(`/api/up-next/${id}`);
+/** Songs to follow `id`, ranked by the owner's listening, each with why it is there. */
+export const getSuggestions = (id: VideoId) => get<Suggestion[]>(`/api/suggestions/${id}`);
+export const getRadio = (from: RadioFrom, id: string) =>
+  get<Suggestion[]>(`/api/radio/${from}/${encodeURIComponent(id)}`);
+export const getMixes = () => get<Mixes>("/api/mixes");
+export const getYear = (year: number) => get<YearReview>(`/api/year/${year}`);
+/** "Not for me": the song is no longer suggested. */
+export const putDislike = (track: Track) =>
+  send<void>("PUT", `/api/dislikes/${track.id}`, { track });
+export const deleteDislike = (id: TrackId) => send<void>("DELETE", `/api/dislikes/${id}`);
 export const streamUrl = (id: TrackId) => `/stream/${id}`;
 
 /** Ask the server to get stream URLs ahead of time. Fire and forget. */

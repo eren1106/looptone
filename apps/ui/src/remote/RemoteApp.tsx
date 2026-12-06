@@ -90,6 +90,18 @@ export function RemoteApp({ onPlayHere }: Props) {
   });
   const player = connected ? (room?.player ?? null) : null;
 
+  // Turning home network access off and on unpairs every phone. Such a phone pairs again.
+  useEffect(() => {
+    if (connected) return;
+    const timer = setTimeout(() => {
+      fetch("/api/likes").then(
+        (res) => res.status === 401 && location.assign("/pair"),
+        () => {},
+      );
+    }, 4000);
+    return () => clearTimeout(timer);
+  }, [connected]);
+
   const command = (c: PlayerCommand): boolean => {
     if (!player) {
       notify("Looptone isn't open on your computer. Open it there first.", "error");

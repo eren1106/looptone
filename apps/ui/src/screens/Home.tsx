@@ -94,6 +94,23 @@ export function HomeScreen({ player, nowPlaying, onPlay, onNavigate, onOpenSearc
         </section>
       )}
 
+      {recent.status === "ready" && recent.data.length > 0 && (
+        <section className="section" aria-label="Your year">
+          <button
+            type="button"
+            className="year-link"
+            onClick={() => onNavigate({ name: "year", year: new Date().getFullYear() })}
+          >
+            <span className="track-text grow">
+              <span className="card-title">Your {new Date().getFullYear()} in music</span>
+              <span className="card-sub">
+                Your top songs and artists, and how much you listened
+              </span>
+            </span>
+          </button>
+        </section>
+      )}
+
       {charts.status === "loading" && <Loading />}
       {charts.status === "error" && (
         <LoadError what="what is popular" error={charts.error} onRetry={retry} />

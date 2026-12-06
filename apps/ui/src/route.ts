@@ -14,7 +14,8 @@ export type Route =
   | { name: "artist"; id: string }
   | { name: "album"; id: string }
   /** A mix from Home. It lives only as long as the day it was made for, so it travels whole. */
-  | { name: "mix"; mix: Mix };
+  | { name: "mix"; mix: Mix }
+  | { name: "year"; year: number };
 
 export type Navigation = {
   /** Open a screen on top of the current one. Back returns. */

@@ -132,7 +132,9 @@ export function SearchScreen(props: Props) {
       </div>
 
       {!trimmed ? (
-        <p className="muted">Find a song, then press Enter to play it.</p>
+        <p className="muted">
+          Find a song<span className="enter-hint">, then press Enter to play it</span>.
+        </p>
       ) : link?.kind === "playlist" ? (
         <ImportCard
           listId={link.listId}

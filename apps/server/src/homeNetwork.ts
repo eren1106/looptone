@@ -4,6 +4,7 @@ import { networkInterfaces } from "node:os";
 import type { HomeNetwork } from "@looptone/core";
 import type { Server, WebSocketHandler } from "bun";
 import { Hono } from "hono";
+import { getConnInfo } from "hono/bun";
 
 export type AddressKind = "loopback" | "private" | "public";
 
@@ -162,8 +163,6 @@ export function createHomeNetwork<T>({ db, port, handle, websocket, devices }: O
       const app = ["/api/", "/stream/", "/video/", "/ws"].some((p) => pathname.startsWith(p));
       return app ? refuse(401, "Pair this device first.") : seeOther("/pair");
     }
-    // Only this computer turns home network access on or off, and sees the code.
-    if (pathname.startsWith("/api/home-network")) return refuse(403, "Only on this computer.");
     return handle(req, server);
   }
 
@@ -207,6 +206,12 @@ export function createHomeNetwork<T>({ db, port, handle, websocket, devices }: O
   }
 
   const routes = new Hono();
+  // Only this computer turns home network access on or off, and sees the code.
+  routes.use("/home-network", async (c, next) => {
+    if (addressKind(getConnInfo(c).remote.address ?? "") !== "loopback")
+      return c.json({ error: "Only on this computer." }, 403);
+    await next();
+  });
   routes.get("/home-network", (c) => c.json(status()));
   routes.put("/home-network", async (c) => {
     const body = await c.req.json<{ on?: unknown }>().catch(() => ({ on: undefined }));

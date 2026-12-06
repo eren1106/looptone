@@ -5,7 +5,7 @@ import { useAudioState } from "../player/useAudioState";
 import type { Player } from "../player/usePlayer";
 import { AddToPlaylist } from "./AddToPlaylist";
 import { Cover } from "./Cover";
-import { DownloadButton } from "./DownloadButton";
+import { DownloadButton, DownloadItem } from "./DownloadButton";
 import {
   ChevronDownIcon,
   NextIcon,
@@ -94,6 +94,10 @@ export function PlayerBar({
               <LikeButton track={track} />
               <AddToPlaylist track={track} />
               <DownloadButton track={track} />
+              <AddToPlaylist
+                track={track}
+                more={(close) => <DownloadItem track={track} close={close} />}
+              />
             </span>
           </>
         )}

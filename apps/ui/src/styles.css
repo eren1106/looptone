@@ -373,7 +373,15 @@ p {
   padding: 0 8px;
 }
 
+/* A small window: the song takes some of the controls' share, so its title stays readable. */
+@media (max-width: 1100px) {
+  .player {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) minmax(0, 1fr);
+  }
+}
+
 .player-track {
+  container-type: inline-size;
   display: flex;
   align-items: center;
   gap: 14px;
@@ -426,6 +434,23 @@ p {
 .player-tools {
   display: flex;
   flex: none;
+}
+
+/* "⋯" holds add to playlist and download, only where the bar has no room for them. */
+.player-tools > .row-more {
+  display: none;
+}
+
+/* A narrow bar, as with the sidebar and the queue both open: the title keeps its room. After every
+   player-tools rule above. */
+@container (max-width: 340px) {
+  .player-tools > :is(.add-btn, .dl-btn) {
+    display: none;
+  }
+
+  .player-tools > .row-more {
+    display: grid;
+  }
 }
 
 .player-center {

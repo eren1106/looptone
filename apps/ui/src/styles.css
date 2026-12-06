@@ -2317,6 +2317,39 @@ p {
     font-size: 40px;
   }
 
+  /* Now Playing shows the song itself: its bar keeps only the controls and the seek bar. */
+  .shell.np-open .player {
+    height: auto;
+    grid-template-columns: minmax(0, 1fr);
+    padding: 8px 16px calc(8px + env(safe-area-inset-bottom));
+  }
+
+  .shell.np-open :is(.player-track, .player-side) {
+    display: none;
+  }
+}
+
+/* Phone width: the cover on its own line, centred, and a title that fits in two lines. */
+@media (max-width: 600px) {
+  .detail-head {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 20px;
+  }
+
+  .detail-head > :is(.pl-cover, .cover) {
+    align-self: center;
+  }
+
+  .detail-text {
+    min-width: 0;
+  }
+
+  .detail-title,
+  .playlist-title,
+  .fresh-name {
+    font-size: 30px;
+  }
 }
 
 /* Pasted links: a note on why a link cannot be used. */

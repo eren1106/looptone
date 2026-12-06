@@ -183,6 +183,12 @@ p {
   gap: 36px;
 }
 
+/* The main area scrolls, so its blocks keep their own height. Shrinking would squash any block with
+   a set height (the search bar) to its text. */
+.main > * {
+  flex-shrink: 0;
+}
+
 .queue {
   flex: 0 0 320px;
   padding: 16px 8px;

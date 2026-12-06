@@ -127,6 +127,23 @@ export function libraryRoutes({ library, downloads, local }: Stores): Hono {
     return c.body(null, 204);
   });
 
+  /** "Not for me" on a suggestion. DELETE takes it back. */
+  api.put("/dislikes/:id", async (c) => {
+    const trackId = trackParam(c);
+    const input = await body(c);
+    const track = isRecord(input) ? parseTrack(input.track) : null;
+    if (!trackId || !track || track.id !== trackId) return bad(c, "song");
+    library.dislike(track);
+    return c.body(null, 204);
+  });
+
+  api.delete("/dislikes/:id", (c) => {
+    const trackId = trackParam(c);
+    if (!trackId) return bad(c, "track id");
+    library.undislike(trackId);
+    return c.body(null, 204);
+  });
+
   api.get("/playlists", (c) => c.json(library.playlists()));
 
   api.post("/playlists", async (c) => {

@@ -105,6 +105,11 @@ export function createLibrary(db: Database, now: () => number = Date.now) {
       "SELECT at FROM feedback WHERE track_id = $trackId AND kind = 'like'",
     ),
     unlike: db.prepare("DELETE FROM feedback WHERE track_id = $trackId AND kind = 'like'"),
+    dislike: db.prepare(
+      `INSERT INTO feedback (track_id, kind, at) VALUES ($trackId, 'dislike', $at)
+       ON CONFLICT (track_id, kind) DO NOTHING`,
+    ),
+    undislike: db.prepare("DELETE FROM feedback WHERE track_id = $trackId AND kind = 'dislike'"),
     imported: db.prepare(
       `INSERT INTO feedback (track_id, kind, at) VALUES ($trackId, 'import', $at)
        ON CONFLICT (track_id, kind) DO NOTHING`,
@@ -349,6 +354,18 @@ export function createLibrary(db: Database, now: () => number = Date.now) {
 
     unlike(trackId: TrackId): void {
       q.unlike.run({ trackId });
+    },
+
+    /** "Not for me": the song is no longer suggested. */
+    dislike(track: Track): void {
+      transaction(db, () => {
+        saveTrack(track);
+        q.dislike.run({ trackId: track.id, at: now() });
+      });
+    },
+
+    undislike(trackId: TrackId): void {
+      q.undislike.run({ trackId });
     },
 
     playlists(): PlaylistSummary[] {

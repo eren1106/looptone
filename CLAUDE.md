@@ -25,4 +25,3 @@ bun:sqlite), `apps/ui` (React, Vite), `apps/desktop` (Tauri around the server).
 
 ## Product rules
 - Mock data only in designs, UI text and tests ("Mock Artist", "Mock Song").
-- Never compare Looptone to other music apps or name them in the product.

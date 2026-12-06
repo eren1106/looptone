@@ -26,59 +26,111 @@ function ProgressRing({ percent, waiting = false }: { percent: number; waiting?:
   );
 }
 
+type Control = {
+  /** The accessible name, which says what a press does. */
+  label: string;
+  /** The short state, for a tooltip. */
+  hint: string;
+  /** What a menu item says. */
+  action: string;
+  icon: ReactNode;
+  run: () => void;
+};
+
 /**
- * A song's download control: download it, see it wait, fill up and finish, retry a failure, or
- * remove the download. Local files are on this computer already and get none.
+ * What a song's download control shows and does in each state: download it, see it wait, fill up
+ * and finish, retry a failure, or remove the download. Local files are on this computer already
+ * and get none.
  */
-export function DownloadButton({ track }: { track: Track }) {
+function useDownloadControl(track: Track): (Control & { state: string | undefined }) | null {
   const { statusOf, download, remove } = useDownloads();
   if (isLocalId(track.id)) return null;
   const status = statusOf(track.id);
   const { title } = track;
-  const button = (label: string, hint: string, icon: ReactNode, onClick: () => void) => (
+  const get = (): Control => {
+    switch (status?.state) {
+      case undefined:
+        return {
+          label: `Download ${title}`,
+          hint: "Download",
+          action: "Download",
+          icon: <DownloadIcon />,
+          run: () => download([track]),
+        };
+      case "queued":
+        return {
+          label: `${title} is waiting to download. Cancel the download`,
+          hint: "Waiting to download",
+          action: "Cancel download",
+          icon: <ProgressRing percent={0} waiting />,
+          run: () => remove([track]),
+        };
+      case "downloading":
+        return {
+          label: `Downloading ${title}, ${status.percent}%. Cancel the download`,
+          hint: `Downloading ${status.percent}%`,
+          action: `Cancel download (${status.percent}%)`,
+          icon: <ProgressRing percent={status.percent} />,
+          run: () => remove([track]),
+        };
+      case "done":
+        return {
+          label: `${title} is downloaded. Remove the download`,
+          hint: "Downloaded",
+          action: "Remove download",
+          icon: <DownloadedIcon />,
+          run: () => remove([track]),
+        };
+      case "failed":
+        return {
+          label: `Download ${title} again. It failed: ${status.reason}`,
+          hint: `Couldn't download. ${status.reason}`,
+          action: "Download again",
+          icon: <RetryIcon />,
+          run: () => download([track]),
+        };
+    }
+  };
+  return { ...get(), state: status?.state };
+}
+
+/** A song's download button, beside it in a list. */
+export function DownloadButton({ track }: { track: Track }) {
+  const control = useDownloadControl(track);
+  if (!control) return null;
+  return (
     <button
       type="button"
-      className={`icon-btn dl-btn${status && status.state !== "done" ? " dl-shown" : ""}`}
-      aria-pressed={status?.state === "done"}
-      aria-label={label}
-      title={hint}
-      onClick={onClick}
+      className={`icon-btn dl-btn${control.state && control.state !== "done" ? " dl-shown" : ""}`}
+      aria-pressed={control.state === "done"}
+      aria-label={control.label}
+      title={control.hint}
+      onClick={control.run}
     >
-      {icon}
+      {control.icon}
     </button>
   );
-  switch (status?.state) {
-    case undefined:
-      return button(`Download ${title}`, "Download", <DownloadIcon />, () => download([track]));
-    case "queued":
-      return button(
-        `${title} is waiting to download. Cancel the download`,
-        "Waiting to download",
-        <ProgressRing percent={0} waiting />,
-        () => remove([track]),
-      );
-    case "downloading":
-      return button(
-        `Downloading ${title}, ${status.percent}%. Cancel the download`,
-        `Downloading ${status.percent}%`,
-        <ProgressRing percent={status.percent} />,
-        () => remove([track]),
-      );
-    case "done":
-      return button(
-        `${title} is downloaded. Remove the download`,
-        "Downloaded",
-        <DownloadedIcon />,
-        () => remove([track]),
-      );
-    case "failed":
-      return button(
-        `Download ${title} again. It failed: ${status.reason}`,
-        `Couldn't download. ${status.reason}`,
-        <RetryIcon />,
-        () => download([track]),
-      );
-  }
+}
+
+/** The same control as an item in a song's menu. */
+export function DownloadItem({ track, close }: { track: Track; close: () => void }) {
+  const control = useDownloadControl(track);
+  if (!control) return null;
+  return (
+    <button
+      type="button"
+      role="menuitem"
+      className="menu-item menu-pick"
+      aria-label={control.label}
+      onClick={() => {
+        control.run();
+        close();
+      }}
+    >
+      <span className="menu-thumb">{control.icon}</span>
+      {control.action}
+    </button>
+  );
 }
 
 /** A playlist's Download button: downloads every song in it, or removes them all once downloaded. */

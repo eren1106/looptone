@@ -1775,29 +1775,6 @@ p {
   grid-template-columns: 40px minmax(0, 1fr) 56px var(--tools);
 }
 
-/* After the base column rules, so that these win. */
-@container (max-width: 640px) {
-  .song-added {
-    display: none;
-  }
-
-  .song-grid,
-  .songs-compact .song-grid {
-    grid-template-columns: 40px minmax(0, 1fr) 56px var(--tools);
-  }
-}
-
-@container (max-width: 440px) {
-  .song-time {
-    display: none;
-  }
-
-  .song-grid,
-  .songs-compact .song-grid {
-    grid-template-columns: 32px minmax(0, 1fr) var(--tools);
-  }
-}
-
 .song-head {
   padding-bottom: 8px;
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
@@ -1910,8 +1887,57 @@ p {
   height: 40px;
 }
 
+/* A row's "⋯": only where the row has no room for a button per action. */
+.song-row .row-tools > .row-more {
+  display: none;
+}
+
 .song-hint {
   padding: 12px 12px 0;
+}
+
+/* Narrow tables. Last in the section: these must win over every song-table rule above. */
+@container (max-width: 640px) {
+  .song-added {
+    display: none;
+  }
+
+  .song-grid,
+  .songs-compact .song-grid {
+    grid-template-columns: 40px minmax(0, 1fr) 56px var(--tools);
+  }
+}
+
+/* Phone width: the title, the heart, and "⋯" for the rest. */
+@container (max-width: 440px) {
+  .song-time,
+  .song-num,
+  .song-head {
+    display: none;
+  }
+
+  .song-grid,
+  .songs-compact .song-grid {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .song-row .row-tools > :not(.like-btn, .row-more, .row-play) {
+    display: none;
+  }
+
+  /* A tap on the row plays it. The button stays for keys and screen readers. */
+  .song-row .row-tools > .row-play {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .song-row .row-tools > .row-more {
+    display: grid;
+    opacity: 1;
+  }
 }
 
 /* Find songs for a playlist */
@@ -2262,10 +2288,6 @@ p {
     bottom: calc(132px + env(safe-area-inset-bottom));
   }
 
-  .song-grid {
-    grid-template-columns: 40px minmax(0, 1fr) 56px var(--tools);
-  }
-
   .lib-meta {
     display: none;
   }
@@ -2278,6 +2300,7 @@ p {
   .fresh-name {
     font-size: 40px;
   }
+
 }
 
 /* Pasted links: a note on why a link cannot be used. */

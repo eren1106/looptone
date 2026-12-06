@@ -1,11 +1,19 @@
 import type { SavedTrack, Track, TrackId } from "@looptone/core";
-import { type DragEvent, type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
+import {
+  type DragEvent,
+  type KeyboardEvent,
+  type MouseEvent,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from "react";
 import { artistNames, formatAgo, formatDuration } from "../format";
 import { matchesSong } from "../library/find";
 import { dropIndex } from "../library/order";
 import { AddToPlaylist } from "./AddToPlaylist";
 import { Cover } from "./Cover";
-import { DownloadButton } from "./DownloadButton";
+import { DownloadButton, DownloadItem } from "./DownloadButton";
 import { GripIcon, PlayIcon, RemoveIcon } from "./Icons";
 import { LikeButton } from "./LikeButton";
 
@@ -31,6 +39,15 @@ type Props = {
 type Drag = { from: number; over: number | null; after: boolean };
 
 /** A playlist's songs: number, title, when added, length, and the row's tools. */
+
+/** The press landed on the row itself, not on one of its buttons. */
+function onRow(e: MouseEvent<HTMLElement>): boolean {
+  // A menu opened from the row is on the page body: React still bubbles its events here.
+  const target = e.target;
+  return target instanceof Element && e.currentTarget.contains(target) && !target.closest("button");
+}
+
+const touch = () => matchMedia("(pointer: coarse)").matches;
 export function SongTable(props: Props) {
   const { label, rows, nowPlaying, onPlay, onRemove, onMove, compact = false } = props;
   const query = props.query?.trim() ?? "";
@@ -111,6 +128,7 @@ export function SongTable(props: Props) {
           const { track } = row;
           const active = track.id === nowPlaying;
           return (
+            // biome-ignore lint/a11y/useKeyWithClickEvents: a tap on the row is a touch shortcut for its Play button, which keys reach
             <li
               key={track.id}
               className={`song-grid song-row${drag?.from === index ? " dragging" : ""}${dropLine(index)}`}
@@ -125,10 +143,11 @@ export function SongTable(props: Props) {
               onDrop={onDrop}
               onDragEnd={() => setDrag(null)}
               onDoubleClick={(e) => {
-                // A menu opened from the row is on the page body: React still bubbles its events here.
-                const target = e.target;
-                if (!(target instanceof Element) || !e.currentTarget.contains(target)) return;
-                if (!target.closest("button")) onPlay(index);
+                if (onRow(e)) onPlay(index);
+              }}
+              // A touch screen has no double tap to spare: one tap plays.
+              onClick={(e) => {
+                if (onRow(e) && touch()) onPlay(index);
               }}
             >
               <span className="song-num">
@@ -160,7 +179,7 @@ export function SongTable(props: Props) {
               <span className="row-tools">
                 <button
                   type="button"
-                  className="icon-btn row-btn"
+                  className="icon-btn row-btn row-play"
                   aria-label={`Play ${track.title}`}
                   onClick={() => onPlay(index)}
                 >
@@ -180,6 +199,30 @@ export function SongTable(props: Props) {
                     <RemoveIcon />
                   </button>
                 )}
+                <AddToPlaylist
+                  track={track}
+                  more={(close) => (
+                    <>
+                      <DownloadItem track={track} close={close} />
+                      {onRemove && (
+                        <button
+                          type="button"
+                          role="menuitem"
+                          className="menu-item menu-pick"
+                          onClick={() => {
+                            close(false);
+                            onRemove(track);
+                          }}
+                        >
+                          <span className="menu-thumb">
+                            <RemoveIcon />
+                          </span>
+                          Remove from this playlist
+                        </button>
+                      )}
+                    </>
+                  )}
+                />
               </span>
             </li>
           );

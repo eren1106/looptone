@@ -1,8 +1,9 @@
 import { type Track, videoIdOf } from "@looptone/core";
+import type { ReactNode } from "react";
 import { useLibrary } from "../library/useLibrary";
 import { RadioItem } from "../player/radio";
 import { useNavigation } from "../route";
-import { AddCircleIcon, CheckedIcon, PlusIcon } from "./Icons";
+import { AddCircleIcon, CheckedIcon, MoreIcon, PlusIcon } from "./Icons";
 import { Menu } from "./Menu";
 import { LikedCover, PlaylistCover } from "./PlaylistCover";
 
@@ -13,8 +14,17 @@ const Check = ({ on }: { on: boolean }) =>
  * The + beside a song: a menu of the user's playlists to tick and untick, and "New playlist".
  * It turns into a pink check once the song is in a playlist. Liked songs is in the menu too, but
  * the heart beside this button already shows it, so it does not count toward the check.
+ *
+ * With `more`, it is a row's "⋯" instead, where a phone has no room for a button per action: the
+ * same playlists, then `more`'s items.
  */
-export function AddToPlaylist({ track }: { track: Track }) {
+export function AddToPlaylist({
+  track,
+  more,
+}: {
+  track: Track;
+  more?: (close: (refocus?: boolean) => void) => ReactNode;
+}) {
   const library = useLibrary();
   const navigation = useNavigation();
   const { playlists } = library.state;
@@ -24,13 +34,17 @@ export function AddToPlaylist({ track }: { track: Track }) {
   return (
     <Menu
       label={
-        inside.length > 0
-          ? `${track.title} is in ${inside.map((p) => p.name).join(", ")}. Change playlists`
-          : `Add ${track.title} to a playlist`
+        more
+          ? `More for ${track.title}`
+          : inside.length > 0
+            ? `${track.title} is in ${inside.map((p) => p.name).join(", ")}. Change playlists`
+            : `Add ${track.title} to a playlist`
       }
-      className={`icon-btn add-btn${inside.length > 0 ? " in-playlist" : ""}`}
-      icon={inside.length > 0 ? <CheckedIcon /> : <AddCircleIcon />}
-      menuLabel={`Add ${track.title} to a playlist`}
+      className={
+        more ? "icon-btn row-more" : `icon-btn add-btn${inside.length > 0 ? " in-playlist" : ""}`
+      }
+      icon={more ? <MoreIcon /> : inside.length > 0 ? <CheckedIcon /> : <AddCircleIcon />}
+      menuLabel={more ? track.title : `Add ${track.title} to a playlist`}
       width={280}
       align="end"
     >
@@ -95,6 +109,12 @@ export function AddToPlaylist({ track }: { track: Track }) {
             <>
               <hr className="menu-divider" />
               <RadioItem source={{ from: "song", track }} close={close} />
+            </>
+          )}
+          {more && (
+            <>
+              <hr className="menu-divider" />
+              {more(close)}
             </>
           )}
           <button

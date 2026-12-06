@@ -47,6 +47,11 @@
   font-weight: 700;
 }
 
+/* A fieldset's legend sits outside its flex layout, so the group's gap skips it. */
+legend.taste-legend {
+  margin-bottom: 14px;
+}
+
 .taste-chips {
   display: flex;
   flex-wrap: wrap;

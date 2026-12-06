@@ -750,6 +750,7 @@ p {
 /* Track lists */
 
 .track-list {
+  container-type: inline-size;
   align-self: stretch;
   list-style: none;
   margin: 0;
@@ -817,6 +818,11 @@ p {
   }
 }
 
+/* A row's "⋯": only where the row has no room for a button per action. */
+.row-tools > .row-more {
+  display: none;
+}
+
 .track-number {
   width: 24px;
   flex: none;
@@ -831,6 +837,27 @@ p {
   font-size: 13px;
   color: var(--text-2);
   font-variant-numeric: tabular-nums;
+}
+
+/* Phone width: the title, the heart, and "⋯" for the rest. After every track-list rule above. */
+@container (max-width: 440px) {
+  .track-duration {
+    display: none;
+  }
+
+  .track-row {
+    gap: 12px;
+    padding: 8px;
+  }
+
+  .track-item .row-tools > :not(.like-btn, .row-more) {
+    display: none;
+  }
+
+  .track-item .row-tools > .row-more {
+    display: grid;
+    opacity: 1;
+  }
 }
 
 /* Cards */
@@ -1899,11 +1926,6 @@ p {
 .song-row .row-tools > .icon-btn {
   width: 40px;
   height: 40px;
-}
-
-/* A row's "⋯": only where the row has no room for a button per action. */
-.song-row .row-tools > .row-more {
-  display: none;
 }
 
 .song-hint {

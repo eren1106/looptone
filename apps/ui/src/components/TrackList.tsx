@@ -2,7 +2,7 @@ import type { Track, TrackId } from "@looptone/core";
 import { artistNames, formatDuration } from "../format";
 import { AddToPlaylist } from "./AddToPlaylist";
 import { Cover } from "./Cover";
-import { DownloadButton } from "./DownloadButton";
+import { DownloadButton, DownloadItem } from "./DownloadButton";
 import { NotForMeIcon } from "./Icons";
 import { LikeButton } from "./LikeButton";
 import "./suggestions.css";
@@ -65,6 +65,30 @@ export function TrackList(props: Props) {
                   <NotForMeIcon />
                 </button>
               )}
+              <AddToPlaylist
+                track={track}
+                more={(close) => (
+                  <>
+                    <DownloadItem track={track} close={close} />
+                    {onNotForMe && (
+                      <button
+                        type="button"
+                        role="menuitem"
+                        className="menu-item menu-pick"
+                        onClick={() => {
+                          close(false);
+                          onNotForMe(i);
+                        }}
+                      >
+                        <span className="menu-thumb">
+                          <NotForMeIcon />
+                        </span>
+                        Not for me
+                      </button>
+                    )}
+                  </>
+                )}
+              />
             </span>
           </li>
         );

@@ -294,6 +294,24 @@ export const ListIcon = () => (
   </Stroke>
 );
 
+/** Settings › Sound: three sliders. */
+export const SoundIcon = () => (
+  <Stroke>
+    <path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1" />
+    <circle cx="15" cy="6" r="2" />
+    <circle cx="9" cy="12" r="2" />
+    <circle cx="17" cy="18" r="2" />
+  </Stroke>
+);
+
+/** Settings: a gear. */
+export const SettingsIcon = () => (
+  <Stroke>
+    <path d="M10.3 4.3c.4-1.8 2.9-1.8 3.4 0a1.7 1.7 0 0 0 2.5 1.1c1.6-.9 3.3.8 2.4 2.4a1.7 1.7 0 0 0 1 2.5c1.8.4 1.8 2.9 0 3.4a1.7 1.7 0 0 0-1 2.5c.9 1.6-.8 3.3-2.4 2.4a1.7 1.7 0 0 0-2.5 1c-.5 1.8-3 1.8-3.4 0a1.7 1.7 0 0 0-2.6-1c-1.5.9-3.3-.8-2.3-2.4a1.7 1.7 0 0 0-1.1-2.5c-1.7-.5-1.7-3 0-3.4a1.7 1.7 0 0 0 1.1-2.6c-1-1.5.8-3.3 2.3-2.3 1 .6 2.3 0 2.6-1.1z" />
+    <circle cx="12" cy="12" r="3" />
+  </Stroke>
+);
+
 export const SortIcon = () => (
   <Stroke size={18}>
     <path d="M4 7h11M4 12h8M4 17h5M18 6v12M15 15l3 3 3-3" />

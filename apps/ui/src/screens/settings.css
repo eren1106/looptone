@@ -1,0 +1,82 @@
+/* Settings: the section list beside the open section. A phone shows one or the other. */
+
+/* The open section sits beside the list, and drops below it when the main area is too narrow:
+   the sidebar and the queue both take from its width. */
+.settings {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 24px 32px;
+}
+
+.settings-list {
+  flex: 0 0 180px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.settings-pane {
+  flex: 1 1 360px;
+  min-width: 0;
+  max-width: 640px;
+}
+
+.settings-list .library-title {
+  margin: 0 0 16px;
+}
+
+.settings-nav[aria-current="page"] {
+  background: var(--surface);
+}
+
+.settings-title {
+  margin: 0;
+  padding: 10px 0 16px;
+  font-size: 22px;
+  font-weight: 800;
+}
+
+.settings-body {
+  display: flex;
+  flex-direction: column;
+}
+
+/* A row with a label, a hint and a switch, as in the queue's Autoplay. */
+.autoplay-toggle.settings-toggle {
+  width: 100%;
+  margin: 0;
+  padding: 16px 0;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+}
+
+.settings-body > :first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+
+@media (max-width: 900px) {
+  .settings {
+    display: block;
+  }
+
+  .settings[data-open="list"] .settings-pane,
+  .settings[data-open="section"] .settings-list {
+    display: none;
+  }
+
+  /* The list is a menu here, with no section beside it: no row looks picked. */
+  .settings .settings-nav,
+  .settings .settings-nav[aria-current="page"] {
+    background: none;
+    color: var(--text);
+    font-weight: 600;
+  }
+
+  .settings-title {
+    padding-top: 0;
+    font-size: 32px;
+    letter-spacing: -0.02em;
+  }
+}

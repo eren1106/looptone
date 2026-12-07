@@ -1,4 +1,4 @@
-import { type CSSProperties, useEffect, useRef } from "react";
+import type { CSSProperties } from "react";
 import {
   BANDS,
   MAX_CROSSFADE_S,
@@ -9,17 +9,7 @@ import {
   type Sleep,
 } from "../player/sound";
 import { setSleep, setSound, useSleep, useSound } from "../player/soundStore";
-import { CloseIcon } from "./Icons";
 import "./sound.css";
-
-export const SoundIcon = () => (
-  <svg className="ic" viewBox="0 0 24 24" width={20} height={20} aria-hidden="true">
-    <path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1" />
-    <circle cx="15" cy="6" r="2" />
-    <circle cx="9" cy="12" r="2" />
-    <circle cx="17" cy="18" r="2" />
-  </svg>
-);
 
 const SLEEP_MINUTES = [15, 30, 45, 60];
 
@@ -35,47 +25,17 @@ function sleepNote(sleep: Sleep): string {
   return "Fades out over 10 seconds, then pauses.";
 }
 
-type Props = { open: boolean; onClose: () => void };
-
-/** Crossfade, volume normalization, the equalizer and the sleep timer. */
-export function SoundPanel({ open, onClose }: Props) {
-  const dialog = useRef<HTMLDialogElement>(null);
+/** Settings › Sound: crossfade, volume normalization, the equalizer and the sleep timer. */
+export function SoundSettings() {
   const sound = useSound();
   const sleep = useSleep();
   const preset = presetOf(sound.eq);
-
-  useEffect(() => {
-    const el = dialog.current;
-    if (!el) return;
-    if (open && !el.open) el.showModal();
-    else if (!open && el.open) el.close();
-  }, [open]);
 
   const setBand = (band: number, db: number) =>
     setSound({ eq: sound.eq.map((old, i) => (i === band ? db : old)) });
 
   return (
-    <dialog
-      ref={dialog}
-      className="dialog sound-panel"
-      aria-labelledby="sound-title"
-      onCancel={(e) => {
-        e.preventDefault();
-        onClose();
-      }}
-      onClose={() => {
-        if (open) onClose();
-      }}
-    >
-      <div className="sound-head">
-        <h2 id="sound-title" className="dialog-title">
-          Sound
-        </h2>
-        <button type="button" className="icon-btn" aria-label="Close" onClick={onClose}>
-          <CloseIcon />
-        </button>
-      </div>
-
+    <>
       <section className="sound-section" aria-labelledby="crossfade-title">
         <div className="sound-row">
           <h3 id="crossfade-title" className="sound-label">
@@ -106,7 +66,7 @@ export function SoundPanel({ open, onClose }: Props) {
 
       <button
         type="button"
-        className="autoplay-toggle sound-toggle"
+        className="autoplay-toggle settings-toggle"
         aria-pressed={sound.normalize}
         onClick={() => setSound({ normalize: !sound.normalize })}
       >
@@ -192,6 +152,6 @@ export function SoundPanel({ open, onClose }: Props) {
         </fieldset>
         <p className="hint">{sleepNote(sleep)}</p>
       </section>
-    </dialog>
+    </>
   );
 }

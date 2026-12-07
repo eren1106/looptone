@@ -1884,7 +1884,7 @@ p {
   color: var(--text-2);
 }
 
-/* Downloaded, Local files and Sound, at phone width only: the sidebar has them elsewhere. */
+/* Downloaded, Local files and Settings, at phone width only: the sidebar has them elsewhere. */
 .library-more {
   display: none;
   flex-wrap: wrap;

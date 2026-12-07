@@ -17,7 +17,11 @@ export type Route =
   | { name: "mix"; mix: Mix }
   | { name: "year"; year: number }
   /** "Make it yours": the languages and artists picked on first launch. */
-  | { name: "taste" };
+  | { name: "taste" }
+  /** No section: the section list on a phone, the first section on a wider screen. */
+  | { name: "settings"; section?: SettingsSection };
+
+export type SettingsSection = "sound" | "playback";
 
 export type Navigation = {
   /** Open a screen on top of the current one. Back returns. */

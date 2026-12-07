@@ -1,23 +1,4 @@
-/* The Sound panel: crossfade, volume normalization, equalizer and sleep timer. */
-
-.dialog.sound-panel {
-  width: min(540px, calc(100vw - 32px));
-  max-height: calc(100vh - 32px);
-  padding: 16px 24px 24px;
-  overflow-y: auto;
-  scrollbar-width: thin;
-}
-
-.sound-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-right: -12px;
-}
-
-.sound-head .dialog-title {
-  margin: 0;
-}
+/* Settings › Sound: crossfade, volume normalization, equalizer and sleep timer. */
 
 .sound-section {
   display: flex;
@@ -48,14 +29,6 @@
 .sound-section .slider {
   flex: none;
   width: 100%;
-}
-
-.autoplay-toggle.sound-toggle {
-  width: 100%;
-  margin: 0 0 4px;
-  padding: 12px 0;
-  border-top: 1px solid var(--line);
-  border-radius: 0;
 }
 
 .sound-chips {

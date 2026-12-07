@@ -7,7 +7,14 @@ import { Cover } from "./Cover";
 import { HomeIcon, LibraryIcon, NextIcon, PauseIcon, PlayIcon, SearchIcon } from "./Icons";
 
 /** Screens the Library tab leads to: it stays lit on each. */
-const IN_LIBRARY = new Set<Route["name"]>(["library", "liked", "downloaded", "local", "playlist"]);
+const IN_LIBRARY = new Set<Route["name"]>([
+  "library",
+  "liked",
+  "downloaded",
+  "local",
+  "playlist",
+  "settings",
+]);
 
 type Props = {
   player: Player;

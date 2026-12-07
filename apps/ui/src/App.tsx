@@ -26,6 +26,7 @@ import { MixScreen } from "./screens/Mix";
 import { NowPlaying } from "./screens/NowPlaying";
 import { PlaylistScreen } from "./screens/Playlist";
 import { type FocusRequest, SearchScreen } from "./screens/Search";
+import { SettingsScreen } from "./screens/Settings";
 import { FirstTaste, TasteScreen } from "./screens/Taste";
 import { Welcome } from "./screens/Welcome";
 import { YearScreen } from "./screens/Year";
@@ -156,6 +157,8 @@ export function App() {
         );
       case "taste":
         return <TasteScreen notify={notify} onDone={() => go((h) => h.slice(0, -1))} />;
+      case "settings":
+        return <SettingsScreen section={route.section} player={player} />;
       case "library":
         return <LibraryScreen player={player} notify={notify} />;
       case "liked":

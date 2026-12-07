@@ -9,10 +9,10 @@ import {
   ListIcon,
   PlayIcon,
   PlusIcon,
+  SettingsIcon,
   SortIcon,
 } from "../components/Icons";
 import { LikedCover, PlaylistCover } from "../components/PlaylistCover";
-import { SoundIcon, SoundPanel } from "../components/SoundPanel";
 import { LoadError, Loading } from "../components/Status";
 import { formatAgo, songCount } from "../format";
 import {
@@ -37,7 +37,6 @@ export function LibraryScreen({ player, notify }: Props) {
   const { state } = library;
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<LibrarySort>("recent");
-  const [soundOpen, setSoundOpen] = useState(false);
   const [view, setView] = useState<LibraryView>(loadLibraryView);
   const shelves = arrangeLibrary(state.playlists, state.likes, sort, query);
   const now = Date.now();
@@ -122,14 +121,12 @@ export function LibraryScreen({ player, notify }: Props) {
         <button
           type="button"
           className="chip-btn"
-          aria-haspopup="dialog"
-          onClick={() => setSoundOpen(true)}
+          onClick={() => navigation.open({ name: "settings" })}
         >
-          <SoundIcon />
-          Sound
+          <SettingsIcon />
+          Settings
         </button>
       </nav>
-      <SoundPanel open={soundOpen} onClose={() => setSoundOpen(false)} />
 
       <div className="library-tools">
         <FindBox id="find-in-library" label="Find in library" value={query} onChange={setQuery} />

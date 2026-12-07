@@ -1,18 +1,15 @@
-import { useState } from "react";
 import { songCount } from "../format";
 import { useDownloads } from "../library/useDownloads";
 import { useLibrary } from "../library/useLibrary";
 import type { Route } from "../route";
-import { FolderIcon, HomeIcon, LibraryIcon, Logo, PlusIcon } from "./Icons";
+import { FolderIcon, HomeIcon, LibraryIcon, Logo, PlusIcon, SettingsIcon } from "./Icons";
 import { DownloadedCover, LikedCover, PlaylistCover } from "./PlaylistCover";
-import { SoundIcon, SoundPanel } from "./SoundPanel";
 
 type Props = { route: Route; onNavigate: (route: Route) => void };
 
 export function Sidebar({ route, onNavigate }: Props) {
   const { state, createPlaylist, reload } = useLibrary();
   const downloaded = useDownloads().list.filter((d) => d.status.state === "done").length;
-  const [soundOpen, setSoundOpen] = useState(false);
   const current = (name: Route["name"]) => (route.name === name ? "page" : undefined);
   const newPlaylist = async () => {
     const playlist = await createPlaylist();
@@ -54,13 +51,12 @@ export function Sidebar({ route, onNavigate }: Props) {
       <button
         type="button"
         className="nav"
-        aria-haspopup="dialog"
-        onClick={() => setSoundOpen(true)}
+        aria-current={current("settings")}
+        onClick={() => onNavigate({ name: "settings" })}
       >
-        <SoundIcon />
-        Sound
+        <SettingsIcon />
+        Settings
       </button>
-      <SoundPanel open={soundOpen} onClose={() => setSoundOpen(false)} />
 
       <hr className="sidebar-divider" />
       <div className="sidebar-head">

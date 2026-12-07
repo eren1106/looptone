@@ -4,6 +4,7 @@ Self-hosted music player. Bun workspace: `packages/core` (pure logic), `apps/ser
 bun:sqlite), `apps/ui` (React, Vite), `apps/desktop` (Tauri around the server).
 
 ## Commands
+- `bun dev`: the server (restarts on save) and Vite together, on ports 4517 and 5173.
 - `bun run lint` (Biome; `bun run format` fixes), `bun run typecheck`, `bun run test`.
 - One test file: `bun test apps/server/src/tools.test.ts`.
 - `bun run --cwd apps/ui build`: the server serves `apps/ui/dist`, so rebuild before checking a

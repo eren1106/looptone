@@ -8,6 +8,7 @@
     "apps/*"
   ],
   "scripts": {
+    "dev": "bun run --filter '@looptone/server' --filter '@looptone/ui' dev",
     "lint": "biome check .",
     "format": "biome check --write .",
     "typecheck": "bun run --filter '*' typecheck",

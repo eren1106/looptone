@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "start": "bun run src/index.ts",
+    "dev": "cd ../.. && bun --watch apps/server/src/index.ts",
     "compile": "bun build --compile --minify src/index.ts --outfile dist/looptone-server",
     "typecheck": "tsc --noEmit -p ."
   },

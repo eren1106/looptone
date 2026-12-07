@@ -16,9 +16,11 @@ Install what the [README](README.md#run-it) lists (Bun, yt-dlp and Deno), then:
 
 ```sh
 bun install
-bun run --cwd apps/server start   # the server, on port 4517
-bun run --cwd apps/ui dev         # the UI with live reload, on http://localhost:5173
+bun dev
 ```
+
+`bun dev` starts the server on port 4517 and the UI on http://localhost:5173. Both reload when you
+save a file.
 
 The server keeps its library in your normal data folder. To try things without touching your own
 likes and playlists, run a second server with its own port and folder:

@@ -130,8 +130,7 @@ The repo is a Bun workspace: `packages/core` (shared logic), `apps/server` (Bun,
 `apps/ui` (React, Vite) and `apps/desktop` (Tauri).
 
 ```sh
-bun run --cwd apps/server start   # the server, on port 4517
-bun run --cwd apps/ui dev         # the UI with live reload, on port 5173
+bun dev            # server and UI together; open http://localhost:5173
 bun run lint
 bun run typecheck
 bun run test

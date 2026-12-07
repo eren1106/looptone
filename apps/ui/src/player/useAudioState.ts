@@ -21,6 +21,9 @@ const EVENTS = [
   "timeupdate",
   "durationchange",
   "volumechange",
+  // A jump shows at once: currentTime is the new spot as soon as seeking starts, while seeked waits
+  // for the sound there, which takes seconds on a song streamed from YouTube.
+  "seeking",
   "seeked",
   "loadstart",
   "emptied",

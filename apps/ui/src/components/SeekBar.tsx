@@ -1,4 +1,4 @@
-import { type CSSProperties, useState } from "react";
+import { type CSSProperties, useEffect, useState } from "react";
 import { formatDuration, formatTime } from "../format";
 
 /** A slider's white part, from 0 to 1. */
@@ -14,16 +14,35 @@ type Props = {
   onSeek: (positionMs: number) => void;
 };
 
+/**
+ * Where the user put the bar. After release it stays until the song reports that spot, so the bar
+ * never flashes the old time while the jump happens (longer in the mini window, which hears the
+ * position from the main window).
+ */
+type Drag = { ms: number; released: boolean };
+
+/** How close the song's position must come to the released spot to take over the bar again. */
+const ARRIVED_MS = 1000;
+/** A jump that never shows up (a failed seek) stops holding the bar after this long. */
+const GIVE_UP_MS = 3000;
+
 /** The song's position, its length, and the bar between them. The seek happens on release. */
 export function SeekBar({ active, positionMs, durationMs, onSeek }: Props) {
-  /** Where the user is dragging the bar. */
-  const [dragMs, setDragMs] = useState<number | null>(null);
-  const shownMs = dragMs ?? positionMs;
+  const [drag, setDrag] = useState<Drag | null>(null);
+  const shownMs = drag?.ms ?? positionMs;
   const seek = () => {
-    if (dragMs === null) return;
-    onSeek(dragMs);
-    setDragMs(null);
+    if (!drag || drag.released) return;
+    onSeek(drag.ms);
+    setDrag({ ms: drag.ms, released: true });
   };
+  useEffect(() => {
+    if (drag?.released && Math.abs(positionMs - drag.ms) < ARRIVED_MS) setDrag(null);
+  }, [drag, positionMs]);
+  useEffect(() => {
+    if (!drag?.released) return;
+    const giveUp = setTimeout(() => setDrag(null), GIVE_UP_MS);
+    return () => clearTimeout(giveUp);
+  }, [drag]);
   return (
     <div className="progress">
       <span className="time time-now">{active ? formatTime(shownMs) : ""}</span>
@@ -38,7 +57,7 @@ export function SeekBar({ active, positionMs, durationMs, onSeek }: Props) {
         value={Math.min(shownMs, durationMs)}
         disabled={!active || !durationMs}
         style={sliderFill(durationMs ? shownMs / durationMs : 0)}
-        onChange={(e) => setDragMs(Number(e.target.value))}
+        onChange={(e) => setDrag({ ms: Number(e.target.value), released: false })}
         onPointerDown={(e) => e.currentTarget.setPointerCapture(e.pointerId)}
         onPointerUp={seek}
         onKeyUp={seek}

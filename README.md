@@ -5,6 +5,7 @@
     A self-hosted music player for desktop and the web. Stream any song, save the ones you love
     for offline, and keep your library on your own computer.
   </p>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0-blue" alt="License: AGPL-3.0" /></a>
 </div>
 
 <p align="center">
@@ -102,4 +103,6 @@ following YouTube's terms and the laws where you live.
 
 ## License
 
-Not chosen yet.
+[AGPL-3.0](LICENSE). You can use, change and share Looptone freely. If you share a changed
+version, or run one as a service other people use, you must publish your source code under the
+same license.

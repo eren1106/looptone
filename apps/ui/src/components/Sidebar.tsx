@@ -19,7 +19,9 @@ export function Sidebar({ route, onNavigate }: Props) {
   return (
     <nav className="sidebar panel scroll" aria-label="Main">
       <div className="sidebar-logo">
-        <Logo />
+        <button type="button" title="Home" onClick={() => onNavigate({ name: "home" })}>
+          <Logo />
+        </button>
       </div>
       <button
         type="button"

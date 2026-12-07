@@ -12,13 +12,13 @@ yt-dlp it started, if the app crashes.
 From the repository root:
 
 ```sh
-bun run desktop:dev     # debug build, then opens the app
-bun run desktop:build   # release build and the NSIS installer
+bun desktop:dev     # debug build, then opens the app
+bun desktop:build   # release build and the NSIS installer
 ```
 
 Both compile the server, build the UI, then run the Tauri CLI. Extra
-arguments go to the CLI, for example `bun run desktop:build --no-bundle` or
-`bun run desktop:build --debug`.
+arguments go to the CLI, for example `bun desktop:build --no-bundle` or
+`bun desktop:build --debug`.
 
 - The app: `src-tauri/target/release/looptone.exe` (`debug/` for dev builds),
   with `looptone-server.exe` and the `ui/` folder next to it.

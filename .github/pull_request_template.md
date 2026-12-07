@@ -12,7 +12,7 @@
 
 ## Checklist
 
-- [ ] `bun run lint`, `bun run typecheck` and `bun run test` pass
+- [ ] `bun lint`, `bun typecheck` and `bun run test` pass
 - [ ] Tests added or updated for changed behaviour
 - [ ] Only mock data in tests and screenshots
 - [ ] One change in this pull request

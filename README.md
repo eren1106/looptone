@@ -64,7 +64,7 @@ Then open <http://127.0.0.1:4517>. The server only listens on your own computer.
 ### Desktop app (Windows)
 
 ```sh
-bun run desktop:build
+bun desktop:build
 ```
 
 The installer lands in `apps/desktop/src-tauri/target/release/bundle/nsis/`. To ship yt-dlp and
@@ -131,8 +131,8 @@ The repo is a Bun workspace: `packages/core` (shared logic), `apps/server` (Bun,
 
 ```sh
 bun dev            # server and UI together; open http://localhost:5173
-bun run lint
-bun run typecheck
+bun lint
+bun typecheck
 bun run test
 ```
 

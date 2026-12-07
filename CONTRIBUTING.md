@@ -38,8 +38,8 @@ how they fit together.
 - Run the same checks as CI:
 
   ```sh
-  bun run lint        # bun run format fixes most of it
-  bun run typecheck
+  bun lint            # bun format fixes most of it
+  bun typecheck
   bun run test
   bun run --cwd apps/ui build
   ```

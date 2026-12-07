@@ -110,6 +110,10 @@ bun run typecheck
 bun run test
 ```
 
+## Contributing
+
+Bug reports, ideas and pull requests are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) first.
+
 ## Status
 
 Early: version 0.1.0. The desktop app is built for Windows. A phone app may come later.

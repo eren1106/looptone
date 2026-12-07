@@ -51,6 +51,32 @@
   border-radius: 0;
 }
 
+/* A row of facts, with an action at the end when there is one: About's rows. */
+.settings-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px 0;
+  border-top: 1px solid var(--line);
+}
+
+.settings-row .track-text {
+  gap: 4px;
+}
+
+.settings-path {
+  font-size: 13px;
+  color: var(--text-2);
+  user-select: text;
+  overflow-wrap: anywhere;
+}
+
+.settings-error {
+  font-size: 13px;
+  font-weight: 600;
+}
+
 .settings-body > :first-child {
   border-top: 0;
   padding-top: 0;

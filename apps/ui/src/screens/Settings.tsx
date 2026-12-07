@@ -1,8 +1,9 @@
 import type { ReactNode } from "react";
-import { RadioIcon, SoundIcon } from "../components/Icons";
+import { InfoIcon, RadioIcon, SoundIcon } from "../components/Icons";
 import { SoundSettings } from "../components/SoundSettings";
 import type { Player } from "../player/usePlayer";
 import { type SettingsSection, useNavigation } from "../route";
+import { AboutSettings } from "./AboutSettings";
 import "./settings.css";
 
 type Section = { id: SettingsSection; name: string; icon: ReactNode };
@@ -10,6 +11,7 @@ type Section = { id: SettingsSection; name: string; icon: ReactNode };
 const SECTIONS: Section[] = [
   { id: "sound", name: "Sound", icon: <SoundIcon /> },
   { id: "playback", name: "Playback", icon: <RadioIcon /> },
+  { id: "about", name: "About", icon: <InfoIcon /> },
 ];
 
 /** Matches the phone layout in styles.css: one column, the dock at the bottom. */
@@ -55,6 +57,7 @@ export function SettingsScreen({ section, player }: Props) {
         <div className="settings-body">
           {shown === "sound" && <SoundSettings />}
           {shown === "playback" && <PlaybackSettings player={player} />}
+          {shown === "about" && <AboutSettings />}
         </div>
       </section>
     </div>

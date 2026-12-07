@@ -1,21 +1,8 @@
 // yt-dlp is what plays every song, and YouTube changes often break old copies of it. This says
 // how old the owner's copy is, and updates it in place when yt-dlp can update itself.
+import type { About, UpdateResult, YtDlpStatus } from "@looptone/core";
 import { Hono } from "hono";
 import { execYtDlp, type YtDlp } from "./streams";
-
-export type YtDlpStatus = {
-  /** The version yt-dlp reports, such as "2026.08.19". Null when it is missing or will not run. */
-  version: string | null;
-  /** The newest release on GitHub. Null when GitHub could not be reached. */
-  latest: string | null;
-  /** True when a newer release is out, or, with no word from GitHub, when it is 90 days old. */
-  outdated: boolean;
-};
-
-export type UpdateResult =
-  | { ok: true; status: YtDlpStatus }
-  /** `message` is yt-dlp's own reason, such as which package manager installed it. */
-  | { ok: false; message: string; status: YtDlpStatus };
 
 const LATEST_URL = "https://api.github.com/repos/yt-dlp/yt-dlp/releases/latest";
 /** GitHub is asked at most this often: a release a few hours old can wait. */
@@ -124,6 +111,13 @@ export function createTools({
 }
 
 export type Tools = ReturnType<typeof createTools>;
+
+/** Settings › About: the app's version and where the library is kept. */
+export function aboutRoutes(about: About) {
+  const app = new Hono();
+  app.get("/about", (c) => c.json(about));
+  return app;
+}
 
 export function toolsRoutes(tools: Tools) {
   const app = new Hono();

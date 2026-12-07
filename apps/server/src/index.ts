@@ -1,4 +1,7 @@
 import { join } from "node:path";
+// The app's one version number lives in the desktop app's config. It is read at build time, so the
+// compiled server carries it too.
+import desktop from "../../desktop/src-tauri/tauri.conf.json" with { type: "json" };
 import { createApp } from "./app";
 import { innertube, youtubeMusic } from "./catalog";
 import { dataDir, openDatabase } from "./db";
@@ -9,7 +12,7 @@ import { createLyrics, lyricsRoutes } from "./lyrics";
 import { createRecommender, recommendRoutes } from "./recommend";
 import { createStreams, youtubeLoudness, ytDlp } from "./streams";
 import { createTaste, tasteRoutes } from "./taste";
-import { createTools, toolsRoutes } from "./tools";
+import { aboutRoutes, createTools, toolsRoutes } from "./tools";
 import { serveUi } from "./ui";
 
 const port = Number(process.env.LOOPTONE_PORT ?? 4517);
@@ -36,6 +39,7 @@ app.route("/api", lyricsRoutes(lyrics));
 const taste = createTaste({ db, catalog: youtubeMusic });
 app.route("/api", tasteRoutes(taste));
 app.route("/api", toolsRoutes(createTools()));
+app.route("/api", aboutRoutes({ version: desktop.version, dataDir: dataDir() }));
 app.route(
   "/api",
   recommendRoutes(

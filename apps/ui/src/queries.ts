@@ -3,6 +3,7 @@
 import type { Language } from "@looptone/core";
 import { QueryClient, queryOptions } from "@tanstack/react-query";
 import {
+  getAbout,
   getAlbum,
   getArtist,
   getCharts,
@@ -15,6 +16,7 @@ import {
   getSuggestedArtists,
   getTaste,
   getYear,
+  getYtDlpStatus,
   HttpError,
   LinkFailed,
   search,
@@ -65,6 +67,9 @@ export const queries = {
   lastPlay: () => queryOptions({ queryKey: ["last-play"], queryFn: getLastPlay, ...LIVE }),
   /** Changes only when the owner saves new picks, which updates this cache itself. */
   taste: () => queryOptions({ queryKey: ["taste"], queryFn: getTaste, staleTime: Infinity }),
+  about: () => queryOptions({ queryKey: ["about"], queryFn: getAbout, staleTime: Infinity }),
+  /** Asked again on each visit to About: an update may have happened outside the app. */
+  ytDlp: () => queryOptions({ queryKey: ["yt-dlp"], queryFn: getYtDlpStatus, ...LIVE }),
   suggestedArtists: (languages: readonly Language[]) =>
     queryOptions({
       queryKey: ["suggested-artists", [...languages].sort()],

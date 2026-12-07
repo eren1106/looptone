@@ -1,3 +1,4 @@
+export * from "./about";
 export * from "./ladder";
 export * from "./link";
 export * from "./list";

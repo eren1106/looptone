@@ -21,7 +21,7 @@ export type Route =
   /** No section: the section list on a phone, the first section on a wider screen. */
   | { name: "settings"; section?: SettingsSection };
 
-export type SettingsSection = "sound" | "playback";
+export type SettingsSection = "sound" | "playback" | "about";
 
 export type Navigation = {
   /** Open a screen on top of the current one. Back returns. */

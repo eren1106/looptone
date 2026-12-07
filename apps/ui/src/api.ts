@@ -1,4 +1,5 @@
 import {
+  type About,
   type AddTracks,
   type Album,
   type Artist,
@@ -31,8 +32,10 @@ import {
   type TastePicks,
   type Track,
   type TrackId,
+  type UpdateResult,
   type VideoId,
   type YearReview,
+  type YtDlpStatus,
 } from "@looptone/core";
 
 /**
@@ -128,6 +131,17 @@ export const getRadio = (from: RadioFrom, id: string) =>
   get<Suggestion[]>(`/api/radio/${from}/${encodeURIComponent(id)}`);
 export const getMixes = () => get<Mixes>("/api/mixes");
 export const getYear = (year: number) => get<YearReview>(`/api/year/${year}`);
+
+export const getAbout = () => get<About>("/api/about");
+/** Asks GitHub for the newest release, so it can take a few seconds. */
+export const getYtDlpStatus = () => get<YtDlpStatus>("/api/tools/yt-dlp");
+
+/** The server answers 409 with yt-dlp's reason when the update fails. */
+export async function updateYtDlp(): Promise<UpdateResult> {
+  const res = await fetch("/api/tools/yt-dlp/update", { method: "POST" });
+  if (!res.ok && res.status !== 409) throw new HttpError(res.status, "yt-dlp update");
+  return (await res.json()) as UpdateResult;
+}
 
 /** The server always answers with one of the 5 states. A failed request means no connection. */
 export async function getLyrics(id: string): Promise<Lyrics> {

@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import type { YtDlp, YtDlpResult } from "./streams";
-import { createTools, isOlder, isOutdated, toolsRoutes } from "./tools";
+import { aboutRoutes, createTools, isOlder, isOutdated, toolsRoutes } from "./tools";
 
 const DAY = 24 * 60 * 60 * 1000;
 const NOW = Date.UTC(2026, 11, 6);
@@ -136,6 +136,12 @@ test("the routes answer with the status, and 409 when an update fails", async ()
   const update = await app.request("/tools/yt-dlp/update", { method: "POST" });
   expect(update.status).toBe(409);
   expect(await update.json()).toMatchObject({ ok: false, message: "no" });
+});
+
+test("about answers with the version and the library folder", async () => {
+  const about = { version: "0.1.0", dataDir: "/mock/looptone" };
+  const res = await aboutRoutes(about).request("/about");
+  expect(await res.json()).toEqual(about);
 });
 
 test("a release the age check would miss still counts: 2 days old, newer one out", () => {

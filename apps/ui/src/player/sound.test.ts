@@ -1,5 +1,12 @@
 import { expect, test } from "bun:test";
-import { GAPLESS_LEAD_S, MAX_BOOST_DB, normalizationGain, transition } from "./sound";
+import { GAPLESS_LEAD_S, MAX_BOOST_DB, normalizationGain, parseSound, transition } from "./sound";
+
+test("karaoke starts off, and settings stored before it existed keep it off", () => {
+  expect(parseSound(null).karaoke).toBe(false);
+  expect(parseSound({ crossfadeS: 4, normalize: false }).karaoke).toBe(false);
+  expect(parseSound({ karaoke: true }).karaoke).toBe(true);
+  expect(parseSound({ karaoke: "yes" }).karaoke).toBe(false);
+});
 
 test("with no crossfade the next song starts just before the end", () => {
   expect(transition(100, 200, 0)).toEqual({ kind: "wait" });

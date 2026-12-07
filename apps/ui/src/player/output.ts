@@ -1,5 +1,6 @@
 import { type Track, videoIdOf } from "@looptone/core";
 import { streamUrl } from "../api";
+import { buildKaraoke, type Karaoke } from "./karaoke";
 import { BANDS, normalizationGain, SLEEP_FADE_S, type Sleep, transition } from "./sound";
 import { getSleep, getSound, setSleep, subscribe } from "./soundStore";
 
@@ -24,11 +25,12 @@ const FORWARD = [
 /** One audio element and the song in it. */
 type Deck = { readonly el: HTMLAudioElement; track: Track | null; loudnessDb: number | null };
 
-/** deck → normalization → crossfade → equalizer → sleep fade → volume → speakers. */
+/** deck → normalization → crossfade → karaoke → equalizer → sleep fade → volume → speakers. */
 type Graph = {
   readonly ctx: AudioContext;
   readonly level: readonly [GainNode, GainNode];
   readonly fade: readonly [GainNode, GainNode];
+  readonly karaoke: Karaoke;
   readonly eq: readonly BiquadFilterNode[];
   readonly sleep: GainNode;
   readonly master: GainNode;
@@ -240,6 +242,8 @@ export class Output extends EventTarget {
       from.connect(to);
       return to;
     });
+    const karaoke = buildKaraoke(ctx);
+    karaoke.output.connect(eq[0] as BiquadFilterNode);
     const level = [gain(), gain()] as const;
     const fade = [gain(), gain()] as const;
     this.decks.forEach((d, i) => {
@@ -247,9 +251,9 @@ export class Output extends EventTarget {
         .createMediaElementSource(d.el)
         .connect(level[i] as GainNode)
         .connect(fade[i] as GainNode)
-        .connect(eq[0] as BiquadFilterNode);
+        .connect(karaoke.input);
     });
-    this.graph = { ctx, level, fade, eq, sleep, master };
+    this.graph = { ctx, level, fade, karaoke, eq, sleep, master };
     this.applySettings();
     return this.graph;
   }
@@ -257,10 +261,12 @@ export class Output extends EventTarget {
   private applySettings(): void {
     const g = this.graph;
     if (!g) return;
-    const { eq } = getSound();
+    const { eq, karaoke } = getSound();
     g.eq.forEach((filter, i) => {
       glide(filter.gain, eq[i] ?? 0, g.ctx, 0.02);
     });
+    glide(g.karaoke.dry.gain, karaoke ? 0 : 1, g.ctx, 0.05);
+    glide(g.karaoke.wet.gain, karaoke ? 1 : 0, g.ctx, 0.05);
     for (const deck of this.decks) this.applyLevel(deck);
     this.applyMaster();
   }

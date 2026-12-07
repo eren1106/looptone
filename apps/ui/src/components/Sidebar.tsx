@@ -2,7 +2,15 @@ import { songCount } from "../format";
 import { useDownloads } from "../library/useDownloads";
 import { useLibrary } from "../library/useLibrary";
 import type { Route } from "../route";
-import { FolderIcon, HomeIcon, LibraryIcon, Logo, PlusIcon, SettingsIcon } from "./Icons";
+import {
+  FolderIcon,
+  HomeIcon,
+  LibraryIcon,
+  Logo,
+  PlusIcon,
+  SettingsIcon,
+  StatsIcon,
+} from "./Icons";
 import { DownloadedCover, LikedCover, PlaylistCover } from "./PlaylistCover";
 
 type Props = { route: Route; onNavigate: (route: Route) => void };
@@ -49,6 +57,15 @@ export function Sidebar({ route, onNavigate }: Props) {
       >
         <FolderIcon />
         Local files
+      </button>
+      <button
+        type="button"
+        className="nav"
+        aria-current={current("stats")}
+        onClick={() => onNavigate({ name: "stats", range: "month" })}
+      >
+        <StatsIcon />
+        Stats
       </button>
       <button
         type="button"

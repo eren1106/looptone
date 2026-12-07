@@ -1,4 +1,4 @@
-import type { Mix, PlaylistId } from "@looptone/core";
+import type { Mix, PlaylistId, StatsRange } from "@looptone/core";
 import { createContext, useContext } from "react";
 
 /** The screen in the main area. The app keeps it in state; there are no URLs. */
@@ -15,7 +15,8 @@ export type Route =
   | { name: "album"; id: string }
   /** A mix from Home. It lives only as long as the day it was made for, so it travels whole. */
   | { name: "mix"; mix: Mix }
-  | { name: "year"; year: number }
+  /** The Stats tab, totalled over `range`. */
+  | { name: "stats"; range: StatsRange }
   /** "Make it yours": the languages and artists picked on first launch. */
   | { name: "taste" }
   /** No section: the section list on a phone, the first section on a wider screen. */

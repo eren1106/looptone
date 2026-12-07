@@ -22,7 +22,8 @@
 - **Synced lyrics**, with the song's video beside them.
 - **Crossfade, an equalizer, volume levelling** and a sleep timer.
 - **A mini player** on desktop, and a layout that fits phone-sized screens.
-- **Your year in music**: what you played most.
+- **Stats**: a heatmap of every day you listened, your streak, top songs and artists, when you
+  listen, and liked songs you haven't played in a while.
 
 ## Screenshots
 

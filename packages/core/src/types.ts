@@ -296,7 +296,7 @@ export type LocalLibrary = {
 /** PUT /api/local/folders: absolute paths of folders on the server's computer. Saving starts a scan. */
 export type MusicFolders = { folders: string[] };
 
-// Recommendations: suggestions, radios, mixes and the year in review, built from the owner's plays.
+// Recommendations: suggestions, radios and mixes, built from the owner's plays.
 
 /** A list made for the owner on Home, rebuilt each day (the weekly one each Monday). */
 export type Mix = {
@@ -317,19 +317,3 @@ export type Mixes = { mixes: Mix[]; playsToGo: number };
  * needs no call: the song plays, and autoplay's suggestions follow it.
  */
 export type RadioFrom = "artist" | "playlist";
-
-export type YearSong = { track: Track; plays: number };
-export type YearArtist = { id: string; name: string; artworkUrl: string; plays: number };
-
-/** GET /api/year/:year: a year of listening. A play counts once it lasts 30 s or reaches the end. */
-export type YearReview = {
-  year: number;
-  /** Every year with plays, newest first. */
-  years: number[];
-  minutes: number;
-  plays: number;
-  songs: number;
-  artists: number;
-  topSongs: YearSong[];
-  topArtists: YearArtist[];
-};

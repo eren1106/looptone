@@ -10,6 +10,7 @@ import { createLibrary } from "./library";
 import { createLocalFiles } from "./local";
 import { createLyrics, lyricsRoutes } from "./lyrics";
 import { createRecommender, recommendRoutes } from "./recommend";
+import { createStats, statsRoutes } from "./stats";
 import { createStreams, youtubeLoudness, ytDlp } from "./streams";
 import { createTaste, tasteRoutes } from "./taste";
 import { aboutRoutes, createTools, toolsRoutes } from "./tools";
@@ -40,6 +41,7 @@ const taste = createTaste({ db, catalog: youtubeMusic });
 app.route("/api", tasteRoutes(taste));
 app.route("/api", toolsRoutes(createTools()));
 app.route("/api", aboutRoutes({ version: desktop.version, dataDir: dataDir() }));
+app.route("/api", statsRoutes(createStats({ db, library })));
 app.route(
   "/api",
   recommendRoutes(

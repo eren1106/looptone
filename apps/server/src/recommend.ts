@@ -1,4 +1,4 @@
-// Suggestions, radios, mixes and the year in review. The owner's signals come from the plays and
+// Suggestions, radios and mixes. The owner's signals come from the plays and
 // feedback tables, candidates from YouTube Music, and core ranks them. Home's mixes are kept in the
 // `mixes` table until the day (or, for the weekly mix, the week) changes.
 import type { Database } from "bun:sqlite";
@@ -6,6 +6,7 @@ import {
   artistKeyIn,
   buildTaste,
   type Candidate,
+  dayKey,
   isWanted,
   type Mix,
   type Mixes,
@@ -25,7 +26,6 @@ import {
   topArtists,
   type VideoId,
   videoIdOf,
-  type YearReview,
 } from "@looptone/core";
 import { Hono } from "hono";
 import type { Catalog } from "./catalog";
@@ -43,8 +43,6 @@ const DISCOVERY_SEEDS = 8;
 const COVERS = 4;
 const TOP = 10;
 const PLAYLIST_ID = /^[A-Za-z0-9_-]{1,64}$/;
-/** A listen counts as a play in the year in review once it lasts this long or reaches the end. */
-const COUNTED = `(ended = 1 OR ms_listened >= ${SKIP_MS})`;
 
 const TIME_TITLES: Record<PartOfDay, string> = {
   morning: "Morning rotation",
@@ -80,9 +78,6 @@ async function gather<T>(promises: readonly Promise<T>[]): Promise<T[]> {
   if (values.length === 0 && failed) throw failed.reason;
   return values;
 }
-
-const localDay = (d: Date) =>
-  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
 function mondayOf(d: Date): Date {
   const monday = new Date(d);
@@ -132,36 +127,6 @@ export function createRecommender({
     putMixes: db.prepare(
       `INSERT INTO mixes (slot, built_for, record) VALUES ($slot, $builtFor, $record)
        ON CONFLICT (slot) DO UPDATE SET built_for = excluded.built_for, record = excluded.record`,
-    ),
-    years: db.prepare<{ year: string }, []>(
-      `SELECT DISTINCT strftime('%Y', played_at / 1000, 'unixepoch', 'localtime') AS year
-       FROM plays ORDER BY year DESC`,
-    ),
-    yearTotals: db.prepare<
-      { plays: number; ms: number; songs: number },
-      { from: number; to: number }
-    >(
-      `SELECT coalesce(sum(${COUNTED}), 0) AS plays, coalesce(sum(ms_listened), 0) AS ms,
-         count(DISTINCT CASE WHEN ${COUNTED} THEN track_id END) AS songs
-       FROM plays WHERE played_at >= $from AND played_at < $to`,
-    ),
-    yearSongs: db.prepare<{ track_id: TrackId; plays: number }, { from: number; to: number }>(
-      `SELECT track_id, count(*) AS plays FROM plays
-       WHERE played_at >= $from AND played_at < $to AND ${COUNTED}
-       GROUP BY track_id ORDER BY plays DESC, max(played_at) DESC LIMIT ${TOP}`,
-    ),
-    yearArtists: db.prepare<
-      { id: string | null; name: string; artwork_url: string | null; plays: number; total: number },
-      { from: number; to: number }
-    >(
-      `SELECT max(ta.artist_id) AS id, ta.name, max(t.artwork_url) AS artwork_url,
-         count(*) AS plays, count(*) OVER () AS total
-       FROM plays p
-       JOIN track_artists ta ON ta.track_id = p.track_id AND ta.position = 0
-       JOIN tracks t ON t.track_id = p.track_id
-       WHERE p.played_at >= $from AND p.played_at < $to
-         AND (p.ended = 1 OR p.ms_listened >= ${SKIP_MS})
-       GROUP BY lower(ta.name) ORDER BY plays DESC LIMIT ${TOP}`,
     ),
   };
 
@@ -382,7 +347,7 @@ export function createRecommender({
   async function buildMixes(): Promise<Mixes> {
     const { taste, plays } = listening();
     const date = new Date(now());
-    const today = localDay(date);
+    const today = dayKey(date);
     const part = partOfDay(date.getHours());
     const playsToGo = Math.max(0, MIX_AFTER_PLAYS - plays.length);
     const ready = playsToGo === 0;
@@ -391,7 +356,7 @@ export function createRecommender({
     const pickedKey = artists.map((a) => a.id).join(",");
     const kinds = await Promise.all([
       ready ? cached("daily", today, () => dailyMixes(taste)) : [],
-      ready ? cached("discovery", localDay(mondayOf(date)), () => discovery(taste)) : [],
+      ready ? cached("discovery", dayKey(mondayOf(date)), () => discovery(taste)) : [],
       ready || artists.length > 0
         ? cached("releases", `${today} ${pickedKey}`, () => releases(taste))
         : [],
@@ -414,37 +379,10 @@ export function createRecommender({
     return building;
   }
 
-  function year(year: number): YearReview {
-    const range = { from: new Date(year, 0, 1).getTime(), to: new Date(year + 1, 0, 1).getTime() };
-    const totals = q.yearTotals.get(range) ?? { plays: 0, ms: 0, songs: 0 };
-    const songs = q.yearSongs.all(range);
-    const found = new Map(library.tracks(songs.map((s) => s.track_id)).map((t) => [t.id, t]));
-    const artists = q.yearArtists.all(range);
-    return {
-      year,
-      years: q.years.all().map((r) => Number(r.year)),
-      minutes: Math.round(totals.ms / 60_000),
-      plays: totals.plays,
-      songs: totals.songs,
-      artists: artists[0]?.total ?? 0,
-      topSongs: songs.flatMap((s) => {
-        const track = found.get(s.track_id);
-        return track ? [{ track, plays: s.plays }] : [];
-      }),
-      topArtists: artists.map((a) => ({
-        id: a.id ?? "",
-        name: a.name,
-        artworkUrl: a.artwork_url ?? "",
-        plays: a.plays,
-      })),
-    };
-  }
-
   return {
     suggestions,
     radio,
     mixes,
-    year,
     close(): void {
       for (const statement of Object.values(q)) statement.finalize();
     },
@@ -452,7 +390,6 @@ export function createRecommender({
 }
 
 const RADIO_FROM: readonly RadioFrom[] = ["artist", "playlist"];
-const YEAR = /^\d{4}$/;
 
 export function recommendRoutes(recommender: Recommender) {
   const app = new Hono();
@@ -472,12 +409,6 @@ export function recommendRoutes(recommender: Recommender) {
   });
 
   app.get("/mixes", async (c) => c.json<Mixes>(await recommender.mixes()));
-
-  app.get("/year/:year", (c) => {
-    const raw = c.req.param("year");
-    if (!YEAR.test(raw)) return c.json({ error: "Bad year" }, 400);
-    return c.json<YearReview>(recommender.year(Number(raw)));
-  });
 
   return app;
 }

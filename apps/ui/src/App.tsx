@@ -28,9 +28,9 @@ import { NowPlaying } from "./screens/NowPlaying";
 import { PlaylistScreen } from "./screens/Playlist";
 import { type FocusRequest, SearchScreen } from "./screens/Search";
 import { SettingsScreen } from "./screens/Settings";
+import { StatsScreen } from "./screens/Stats";
 import { FirstTaste, TasteScreen } from "./screens/Taste";
 import { Welcome } from "./screens/Welcome";
-import { YearScreen } from "./screens/Year";
 import { hasStarted, markStarted } from "./storage";
 
 const HOME: Route = { name: "home" };
@@ -160,14 +160,13 @@ export function App() {
         return (
           <MixScreen key={route.mix.id} mix={route.mix} player={player} nowPlaying={nowPlaying} />
         );
-      case "year":
+      case "stats":
         return (
-          <YearScreen
-            year={route.year}
+          <StatsScreen
+            range={route.range}
             player={player}
             nowPlaying={nowPlaying}
             onNavigate={navigate}
-            onYear={(year) => navigation.replace({ name: "year", year })}
           />
         );
       case "taste":

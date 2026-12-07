@@ -14,6 +14,8 @@ type Props = {
   onPlay: (index: number) => void;
   /** Album pages number the rows instead of showing covers. */
   numbered?: boolean;
+  /** Ranked lists number the rows and keep the covers. */
+  ranked?: boolean;
   /** Search marks the first row as the song Enter plays. */
   highlightFirst?: boolean;
   /** Suggested songs: why each one is there, by row. */
@@ -23,7 +25,7 @@ type Props = {
 };
 
 export function TrackList(props: Props) {
-  const { tracks, nowPlaying, onPlay, numbered, highlightFirst, why, onNotForMe } = props;
+  const { tracks, nowPlaying, onPlay, numbered, ranked, highlightFirst, why, onNotForMe } = props;
   return (
     <ol className="track-list">
       {tracks.map((track, i) => {
@@ -38,11 +40,8 @@ export function TrackList(props: Props) {
               aria-label={`${playing ? "Pause" : "Play"} ${track.title} by ${artistNames(track)}`}
               onClick={() => onPlay(i)}
             >
-              {numbered ? (
-                <span className="track-number">{i + 1}</span>
-              ) : (
-                <Cover src={track.artworkUrl} seed={track.id} size={44} />
-              )}
+              {(numbered || ranked) && <span className="track-number">{i + 1}</span>}
+              {!numbered && <Cover src={track.artworkUrl} seed={track.id} size={44} />}
               <span className="track-text grow">
                 <span className={`track-title ellipsis${active ? " active" : ""}`}>
                   {track.title}

@@ -304,6 +304,13 @@ export const SoundIcon = () => (
   </Stroke>
 );
 
+/** Stats: three bars. */
+export const StatsIcon = () => (
+  <Stroke>
+    <path d="M5 20v-7M12 20V4M19 20v-11" />
+  </Stroke>
+);
+
 /** Settings: a gear. */
 export const SettingsIcon = () => (
   <Stroke>

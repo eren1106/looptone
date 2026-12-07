@@ -5,6 +5,7 @@ import {
   type Artist,
   type ArtistSummary,
   type Charts,
+  type DayStats,
   type Download,
   type ImportPreview,
   type ImportRequest,
@@ -28,13 +29,14 @@ import {
   type RadioFrom,
   type SavedTrack,
   type SearchResults,
+  type Stats,
+  type StatsRange,
   type Suggestion,
   type TastePicks,
   type Track,
   type TrackId,
   type UpdateResult,
   type VideoId,
-  type YearReview,
   type YtDlpStatus,
 } from "@looptone/core";
 
@@ -130,7 +132,8 @@ export const getSuggestions = (id: VideoId) => get<Suggestion[]>(`/api/suggestio
 export const getRadio = (from: RadioFrom, id: string) =>
   get<Suggestion[]>(`/api/radio/${from}/${encodeURIComponent(id)}`);
 export const getMixes = () => get<Mixes>("/api/mixes");
-export const getYear = (year: number) => get<YearReview>(`/api/year/${year}`);
+export const getStats = (range: StatsRange) => get<Stats>(`/api/stats/${range}`);
+export const getStatsDay = (day: string) => get<DayStats>(`/api/stats/day/${day}`);
 
 export const getAbout = () => get<About>("/api/about");
 /** Asks GitHub for the newest release, so it can take a few seconds. */

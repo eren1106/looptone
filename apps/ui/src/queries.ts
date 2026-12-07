@@ -7,6 +7,7 @@ import {
   getAlbum,
   getArtist,
   getCharts,
+  getFavouriteArtists,
   getImportPreview,
   getLastPlay,
   getLyrics,
@@ -63,6 +64,9 @@ export const queries = {
   mixes: () => queryOptions({ queryKey: ["mixes"], queryFn: getMixes, ...LIVE }),
   stats: (range: StatsRange) =>
     queryOptions({ queryKey: ["stats", range], queryFn: () => getStats(range), ...LIVE }),
+  /** Home's artists: changes as the owner plays. */
+  favouriteArtists: () =>
+    queryOptions({ queryKey: ["favourite-artists"], queryFn: getFavouriteArtists, ...LIVE }),
   statsDay: (day: string) =>
     queryOptions({ queryKey: ["stats-day", day], queryFn: () => getStatsDay(day), ...LIVE }),
   recent: (limit: number) =>

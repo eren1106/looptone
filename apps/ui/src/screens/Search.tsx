@@ -9,6 +9,7 @@ import {
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type KeyboardEvent, useEffect, useRef } from "react";
 import { linkProblem } from "../api";
+import { ArtistRow } from "../components/ArtistRow";
 import { Cover } from "../components/Cover";
 import { CloseIcon, SearchIcon } from "../components/Icons";
 import { LinkNote } from "../components/LinkNote";
@@ -310,19 +311,7 @@ function Artists({
       <h2 id="artists-heading" className="section-title">
         Artists
       </h2>
-      <div className="artist-row">
-        {artists.map((artist) => (
-          <button
-            key={artist.id}
-            type="button"
-            className="artist-tile"
-            onClick={() => onOpen(artist.id)}
-          >
-            <Cover src={artist.artworkUrl} seed={artist.id} size={132} radius="50%" />
-            <span className="card-title">{artist.name}</span>
-          </button>
-        ))}
-      </div>
+      <ArtistRow artists={artists} onOpen={onOpen} />
     </section>
   );
 }

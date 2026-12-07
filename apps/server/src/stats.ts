@@ -3,6 +3,7 @@
 // JavaScript's (bun test runs JavaScript in UTC), and the ranges' bounds come from JavaScript.
 import type { Database } from "bun:sqlite";
 import {
+  type ArtistSummary,
   type DayStats,
   dayKey,
   fromDayKey,
@@ -23,6 +24,8 @@ const TOP = 10;
 const ON_REPEAT = 5;
 const ON_REPEAT_DAYS = 30;
 const FORGOTTEN = 6;
+/** Artists on Home. */
+const FAVOURITE_ARTISTS = 6;
 /** Songs listed for one day of the heatmap. */
 const DAY_SONGS = 50;
 /** A liked song unplayed this long is forgotten. */
@@ -49,7 +52,7 @@ function calendarDays(range: StatsRange, now: number): { start: string; end: str
   return { start: dayKey(start), end: dayKey(today) };
 }
 
-export function createStats({ db, library, now = Date.now }: Options) {
+export function createStats({ db, library, picked = () => [], now = Date.now }: Options) {
   const q = {
     listens: db.prepare<
       { track_id: TrackId; played_at: number; ms_listened: number; ended: number },
@@ -186,21 +189,50 @@ export function createStats({ db, library, now = Date.now }: Options) {
     };
   }
 
+  /**
+   * Home's artists: the most played first, then the ones picked on the "Artists you like" screen.
+   * A picked artist's own photo beats the song cover a played artist would otherwise show.
+   */
+  function favouriteArtists(): ArtistSummary[] {
+    const photos = new Map(picked().map((a) => [a.id, a.artworkUrl]));
+    const played = q.topArtists
+      .all({ from: 0, to: Number.MAX_SAFE_INTEGER })
+      .flatMap((a): ArtistSummary[] =>
+        a.id
+          ? [{ id: a.id, name: a.name, artworkUrl: photos.get(a.id) || a.artwork_url || "" }]
+          : [],
+      );
+    const seen = new Set(played.map((a) => a.name.toLowerCase()));
+    const rest = picked().filter((a) => !seen.has(a.name.toLowerCase()));
+    const ids = new Set<string>();
+    return [...played, ...rest]
+      .filter((a) => !ids.has(a.id) && ids.add(a.id))
+      .slice(0, FAVOURITE_ARTISTS);
+  }
+
   return {
     get,
     day,
+    favouriteArtists,
     close(): void {
       for (const statement of Object.values(q)) statement.finalize();
     },
   };
 }
 
-type Options = { db: Database; library: Library; now?: () => number };
+type Options = {
+  db: Database;
+  library: Library;
+  /** The artists picked on the "Artists you like" screen. */
+  picked?: () => ArtistSummary[];
+  now?: () => number;
+};
 
 export type StatsSource = ReturnType<typeof createStats>;
 
 export function statsRoutes(stats: StatsSource) {
   const app = new Hono();
+  app.get("/favourite-artists", (c) => c.json<ArtistSummary[]>(stats.favouriteArtists()));
   app.get("/stats/day/:day", (c) => {
     const day = parseDay(c.req.param("day"));
     if (day === null) return c.json({ error: "Bad day" }, 400);

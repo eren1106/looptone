@@ -1,8 +1,8 @@
 import type { Track } from "@looptone/core";
 import { useQuery } from "@tanstack/react-query";
 import { AlbumCard } from "../components/AlbumCard";
+import { ArtistRow } from "../components/ArtistRow";
 import { SearchIcon } from "../components/Icons";
-import { MixCard } from "../components/MixCard";
 import { ResumeCard } from "../components/ResumeCard";
 import { LoadError, Loading } from "../components/Status";
 import { TrackTile } from "../components/TrackTile";
@@ -31,9 +31,9 @@ export function HomeScreen({ player, nowPlaying, onPlay, onNavigate, onOpenSearc
   // Loaded each time Home opens, so it includes what played since. If the server is down, the
   // charts below already say so.
   const recent = useQuery(queries.recent(RECENT_SHOWN));
-  // Built on the server once a day, so this is quick after the first visit. If it fails, Home
-  // still has the rest: the charts below say when YouTube is out of reach.
-  const mixes = useQuery(queries.mixes());
+  // The artists played most, then those picked on "Artists you like". Read from this computer, so
+  // it shows at once and needs no YouTube.
+  const artists = useQuery(queries.favouriteArtists());
 
   return (
     <>
@@ -74,25 +74,12 @@ export function HomeScreen({ player, nowPlaying, onPlay, onNavigate, onOpenSearc
         </section>
       )}
 
-      {mixes.isPending && <Loading />}
-      {mixes.data && (mixes.data.mixes.length > 0 || mixes.data.playsToGo > 0) && (
-        <section className="section" aria-labelledby="made-for-you">
-          <h2 id="made-for-you" className="section-title">
-            Made for you
+      {artists.data && artists.data.length > 0 && (
+        <section className="section" aria-labelledby="your-artists">
+          <h2 id="your-artists" className="section-title">
+            Artists
           </h2>
-          {mixes.data.playsToGo > 0 && (
-            <p className="mixes-note">
-              Play {mixes.data.playsToGo} more {mixes.data.playsToGo === 1 ? "song" : "songs"} and
-              Looptone starts making daily and weekly mixes for you.
-            </p>
-          )}
-          {mixes.data.mixes.length > 0 && (
-            <div className="card-grid">
-              {mixes.data.mixes.map((mix) => (
-                <MixCard key={mix.id} mix={mix} onOpen={() => onNavigate({ name: "mix", mix })} />
-              ))}
-            </div>
-          )}
+          <ArtistRow artists={artists.data} onOpen={(id) => onNavigate({ name: "artist", id })} />
         </section>
       )}
 

@@ -76,9 +76,9 @@ function TastePicker({ initial, saveLabel, leaveLabel, onLeave, onSaved, notify 
       return;
     }
     client.setQueryData(queries.taste().queryKey, picks);
-    // Home's charts and mixes follow the picks.
+    // Home's charts and artists follow the picks.
     void client.invalidateQueries({ queryKey: queries.charts().queryKey });
-    void client.invalidateQueries({ queryKey: queries.mixes().queryKey });
+    void client.invalidateQueries({ queryKey: queries.favouriteArtists().queryKey });
     onSaved();
   };
 

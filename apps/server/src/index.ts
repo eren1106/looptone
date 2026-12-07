@@ -41,7 +41,10 @@ const taste = createTaste({ db, catalog: youtubeMusic });
 app.route("/api", tasteRoutes(taste));
 app.route("/api", toolsRoutes(createTools()));
 app.route("/api", aboutRoutes({ version: desktop.version, dataDir: dataDir() }));
-app.route("/api", statsRoutes(createStats({ db, library })));
+app.route(
+  "/api",
+  statsRoutes(createStats({ db, library, picked: () => taste.get()?.artists ?? [] })),
+);
 app.route(
   "/api",
   recommendRoutes(

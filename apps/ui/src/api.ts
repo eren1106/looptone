@@ -122,6 +122,7 @@ export const getCharts = () => get<Charts>("/api/charts");
 export const getTaste = () => get<TastePicks | null>("/api/taste");
 export const putTaste = (picks: TastePicks) => send<void>("PUT", "/api/taste", picks);
 /** Popular artists in these languages, to pick from. */
+export const getFavouriteArtists = () => get<ArtistSummary[]>("/api/favourite-artists");
 export const getSuggestedArtists = (languages: readonly Language[]) =>
   get<ArtistSummary[]>(`/api/taste/artists?languages=${languages.join(",")}`);
 

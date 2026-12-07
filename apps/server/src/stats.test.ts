@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import type { DayStats, Stats, Track, VideoId } from "@looptone/core";
+import type { ArtistSummary, DayStats, Stats, Track, VideoId } from "@looptone/core";
 import { openDatabase } from "./db";
 import { createLibrary } from "./library";
 import { createStats, statsRoutes } from "./stats";
@@ -18,13 +18,13 @@ const song = (n: number): Track => ({
 const at = (y: number, m: number, d: number, h = 12) => new Date(y, m - 1, d, h).getTime();
 const NOW = at(2026, 3, 10, 20);
 
-function setup() {
+function setup(picked: ArtistSummary[] = []) {
   const db = openDatabase(":memory:");
   const library = createLibrary(db, () => NOW);
   let n = 0;
   const play = (track: Track, playedAt: number, msListened = 120_000, ended = false) =>
     library.recordPlay(`play_${n++}`, { track, playedAt, msListened, positionMs: 0, ended });
-  const stats = createStats({ db, library, now: () => NOW });
+  const stats = createStats({ db, library, picked: () => picked, now: () => NOW });
   const app = statsRoutes(stats);
   const get = async (range: string) =>
     (await app.request(`/stats/${range}`)).json() as Promise<Stats>;
@@ -138,5 +138,21 @@ describe("stats", () => {
     ]);
     expect([day.plays, day.minutes]).toEqual([3, 12]);
     expect((await app.request("/stats/day/2026-02-30")).status).toBe(400);
+  });
+
+  test("favourite artists: the most played, then the picks", async () => {
+    const pick = (n: number): ArtistSummary => ({
+      id: `UC${n}`,
+      name: `Mock Artist ${n}`,
+      artworkUrl: `https://example.test/artist-${n}.jpg`,
+    });
+    const { play, app } = setup([pick(9), pick(2)]);
+    play(song(1), at(2026, 3, 9));
+    play(song(2), at(2026, 3, 8));
+    play(song(2), at(2026, 3, 7));
+    const artists = (await (await app.request("/favourite-artists")).json()) as ArtistSummary[];
+    expect(artists.map((a) => a.name)).toEqual(["Mock Artist 2", "Mock Artist 1", "Mock Artist 9"]);
+    // A picked artist keeps their own photo, not a song cover.
+    expect(artists[0]?.artworkUrl).toBe("https://example.test/artist-2.jpg");
   });
 });

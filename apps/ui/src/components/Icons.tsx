@@ -304,14 +304,6 @@ export const SoundIcon = () => (
   </Stroke>
 );
 
-/** Settings › Appearance: a circle, half light and half dark. */
-export const ThemeIcon = () => (
-  <Stroke>
-    <circle cx="12" cy="12" r="9" />
-    <path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor" />
-  </Stroke>
-);
-
 /** Settings: a gear. */
 export const SettingsIcon = () => (
   <Stroke>

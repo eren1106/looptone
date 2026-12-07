@@ -1,7 +1,7 @@
 @import "@fontsource-variable/figtree";
 
 /* Each colour is light-dark(light, dark), and the color-scheme where it is declared picks one.
-   Settings › Appearance sets data-theme on <html> (index.html applies the saved choice before the
+   Settings › General sets data-theme on <html> (index.html applies the saved choice before the
    first paint). Now Playing is dark in both themes: it declares the colours again, under its own
    color-scheme, since a child inherits them already picked. */
 :root,

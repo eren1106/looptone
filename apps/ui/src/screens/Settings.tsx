@@ -1,5 +1,5 @@
 import { type ReactNode, useState } from "react";
-import { InfoIcon, RadioIcon, SoundIcon, ThemeIcon } from "../components/Icons";
+import { InfoIcon, SettingsIcon, SoundIcon } from "../components/Icons";
 import { SoundSettings } from "../components/SoundSettings";
 import type { Player } from "../player/usePlayer";
 import { type SettingsSection, useNavigation } from "../route";
@@ -11,9 +11,8 @@ import "./settings.css";
 type Section = { id: SettingsSection; name: string; icon: ReactNode };
 
 const SECTIONS: Section[] = [
-  { id: "appearance", name: "Appearance", icon: <ThemeIcon /> },
+  { id: "general", name: "General", icon: <SettingsIcon /> },
   { id: "sound", name: "Sound", icon: <SoundIcon /> },
-  { id: "playback", name: "Playback", icon: <RadioIcon /> },
   { id: "about", name: "About", icon: <InfoIcon /> },
 ];
 
@@ -28,7 +27,7 @@ type Props = { section: SettingsSection | undefined; player: Player };
  */
 export function SettingsScreen({ section, player }: Props) {
   const navigation = useNavigation();
-  const shown = section ?? SECTIONS[0]?.id ?? "appearance";
+  const shown = section ?? SECTIONS[0]?.id ?? "general";
   const name = SECTIONS.find((s) => s.id === shown)?.name;
 
   const open = (id: SettingsSection) => {
@@ -58,9 +57,13 @@ export function SettingsScreen({ section, player }: Props) {
           {name}
         </h2>
         <div className="settings-body">
-          {shown === "appearance" && <AppearanceSettings />}
+          {shown === "general" && (
+            <>
+              <ThemeSetting />
+              <AutoplaySetting player={player} />
+            </>
+          )}
           {shown === "sound" && <SoundSettings />}
-          {shown === "playback" && <PlaybackSettings player={player} />}
           {shown === "about" && <AboutSettings />}
         </div>
       </section>
@@ -74,7 +77,7 @@ const THEMES: { id: Theme; name: string }[] = [
   { id: "system", name: "Match system" },
 ];
 
-function AppearanceSettings() {
+function ThemeSetting() {
   const [theme, setTheme] = useState(loadTheme);
   const pick = (next: Theme) => {
     setTheme(next);
@@ -98,7 +101,7 @@ function AppearanceSettings() {
   );
 }
 
-function PlaybackSettings({ player }: { player: Player }) {
+function AutoplaySetting({ player }: { player: Player }) {
   const autoplay = player.state.queue.autoplay;
   return (
     <button

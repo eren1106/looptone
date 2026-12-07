@@ -1,6 +1,7 @@
 import { current, type Repeat } from "@looptone/core";
 import { artistNames } from "../format";
 import type { MiniPlayerControl } from "../mini/useMiniPlayer";
+import { setSound, useSound } from "../player/soundStore";
 import { useAudioState } from "../player/useAudioState";
 import type { Player } from "../player/usePlayer";
 import { AddToPlaylist } from "./AddToPlaylist";
@@ -8,6 +9,7 @@ import { Cover } from "./Cover";
 import { DownloadButton, DownloadItem } from "./DownloadButton";
 import {
   ChevronDownIcon,
+  KaraokeIcon,
   NextIcon,
   PauseIcon,
   PlayIcon,
@@ -65,6 +67,7 @@ export function PlayerBar({
   const now = useAudioState(audio);
   const { shuffle, repeat } = state.queue;
   const volume = now.muted ? 0 : now.volume;
+  const { karaoke } = useSound();
 
   return (
     <footer className="player">
@@ -177,6 +180,16 @@ export function PlayerBar({
             <MiniPlayerIcon />
           </button>
         )}
+        <button
+          type="button"
+          className="icon-btn"
+          aria-label="Karaoke"
+          aria-pressed={karaoke}
+          title={karaoke ? "Karaoke: on, the singer's voice is turned down" : "Karaoke"}
+          onClick={() => setSound({ karaoke: !karaoke })}
+        >
+          <KaraokeIcon />
+        </button>
         <button
           type="button"
           className="icon-btn"

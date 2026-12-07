@@ -9,9 +9,9 @@
 </div>
 
 <p align="center">
-  <img src="docs/screenshots/desktop.png" alt="Looptone on desktop: a playlist with a song playing" width="74%" />
+  <img src="docs/screenshots/home-desktop.png" alt="Looptone's Home on desktop, with the queue open" width="74%" />
   &nbsp;
-  <img src="docs/screenshots/mobile.png" alt="Looptone on a phone-sized screen: a playlist with the mini player" width="22%" />
+  <img src="docs/screenshots/home-mobile.png" alt="Looptone's Home on a phone-sized screen" width="22%" />
 </p>
 
 ## Features
@@ -25,6 +25,24 @@
 - **Crossfade, an equalizer, volume levelling** and a sleep timer.
 - **A mini player** on desktop, and a layout that fits phone-sized screens.
 - **Your year in music**: what you played most.
+
+## Screenshots
+
+**Synced lyrics**
+
+<p align="center">
+  <img src="docs/screenshots/lyrics-desktop.png" alt="Now Playing on desktop: the cover beside synced lyrics" width="74%" />
+  &nbsp;
+  <img src="docs/screenshots/lyrics-mobile.png" alt="Now Playing on a phone-sized screen: synced lyrics" width="22%" />
+</p>
+
+**Playlists**
+
+<p align="center">
+  <img src="docs/screenshots/playlist-desktop.png" alt="A playlist on desktop with a song playing" width="74%" />
+  &nbsp;
+  <img src="docs/screenshots/playlist-mobile.png" alt="A playlist on a phone-sized screen with the mini player" width="22%" />
+</p>
 
 ## Run it
 

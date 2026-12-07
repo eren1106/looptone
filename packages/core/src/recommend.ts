@@ -43,8 +43,6 @@ export const artistKey = (name: string): string => name.trim().toLowerCase();
 export type Taste = {
   tracks: ReadonlyMap<TrackId, number>;
   artists: ReadonlyMap<string, number>;
-  /** How to show an artist, and its YouTube id when one is known. */
-  artistInfo: ReadonlyMap<string, { id: string; name: string }>;
   disliked: ReadonlySet<TrackId>;
   blockedArtists: ReadonlySet<string>;
   /** When each song last played. */
@@ -73,7 +71,6 @@ export function buildTaste(
 ): Taste {
   const tracks = new Map<TrackId, number>();
   const artists = new Map<string, number>();
-  const artistInfo = new Map<string, { id: string; name: string }>();
   const disliked = new Set<TrackId>();
   const dislikesPerArtist = new Map<string, Set<TrackId>>();
   const lastPlayed = new Map<TrackId, number>();
@@ -91,8 +88,6 @@ export function buildTaste(
       const key = artistKeyIn({ picked: pickedKeys }, artist);
       if (!key) continue;
       add(artists, key, value);
-      const known = artistInfo.get(key);
-      if (!known || (!known.id && artist.id)) artistInfo.set(key, artist);
       if (s.kind === "dislike")
         dislikesPerArtist.set(key, (dislikesPerArtist.get(key) ?? new Set()).add(s.trackId));
     }
@@ -101,22 +96,11 @@ export function buildTaste(
     const key = artistKey(artist.name);
     if (!key) continue;
     add(artists, key, SIGNAL_WEIGHTS.like);
-    // The page's name, which mixes are named and seeded by: songs may credit a shorter one.
-    artistInfo.set(key, { id: artist.id, name: artist.name });
   }
   const blockedArtists = new Set(
     [...dislikesPerArtist].filter(([, ids]) => ids.size >= BLOCK_AFTER_DISLIKES).map(([k]) => k),
   );
-  return { tracks, artists, artistInfo, disliked, blockedArtists, lastPlayed, picked: pickedKeys };
-}
-
-/** The artists the owner likes most, best first. */
-export function topArtists(taste: Taste, n: number): { id: string; name: string }[] {
-  return [...taste.artists]
-    .filter(([key, score]) => score > 0 && !taste.blockedArtists.has(key))
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, n)
-    .flatMap(([key]) => taste.artistInfo.get(key) ?? []);
+  return { tracks, artists, disliked, blockedArtists, lastPlayed, picked: pickedKeys };
 }
 
 /** False for a song marked "Not for me", by a blocked artist, or skipped lately. */
@@ -137,8 +121,6 @@ export type RankOptions = {
   limit: number;
   /** Leave out songs played this recently. */
   recentMs?: number;
-  /** Leave out every song the owner has played. */
-  neverPlayed?: boolean;
   /** At most this many songs per artist. */
   perArtist?: number;
   /** About this share of the list goes to artists the owner does not play yet. */
@@ -159,7 +141,7 @@ export function rank(
   candidates: readonly Candidate[],
   options: RankOptions,
 ): Suggestion[] {
-  const { now, limit, recentMs = DAY_MS, neverPlayed = false } = options;
+  const { now, limit, recentMs = DAY_MS } = options;
   const { perArtist = 2, newShare = 0.3 } = options;
   const scored = new Map<
     TrackId,
@@ -186,7 +168,7 @@ export function rank(
   for (const { track, seed } of ordered) {
     if (!isWanted(taste, track)) continue;
     const played = taste.lastPlayed.get(track.id);
-    if (played !== undefined && (neverPlayed || now - played < recentMs)) continue;
+    if (played !== undefined && now - played < recentMs) continue;
     const key = primaryKey(taste, track);
     const count = perArtistCount.get(key) ?? 0;
     if (count >= perArtist) continue;
@@ -217,14 +199,4 @@ function why(taste: Taste, track: Track, seed: string): string {
   if (track.artists[0]?.id && taste.picked.has(track.artists[0].id)) return `You picked ${artist}`;
   if ((taste.artists.get(key) ?? 0) > 0) return `You often play ${artist}`;
   return `Fans of ${seed} play this`;
-}
-
-/** Morning, afternoon, evening or night, for an hour of the day from 0 to 23. */
-export type PartOfDay = "morning" | "afternoon" | "evening" | "night";
-
-export function partOfDay(hour: number): PartOfDay {
-  if (hour >= 5 && hour < 12) return "morning";
-  if (hour >= 12 && hour < 17) return "afternoon";
-  if (hour >= 17 && hour < 22) return "evening";
-  return "night";
 }

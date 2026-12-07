@@ -16,7 +16,6 @@ import {
   type LinkProblem,
   type LocalLibrary,
   type Lyrics,
-  type Mixes,
   type MoveTrack,
   type MusicFolders,
   type NewDownloads,
@@ -132,7 +131,6 @@ export const getAlbum = (id: string) => get<Album>(`/api/album/${encodeURICompon
 export const getSuggestions = (id: VideoId) => get<Suggestion[]>(`/api/suggestions/${id}`);
 export const getRadio = (from: RadioFrom, id: string) =>
   get<Suggestion[]>(`/api/radio/${from}/${encodeURIComponent(id)}`);
-export const getMixes = () => get<Mixes>("/api/mixes");
 export const getStats = (range: StatsRange) => get<Stats>(`/api/stats/${range}`);
 export const getStatsDay = (day: string) => get<DayStats>(`/api/stats/day/${day}`);
 

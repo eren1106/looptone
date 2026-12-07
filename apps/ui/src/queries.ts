@@ -11,7 +11,6 @@ import {
   getImportPreview,
   getLastPlay,
   getLyrics,
-  getMixes,
   getRecent,
   getSong,
   getStats,
@@ -61,7 +60,6 @@ export const queries = {
   /** The server keeps found lyrics, so asking again is cheap, and an "offline" answer heals. */
   lyrics: (trackId: string) =>
     queryOptions({ queryKey: ["lyrics", trackId], queryFn: () => getLyrics(trackId), ...LIVE }),
-  mixes: () => queryOptions({ queryKey: ["mixes"], queryFn: getMixes, ...LIVE }),
   stats: (range: StatsRange) =>
     queryOptions({ queryKey: ["stats", range], queryFn: () => getStats(range), ...LIVE }),
   /** Home's artists: changes as the owner plays. */

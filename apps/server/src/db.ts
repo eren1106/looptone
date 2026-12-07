@@ -183,6 +183,8 @@ export const MIGRATIONS: readonly string[] = [
     record TEXT NOT NULL
   ) WITHOUT ROWID;
   `,
+  // Home no longer shows mixes.
+  "DROP TABLE mixes;",
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.length;

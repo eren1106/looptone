@@ -23,7 +23,6 @@ import { HomeScreen } from "./screens/Home";
 import { LibraryScreen } from "./screens/Library";
 import { LikedScreen } from "./screens/Liked";
 import { LocalFilesScreen } from "./screens/LocalFiles";
-import { MixScreen } from "./screens/Mix";
 import { NowPlaying } from "./screens/NowPlaying";
 import { PlaylistScreen } from "./screens/Playlist";
 import { type FocusRequest, SearchScreen } from "./screens/Search";
@@ -155,10 +154,6 @@ export function App() {
             nowPlaying={nowPlaying}
             onPlay={play}
           />
-        );
-      case "mix":
-        return (
-          <MixScreen key={route.mix.id} mix={route.mix} player={player} nowPlaying={nowPlaying} />
         );
       case "stats":
         return (

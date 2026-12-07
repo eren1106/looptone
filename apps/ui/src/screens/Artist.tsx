@@ -1,24 +1,27 @@
-import type { Track, TrackId } from "@looptone/core";
+import type { Track } from "@looptone/core";
 import { useQuery } from "@tanstack/react-query";
 import { AlbumCard } from "../components/AlbumCard";
 import { Cover } from "../components/Cover";
 import { MoreIcon } from "../components/Icons";
+import { ListPlayButton } from "../components/ListActions";
 import { Menu } from "../components/Menu";
-import { PlayButton } from "../components/PlayButton";
 import { LoadError, Loading } from "../components/Status";
 import { TrackList } from "../components/TrackList";
+import type { CurrentSong } from "../player/nowPlaying";
 import { RadioItem } from "../player/radio";
+import type { Player } from "../player/usePlayer";
 import { queries } from "../queries";
 import type { Route } from "../route";
 
 type Props = {
   id: string;
-  nowPlaying: TrackId | null;
+  player: Player;
+  nowPlaying: CurrentSong | null;
   onPlay: (tracks: readonly Track[], start: number) => void;
   onNavigate: (route: Route) => void;
 };
 
-export function ArtistScreen({ id, nowPlaying, onPlay, onNavigate }: Props) {
+export function ArtistScreen({ id, player, nowPlaying, onPlay, onNavigate }: Props) {
   const load = useQuery(queries.artist(id));
   if (load.isError && !load.data)
     return <LoadError what="this artist" error={load.error} onRetry={() => load.refetch()} />;
@@ -36,11 +39,7 @@ export function ArtistScreen({ id, nowPlaying, onPlay, onNavigate }: Props) {
       </header>
       <section className="detail-body" aria-labelledby="top-songs">
         <div className="list-actions">
-          <PlayButton
-            label={`Play ${artist.name}`}
-            disabled={songs.length === 0}
-            onClick={() => onPlay(songs, 0)}
-          />
+          <ListPlayButton player={player} tracks={songs} name={artist.name} />
           <Menu
             label={`More options for ${artist.name}`}
             className="icon-btn"

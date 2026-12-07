@@ -1,4 +1,4 @@
-import type { SavedTrack, TrackId } from "@looptone/core";
+import type { SavedTrack } from "@looptone/core";
 import { useState } from "react";
 import { FindBox } from "../components/FindBox";
 import { ListPlayButton, ShufflePlayButton } from "../components/ListActions";
@@ -6,11 +6,12 @@ import { DownloadedCover } from "../components/PlaylistCover";
 import { SongTable } from "../components/SongTable";
 import { formatBytes, formatLength, songCount } from "../format";
 import { useDownloads } from "../library/useDownloads";
+import type { CurrentSong } from "../player/nowPlaying";
 import type { Player } from "../player/usePlayer";
 
 const NAME = "Downloaded";
 
-type Props = { player: Player; nowPlaying: TrackId | null };
+type Props = { player: Player; nowPlaying: CurrentSong | null };
 
 /** Songs saved on this computer, newest first, and the ones still on their way. */
 export function DownloadedScreen({ player, nowPlaying }: Props) {
@@ -65,7 +66,10 @@ export function DownloadedScreen({ player, nowPlaying }: Props) {
             rows={waiting}
             nowPlaying={nowPlaying}
             onPlay={(start) =>
-              player.dispatch({ type: "playNow", tracks: waiting.map((w) => w.track), start })
+              player.play(
+                waiting.map((w) => w.track),
+                start,
+              )
             }
             compact
           />
@@ -77,7 +81,7 @@ export function DownloadedScreen({ player, nowPlaying }: Props) {
           label={NAME}
           rows={saved}
           nowPlaying={nowPlaying}
-          onPlay={(start) => player.dispatch({ type: "playNow", tracks, start })}
+          onPlay={(start) => player.play(tracks, start)}
           query={query}
           noMatch={`No downloaded songs match "${query.trim()}"`}
         />

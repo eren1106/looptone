@@ -48,6 +48,8 @@ export type Player = {
   /** Play, pause, seek and volume live here. The reducer owns only the queue. */
   audio: Output;
   togglePlay: () => void;
+  /** Play the list from `start`, or pause or resume that song when it is the one loaded already. */
+  play: (tracks: readonly Track[], start: number) => void;
   previous: () => void;
   /** "Not for me" on a suggestion in the queue: it leaves the queue and is not suggested again. */
   notForMe: (entry: QueueEntry) => void;
@@ -219,15 +221,21 @@ export function usePlayer(notify: Notify): Player {
     );
   };
 
+  const togglePlay = () => {
+    if (!track) return;
+    if (audio.error) dispatch({ type: "jumpTo", index: state.queue.position });
+    else if (audio.paused) playAudio();
+    else audio.pause();
+  };
+
   return {
     state,
     dispatch,
     audio,
-    togglePlay: () => {
-      if (!track) return;
-      if (audio.error) dispatch({ type: "jumpTo", index: state.queue.position });
-      else if (audio.paused) playAudio();
-      else audio.pause();
+    togglePlay,
+    play: (tracks, start) => {
+      if (track && tracks[start]?.id === track.id) togglePlay();
+      else dispatch({ type: "playNow", tracks, start });
     },
     previous: () => dispatch({ type: "previous", positionMs: audio.currentTime * 1000 }),
     notForMe: ({ track, index }) => {

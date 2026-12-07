@@ -1,4 +1,4 @@
-import type { LocalLibrary, TrackId } from "@looptone/core";
+import type { LocalLibrary } from "@looptone/core";
 import { type FormEvent, useCallback, useEffect, useId, useRef, useState } from "react";
 import { FolderRefused, getLocal, postScan, putMusicFolders } from "../api";
 import { FindBox } from "../components/FindBox";
@@ -9,6 +9,7 @@ import { SongTable } from "../components/SongTable";
 import { LoadError, Loading } from "../components/Status";
 import { formatLength, songCount } from "../format";
 import { scanText } from "../library/scan";
+import type { CurrentSong } from "../player/nowPlaying";
 import type { Player } from "../player/usePlayer";
 
 const NAME = "Local files";
@@ -16,7 +17,7 @@ const NAME = "Local files";
 const POLL_MS = 1000;
 const OFFLINE = "Check that the Looptone server is running.";
 
-type Props = { player: Player; nowPlaying: TrackId | null };
+type Props = { player: Player; nowPlaying: CurrentSong | null };
 
 /** Songs from the user's own music folders, and the setting that names those folders. */
 export function LocalFilesScreen({ player, nowPlaying }: Props) {
@@ -98,7 +99,7 @@ export function LocalFilesScreen({ player, nowPlaying }: Props) {
             label={NAME}
             rows={local.tracks}
             nowPlaying={nowPlaying}
-            onPlay={(start) => player.dispatch({ type: "playNow", tracks, start })}
+            onPlay={(start) => player.play(tracks, start)}
             query={query}
             noMatch={`No local files match "${query.trim()}"`}
           />

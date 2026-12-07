@@ -1,4 +1,4 @@
-import type { Playlist, PlaylistId, TrackId } from "@looptone/core";
+import type { Playlist, PlaylistId } from "@looptone/core";
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { AddSongs } from "../components/AddSongs";
 import { ConfirmDialog } from "../components/ConfirmDialog";
@@ -12,6 +12,7 @@ import { SongTable } from "../components/SongTable";
 import { LoadError, Loading } from "../components/Status";
 import { formatLength, songCount } from "../format";
 import { type PlaylistLoad, useLibrary } from "../library/useLibrary";
+import type { CurrentSong } from "../player/nowPlaying";
 import { RadioItem } from "../player/radio";
 import type { Player } from "../player/usePlayer";
 import { useNavigation } from "../route";
@@ -20,7 +21,7 @@ const MAX_NAME = 200;
 /** How long the new-playlist name waits after the last key before it is saved. */
 const SAVE_NAME_MS = 500;
 
-type Props = { id: PlaylistId; fresh: boolean; player: Player; nowPlaying: TrackId | null };
+type Props = { id: PlaylistId; fresh: boolean; player: Player; nowPlaying: CurrentSong | null };
 
 export function PlaylistScreen({ id, fresh, player, nowPlaying }: Props) {
   const { state, loadPlaylist } = useLibrary();
@@ -61,7 +62,12 @@ export function PlaylistScreen({ id, fresh, player, nowPlaying }: Props) {
   return <Loading />;
 }
 
-type ViewProps = { playlist: Playlist; fresh: boolean; player: Player; nowPlaying: TrackId | null };
+type ViewProps = {
+  playlist: Playlist;
+  fresh: boolean;
+  player: Player;
+  nowPlaying: CurrentSong | null;
+};
 
 function PlaylistView({ playlist, fresh, player, nowPlaying }: ViewProps) {
   const library = useLibrary();
@@ -76,7 +82,7 @@ function PlaylistView({ playlist, fresh, player, nowPlaying }: ViewProps) {
   const count = tracks.length;
   const length = formatLength(tracks.reduce((sum, t) => sum + t.durationMs, 0));
   const meta = [songCount(count), length].filter(Boolean).join(" · ");
-  const play = (start: number) => player.dispatch({ type: "playNow", tracks, start });
+  const play = (start: number) => player.play(tracks, start);
 
   const finishRename = (save: boolean, draft: string, refocus: boolean) => {
     if (save) library.renamePlaylist(id, draft);

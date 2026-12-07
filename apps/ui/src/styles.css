@@ -1332,7 +1332,8 @@ p {
 }
 
 .tile:hover .tile-play,
-.tile:focus-visible .tile-play {
+.tile:focus-visible .tile-play,
+.tile[data-playing] .tile-play {
   opacity: 1;
   transform: none;
 }
@@ -1869,7 +1870,8 @@ p {
     transform 0.15s;
 }
 
-.lib-card:is(:hover, :focus-within) .lib-play {
+.lib-card:is(:hover, :focus-within) .lib-play,
+.lib-play[data-playing] {
   opacity: 1;
   transform: none;
 }

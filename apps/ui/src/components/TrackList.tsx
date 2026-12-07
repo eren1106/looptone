@@ -1,5 +1,6 @@
-import type { Track, TrackId } from "@looptone/core";
+import type { Track } from "@looptone/core";
 import { artistNames, formatDuration } from "../format";
+import { type CurrentSong, isPlaying } from "../player/nowPlaying";
 import { AddToPlaylist } from "./AddToPlaylist";
 import { Cover } from "./Cover";
 import { DownloadButton, DownloadItem } from "./DownloadButton";
@@ -9,7 +10,7 @@ import "./suggestions.css";
 
 type Props = {
   tracks: readonly Track[];
-  nowPlaying: TrackId | null;
+  nowPlaying: CurrentSong | null;
   onPlay: (index: number) => void;
   /** Album pages number the rows instead of showing covers. */
   numbered?: boolean;
@@ -26,14 +27,15 @@ export function TrackList(props: Props) {
   return (
     <ol className="track-list">
       {tracks.map((track, i) => {
-        const active = track.id === nowPlaying;
+        const active = nowPlaying?.id === track.id;
+        const playing = isPlaying(nowPlaying, track.id);
         return (
           <li key={track.id} className={`track-item${highlightFirst && i === 0 ? " target" : ""}`}>
             <button
               type="button"
               className="track-row"
               aria-current={active || undefined}
-              aria-label={`Play ${track.title} by ${artistNames(track)}`}
+              aria-label={`${playing ? "Pause" : "Play"} ${track.title} by ${artistNames(track)}`}
               onClick={() => onPlay(i)}
             >
               {numbered ? (

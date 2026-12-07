@@ -1,4 +1,4 @@
-import type { Track, TrackId } from "@looptone/core";
+import type { Track } from "@looptone/core";
 import { useQuery } from "@tanstack/react-query";
 import { AlbumCard } from "../components/AlbumCard";
 import { SearchIcon } from "../components/Icons";
@@ -7,6 +7,7 @@ import { ResumeCard } from "../components/ResumeCard";
 import { LoadError, Loading } from "../components/Status";
 import { TrackTile } from "../components/TrackTile";
 import { greeting } from "../format";
+import type { CurrentSong } from "../player/nowPlaying";
 import type { Player } from "../player/usePlayer";
 import { queries } from "../queries";
 import type { Route } from "../route";
@@ -18,7 +19,7 @@ const RELEASES_SHOWN = 12;
 
 type Props = {
   player: Player;
-  nowPlaying: TrackId | null;
+  nowPlaying: CurrentSong | null;
   onPlay: (tracks: readonly Track[], start: number) => void;
   onNavigate: (route: Route) => void;
   onOpenSearch: () => void;
@@ -64,7 +65,7 @@ export function HomeScreen({ player, nowPlaying, onPlay, onNavigate, onOpenSearc
               <TrackTile
                 key={track.id}
                 track={track}
-                active={track.id === nowPlaying}
+                nowPlaying={nowPlaying}
                 variant="home"
                 onPlay={() => onPlay(recent.data, i)}
               />
@@ -138,7 +139,7 @@ export function HomeScreen({ player, nowPlaying, onPlay, onNavigate, onOpenSearc
               <TrackTile
                 key={track.id}
                 track={track}
-                active={track.id === nowPlaying}
+                nowPlaying={nowPlaying}
                 variant="home"
                 onPlay={() => onPlay(charts.data.trending, i)}
               />

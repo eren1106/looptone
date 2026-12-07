@@ -1,17 +1,26 @@
 import type { Track } from "@looptone/core";
 import { artistNames } from "../format";
+import { type CurrentSong, isPlaying } from "../player/nowPlaying";
 import { Cover } from "./Cover";
-import { PlayIcon } from "./Icons";
+import { PauseIcon, PlayIcon } from "./Icons";
 
-type Props = { track: Track; active: boolean; onPlay: () => void; variant: "welcome" | "home" };
+type Props = {
+  track: Track;
+  nowPlaying: CurrentSong | null;
+  onPlay: () => void;
+  variant: "welcome" | "home";
+};
 
-/** A wide song tile. Hover or focus shows the pink play button. */
-export function TrackTile({ track, active, onPlay, variant }: Props) {
+/** A wide song tile. Hover or focus shows the pink play button; the song playing keeps its pause. */
+export function TrackTile({ track, nowPlaying, onPlay, variant }: Props) {
+  const active = nowPlaying?.id === track.id;
+  const playing = isPlaying(nowPlaying, track.id);
   return (
     <button
       type="button"
       className={`tile tile-${variant}`}
-      aria-label={`Play ${track.title} by ${artistNames(track)}`}
+      data-playing={playing || undefined}
+      aria-label={`${playing ? "Pause" : "Play"} ${track.title} by ${artistNames(track)}`}
       onClick={onPlay}
     >
       <Cover
@@ -25,7 +34,7 @@ export function TrackTile({ track, active, onPlay, variant }: Props) {
         <span className="track-artist ellipsis">{artistNames(track)}</span>
       </span>
       <span className="tile-play" aria-hidden="true">
-        <PlayIcon size={16} />
+        {playing ? <PauseIcon size={16} /> : <PlayIcon size={16} />}
       </span>
     </button>
   );

@@ -4,7 +4,6 @@ import {
   problemText,
   type SearchResults,
   type Track,
-  type TrackId,
   type YoutubeLink,
 } from "@looptone/core";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -17,6 +16,7 @@ import { PlayButton } from "../components/PlayButton";
 import { searchFailure } from "../components/Status";
 import { TrackList } from "../components/TrackList";
 import { artistNames } from "../format";
+import { type CurrentSong, isPlaying } from "../player/nowPlaying";
 import type { PlayerAction } from "../player/player";
 import type { Notify } from "../player/usePlayer";
 import { queries } from "../queries";
@@ -34,14 +34,16 @@ type Props = {
   query: string;
   onQuery: (query: string) => void;
   focus: FocusRequest;
-  nowPlaying: TrackId | null;
+  nowPlaying: CurrentSong | null;
   dispatch: (action: PlayerAction) => void;
+  /** Play a list from a song, or pause or resume it when it is the song loaded. */
+  onPlay: (tracks: readonly Track[], start: number) => void;
   onNavigate: (route: Route) => void;
   notify: Notify;
 };
 
 export function SearchScreen(props: Props) {
-  const { query, onQuery, focus, nowPlaying, dispatch, onNavigate, notify } = props;
+  const { query, onQuery, focus, nowPlaying, dispatch, onPlay, onNavigate, notify } = props;
   const input = useRef<HTMLInputElement>(null);
   const trimmed = query.trim();
   const link = parseYoutubeLink(trimmed);
@@ -61,8 +63,9 @@ export function SearchScreen(props: Props) {
   const playList = (list: readonly Track[], start: number) => {
     const track = list[start];
     if (!track) return;
-    dispatch({ type: "playNow", tracks: list, start });
-    notify(`Playing ${track.title}`);
+    // The song loaded already pauses or resumes, which needs no word.
+    if (track.id !== nowPlaying?.id) notify(`Playing ${track.title}`);
+    onPlay(list, start);
   };
 
   /** Enter and Shift+Enter. Waits for the results when Enter comes before they arrive. */
@@ -171,7 +174,11 @@ export function SearchScreen(props: Props) {
             )
           ) : (
             <div className="results-top">
-              <TopResult track={songs[0] as Track} onPlay={() => playList(songs, 0)} />
+              <TopResult
+                track={songs[0] as Track}
+                playing={isPlaying(nowPlaying, (songs[0] as Track).id)}
+                onPlay={() => playList(songs, 0)}
+              />
               <section className="section results-songs" aria-labelledby="songs-heading">
                 <h2 id="songs-heading" className="section-title">
                   Songs
@@ -216,7 +223,7 @@ function SongFromLink({
   onPlay,
 }: {
   link: Extract<YoutubeLink, { kind: "song" }>;
-  nowPlaying: TrackId | null;
+  nowPlaying: CurrentSong | null;
   onPlay: (track: Track) => void;
 }) {
   const song = useQuery(queries.song(link.videoId));
@@ -234,6 +241,7 @@ function SongFromLink({
           <TopResult
             heading="Song from your link"
             track={song.data}
+            playing={isPlaying(nowPlaying, song.data.id)}
             onPlay={() => onPlay(song.data)}
           />
           <section className="section results-songs" aria-labelledby="songs-heading">
@@ -256,10 +264,12 @@ function SongFromLink({
 function TopResult({
   heading = "Top result",
   track,
+  playing,
   onPlay,
 }: {
   heading?: string;
   track: Track;
+  playing: boolean;
   onPlay: () => void;
 }) {
   return (
@@ -274,7 +284,11 @@ function TopResult({
             <span className="top-title">{track.title}</span>
             <span className="muted">Song · {artistNames(track)}</span>
           </span>
-          <PlayButton label={`Play ${track.title}`} onClick={onPlay} />
+          <PlayButton
+            label={playing ? `Pause ${track.title}` : `Play ${track.title}`}
+            playing={playing}
+            onClick={onPlay}
+          />
         </div>
       </div>
       <span className="hint enter-hint">

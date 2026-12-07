@@ -11,17 +11,18 @@ import {
 import { artistNames, formatAgo, formatDuration } from "../format";
 import { matchesSong } from "../library/find";
 import { dropIndex } from "../library/order";
+import { type CurrentSong, isPlaying } from "../player/nowPlaying";
 import { AddToPlaylist } from "./AddToPlaylist";
 import { Cover } from "./Cover";
 import { DownloadButton, DownloadItem } from "./DownloadButton";
-import { GripIcon, PlayIcon, RemoveIcon } from "./Icons";
+import { GripIcon, PauseIcon, PlayIcon, RemoveIcon } from "./Icons";
 import { LikeButton } from "./LikeButton";
 
 type Props = {
   /** The list's accessible name. */
   label: string;
   rows: readonly SavedTrack[];
-  nowPlaying: TrackId | null;
+  nowPlaying: CurrentSong | null;
   /** Play the whole list from this row. */
   onPlay: (index: number) => void;
   /** A playlist's minus button. Liked songs have none: their heart removes them. */
@@ -126,7 +127,8 @@ export function SongTable(props: Props) {
       <ol ref={list} className="song-list">
         {shown.map(({ row, index }) => {
           const { track } = row;
-          const active = track.id === nowPlaying;
+          const active = nowPlaying?.id === track.id;
+          const playing = isPlaying(nowPlaying, track.id);
           return (
             // biome-ignore lint/a11y/useKeyWithClickEvents: a tap on the row is a touch shortcut for its Play button, which keys reach
             <li
@@ -180,10 +182,10 @@ export function SongTable(props: Props) {
                 <button
                   type="button"
                   className="icon-btn row-btn row-play"
-                  aria-label={`Play ${track.title}`}
+                  aria-label={`${playing ? "Pause" : "Play"} ${track.title}`}
                   onClick={() => onPlay(index)}
                 >
-                  <PlayIcon />
+                  {playing ? <PauseIcon /> : <PlayIcon />}
                 </button>
                 <LikeButton track={track} />
                 <AddToPlaylist track={track} />

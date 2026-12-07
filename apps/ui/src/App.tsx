@@ -11,6 +11,7 @@ import { DownloadsProvider } from "./library/useDownloads";
 import { LibraryProvider } from "./library/useLibrary";
 import { MiniBroadcast } from "./mini/channel";
 import { inDesktopApp, MiniPip, useMiniPlayer } from "./mini/useMiniPlayer";
+import { type CurrentSong, usePaused } from "./player/nowPlaying";
 import { RadioContext } from "./player/radio";
 import { usePlayer } from "./player/usePlayer";
 import { queries } from "./queries";
@@ -41,11 +42,16 @@ export function App() {
   const taste = useQuery(queries.taste());
   const player = usePlayer(notify);
   const mini = useMiniPlayer(notify);
-  const nowPlaying = current(player.state.queue)?.id ?? null;
+  const playingId = current(player.state.queue)?.id ?? null;
+  const paused = usePaused(player.audio);
+  const nowPlaying = useMemo<CurrentSong | null>(
+    () => (playingId ? { id: playingId, paused } : null),
+    [playingId, paused],
+  );
   const [queueOpen, setQueueOpen] = useState(true);
   /** Now Playing covers the screens until it is closed or the user goes to another screen. */
   const [lyricsOpen, setLyricsOpen] = useState(false);
-  const showNowPlaying = lyricsOpen && nowPlaying !== null;
+  const showNowPlaying = lyricsOpen && playingId !== null;
   const closeNowPlaying = useCallback(() => setLyricsOpen(false), []);
 
   /** A song has played on this device, ever. Until then the first-launch screen shows. */
@@ -53,11 +59,11 @@ export function App() {
   /** The user typed on the first-launch screen and moved on to Search, this visit only. */
   const [typed, setTyped] = useState(false);
   useEffect(() => {
-    if (started || !nowPlaying) return;
+    if (started || !playingId) return;
     markStarted();
     setStarted(true);
-  }, [started, nowPlaying]);
-  const showWelcome = !started && !typed && !nowPlaying;
+  }, [started, playingId]);
+  const showWelcome = !started && !typed && !playingId;
 
   /** Screens the user opened, newest last. The sidebar starts a new history; Back pops one. */
   const [history, setHistory] = useState<Route[]>([HOME]);
@@ -102,8 +108,7 @@ export function App() {
     return () => window.removeEventListener("keydown", onKey);
   }, [openSearch, showWelcome]);
 
-  const play = (tracks: readonly Track[], start: number) =>
-    player.dispatch({ type: "playNow", tracks, start });
+  const play = (tracks: readonly Track[], start: number) => player.play(tracks, start);
 
   const screen = () => {
     switch (route.name) {
@@ -125,6 +130,7 @@ export function App() {
             focus={searchFocus}
             nowPlaying={nowPlaying}
             dispatch={player.dispatch}
+            onPlay={play}
             onNavigate={navigate}
             notify={notify}
           />
@@ -134,13 +140,22 @@ export function App() {
           <ArtistScreen
             key={route.id}
             id={route.id}
+            player={player}
             nowPlaying={nowPlaying}
             onPlay={play}
             onNavigate={navigate}
           />
         );
       case "album":
-        return <AlbumScreen key={route.id} id={route.id} nowPlaying={nowPlaying} onPlay={play} />;
+        return (
+          <AlbumScreen
+            key={route.id}
+            id={route.id}
+            player={player}
+            nowPlaying={nowPlaying}
+            onPlay={play}
+          />
+        );
       case "mix":
         return (
           <MixScreen key={route.mix.id} mix={route.mix} player={player} nowPlaying={nowPlaying} />

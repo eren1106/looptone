@@ -7,6 +7,7 @@ import {
   FolderIcon,
   GridIcon,
   ListIcon,
+  PauseIcon,
   PlayIcon,
   PlusIcon,
   SettingsIcon,
@@ -24,6 +25,7 @@ import {
   shelfName,
 } from "../library/arrange";
 import { useLibrary } from "../library/useLibrary";
+import { usePaused } from "../player/nowPlaying";
 import type { Notify, Player } from "../player/usePlayer";
 import { useNavigation } from "../route";
 import { type LibraryView, loadLibraryView, saveLibraryView } from "../storage";
@@ -35,6 +37,18 @@ export function LibraryScreen({ player, notify }: Props) {
   const library = useLibrary();
   const navigation = useNavigation();
   const { state } = library;
+  const paused = usePaused(player.audio);
+  const queuedIds = player.state.queue.items
+    .filter((t) => !player.state.suggested.has(t))
+    .map((t) => t.id);
+  /** The queue holds this shelf's songs, in its order: its button pauses and resumes. */
+  const queued = (shelf: Shelf) => {
+    const ids =
+      shelf.kind === "liked" ? state.likes.map((l) => l.track.id) : shelf.playlist.trackIds;
+    return (
+      ids.length > 0 && ids.length === queuedIds.length && ids.every((id, i) => id === queuedIds[i])
+    );
+  };
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<LibrarySort>("recent");
   const [view, setView] = useState<LibraryView>(loadLibraryView);
@@ -57,6 +71,7 @@ export function LibraryScreen({ player, notify }: Props) {
     );
 
   const play = async (shelf: Shelf) => {
+    if (queued(shelf)) return player.togglePlay();
     let tracks: Track[];
     if (shelf.kind === "liked") tracks = state.likes.map((l) => l.track);
     else {
@@ -180,6 +195,7 @@ export function LibraryScreen({ player, notify }: Props) {
           {shelves.map((shelf) => {
             const name = shelfName(shelf);
             const count = songs(shelf);
+            const playing = queued(shelf) && !paused;
             return (
               <div key={shelf.kind === "liked" ? "liked" : shelf.playlist.id} className="lib-card">
                 <button type="button" className="card lib-open" onClick={() => open(shelf)}>
@@ -191,10 +207,11 @@ export function LibraryScreen({ player, notify }: Props) {
                   <button
                     type="button"
                     className="lib-play"
-                    aria-label={`Play ${name}`}
+                    aria-label={playing ? `Pause ${name}` : `Play ${name}`}
+                    data-playing={playing || undefined}
                     onClick={() => play(shelf)}
                   >
-                    <PlayIcon size={22} />
+                    {playing ? <PauseIcon size={22} /> : <PlayIcon size={22} />}
                   </button>
                 )}
               </div>

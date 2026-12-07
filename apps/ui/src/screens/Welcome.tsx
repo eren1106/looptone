@@ -73,7 +73,7 @@ export function Welcome({ onType, onPlay }: Props) {
                           <TrackTile
                             key={track.id}
                             track={track}
-                            active={false}
+                            nowPlaying={null}
                             variant="welcome"
                             onPlay={() => onPlay(charts.data.trending, i)}
                           />

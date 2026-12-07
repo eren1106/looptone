@@ -4,9 +4,10 @@ import { ListPlayButton, ShufflePlayButton } from "../components/ListActions";
 import { PlaylistCover } from "../components/PlaylistCover";
 import { TrackList } from "../components/TrackList";
 import { songCount } from "../format";
+import type { CurrentSong } from "../player/nowPlaying";
 import type { Player } from "../player/usePlayer";
 
-type Props = { mix: Mix; player: Player; nowPlaying: TrackId | null };
+type Props = { mix: Mix; player: Player; nowPlaying: CurrentSong | null };
 
 /** A mix's songs, each with why it is there and a "Not for me" button. */
 export function MixScreen({ mix, player, nowPlaying }: Props) {
@@ -48,7 +49,7 @@ export function MixScreen({ mix, player, nowPlaying }: Props) {
           tracks={tracks}
           why={shown.map((s) => s.why)}
           nowPlaying={nowPlaying}
-          onPlay={(i) => player.dispatch({ type: "playNow", tracks, start: i })}
+          onPlay={(i) => player.play(tracks, i)}
           onNotForMe={(i) => {
             const track = tracks[i];
             if (!track) return;

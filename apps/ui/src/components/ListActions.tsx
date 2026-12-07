@@ -1,6 +1,6 @@
 import type { Track } from "@looptone/core";
 import { isQueued } from "../library/order";
-import { useAudioState } from "../player/useAudioState";
+import { usePaused } from "../player/nowPlaying";
 import type { Player } from "../player/usePlayer";
 import { ShuffleIcon } from "./Icons";
 import { PlayButton } from "./PlayButton";
@@ -9,16 +9,16 @@ type Props = { player: Player; tracks: readonly Track[]; name: string };
 
 /**
  * A list's pink play button. While the queue holds this list it pauses and resumes; otherwise it
- * plays the list from the top. Kept apart so the playback clock re-renders only this button.
+ * plays the list from the top.
  */
 export function ListPlayButton({ player, tracks, name }: Props) {
-  const audio = useAudioState(player.audio);
+  const paused = usePaused(player.audio);
   const { queue, suggested } = player.state;
   const queued = isQueued(
     queue.items.filter((t) => !suggested.has(t)),
     tracks,
   );
-  const playing = queued && !audio.paused;
+  const playing = queued && !paused;
   return (
     <PlayButton
       label={playing ? `Pause ${name}` : `Play ${name}`}

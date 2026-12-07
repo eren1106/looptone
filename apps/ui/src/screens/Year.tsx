@@ -1,8 +1,9 @@
-import type { TrackId, YearReview } from "@looptone/core";
+import type { YearReview } from "@looptone/core";
 import { useQuery } from "@tanstack/react-query";
 import { Cover } from "../components/Cover";
 import { LoadError, Loading } from "../components/Status";
 import { TrackList } from "../components/TrackList";
+import type { CurrentSong } from "../player/nowPlaying";
 import type { Player } from "../player/usePlayer";
 import { queries } from "../queries";
 import type { Route } from "../route";
@@ -11,7 +12,7 @@ import "./year.css";
 type Props = {
   year: number;
   player: Player;
-  nowPlaying: TrackId | null;
+  nowPlaying: CurrentSong | null;
   onNavigate: (route: Route) => void;
   /** Show another year in place of this one. */
   onYear: (year: number) => void;
@@ -96,7 +97,7 @@ function Review({ review, player, nowPlaying, onNavigate }: ReviewProps) {
           why={review.topSongs.map((s) => plays(s.plays))}
           nowPlaying={nowPlaying}
           numbered
-          onPlay={(i) => player.dispatch({ type: "playNow", tracks, start: i })}
+          onPlay={(i) => player.play(tracks, i)}
         />
       </section>
 

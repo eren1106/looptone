@@ -1,18 +1,21 @@
-import type { Track, TrackId } from "@looptone/core";
+import type { Track } from "@looptone/core";
 import { useQuery } from "@tanstack/react-query";
 import { Cover } from "../components/Cover";
-import { PlayButton } from "../components/PlayButton";
+import { ListPlayButton } from "../components/ListActions";
 import { LoadError, Loading } from "../components/Status";
 import { TrackList } from "../components/TrackList";
+import type { CurrentSong } from "../player/nowPlaying";
+import type { Player } from "../player/usePlayer";
 import { queries } from "../queries";
 
 type Props = {
   id: string;
-  nowPlaying: TrackId | null;
+  player: Player;
+  nowPlaying: CurrentSong | null;
   onPlay: (tracks: readonly Track[], start: number) => void;
 };
 
-export function AlbumScreen({ id, nowPlaying, onPlay }: Props) {
+export function AlbumScreen({ id, player, nowPlaying, onPlay }: Props) {
   const load = useQuery(queries.album(id));
   if (load.isError && !load.data)
     return <LoadError what="this album" error={load.error} onRetry={() => load.refetch()} />;
@@ -34,11 +37,7 @@ export function AlbumScreen({ id, nowPlaying, onPlay }: Props) {
         </div>
       </header>
       <section className="detail-body">
-        <PlayButton
-          label={`Play ${album.title}`}
-          disabled={count === 0}
-          onClick={() => onPlay(album.tracks, 0)}
-        />
+        <ListPlayButton player={player} tracks={album.tracks} name={album.title} />
         {count > 0 ? (
           <TrackList
             tracks={album.tracks}

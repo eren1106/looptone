@@ -9,9 +9,7 @@
 </div>
 
 <p align="center">
-  <img src="docs/screenshots/home-desktop.png" alt="Looptone's Home on desktop, with the queue open" width="74%" />
-  &nbsp;
-  <img src="docs/screenshots/home-mobile.png" alt="Looptone's Home on a phone-sized screen" width="22%" />
+  <img src="docs/screenshots/home-desktop.png" alt="Looptone's Home on desktop, with the queue open" />
 </p>
 
 ## Features
@@ -28,20 +26,17 @@
 
 ## Screenshots
 
-**Synced lyrics**
-
 <p align="center">
-  <img src="docs/screenshots/lyrics-desktop.png" alt="Now Playing on desktop: the cover beside synced lyrics" width="74%" />
-  &nbsp;
-  <img src="docs/screenshots/lyrics-mobile.png" alt="Now Playing on a phone-sized screen: synced lyrics" width="22%" />
+  <img src="docs/screenshots/lyrics-desktop.png" alt="Now Playing on desktop: the cover beside synced lyrics" width="49%" />
+  <img src="docs/screenshots/playlist-desktop.png" alt="A playlist on desktop with a song playing" width="49%" />
 </p>
 
-**Playlists**
-
 <p align="center">
-  <img src="docs/screenshots/playlist-desktop.png" alt="A playlist on desktop with a song playing" width="74%" />
+  <img src="docs/screenshots/home-mobile.png" alt="Home on a phone-sized screen" width="30%" />
   &nbsp;
-  <img src="docs/screenshots/playlist-mobile.png" alt="A playlist on a phone-sized screen with the mini player" width="22%" />
+  <img src="docs/screenshots/lyrics-mobile.png" alt="Synced lyrics on a phone-sized screen" width="30%" />
+  &nbsp;
+  <img src="docs/screenshots/playlist-mobile.png" alt="A playlist on a phone-sized screen with the mini player" width="30%" />
 </p>
 
 ## Run it
@@ -88,14 +83,46 @@ Deno inside the app, so it runs without them on the PATH, put them in
 Your library lives in `%APPDATA%\Looptone` on Windows, `~/Library/Application Support/Looptone`
 on macOS, and `~/.local/share/looptone` on Linux.
 
-## How it works
+## System design
 
-- The server finds songs, artists, albums and charts with
-  [youtubei.js](https://github.com/LuanRT/YouTube.js).
-- [yt-dlp](https://github.com/yt-dlp/yt-dlp) gets the audio, which plays through your own server.
-  It also searches when youtubei.js can't.
-- Downloaded songs and your own music folder play from disk.
-- Lyrics come from [LRCLIB](https://lrclib.net).
+Everything runs on your own computer. The only things that leave it are requests to YouTube and
+LRCLIB.
+
+```mermaid
+flowchart LR
+  subgraph computer["Your computer"]
+    direction LR
+    ui["UI<br/>React, in a browser<br/>or the desktop window"]
+    server["Looptone server<br/>Bun + Hono<br/>127.0.0.1:4517"]
+    db[("SQLite<br/>likes, playlists,<br/>plays, lyrics")]
+    disk[("Downloads and<br/>your music folder")]
+    ytdlp["yt-dlp"]
+    ui -- "/api, /stream" --> server
+    server --> db
+    server -- "plays from disk" --> disk
+    server -- "runs" --> ytdlp
+    ytdlp -- "saves downloads" --> disk
+  end
+  youtube["YouTube"]
+  lrclib["LRCLIB"]
+  server -- "search, Home, artists<br/>(youtubei.js)" --> youtube
+  ytdlp -- "audio address" --> youtube
+  server -- "audio, passed through" --> youtube
+  server -- "lyrics" --> lrclib
+```
+
+- **UI** (`apps/ui`): the whole app, written in React. It only talks to the server.
+- **Server** (`apps/server`): listens on `127.0.0.1` only, so nothing else on your network can
+  reach it. It keeps your library in SQLite and serves the UI.
+- **Finding songs**: [youtubei.js](https://github.com/LuanRT/YouTube.js) does search, Home,
+  charts, artist and album pages. When it fails, the server searches with yt-dlp instead.
+- **Playing songs**: [yt-dlp](https://github.com/yt-dlp/yt-dlp) finds a song's audio address, and
+  the server streams the audio through to the UI. Downloaded songs and your own music folder play
+  from disk and never touch YouTube.
+- **Lyrics**: from [LRCLIB](https://lrclib.net), saved in SQLite once found.
+- **Desktop app** (`apps/desktop`): a Tauri window that starts the server and opens the UI.
+- **Shared logic** (`packages/core`): types, the queue, recommendations and lyrics parsing, used by
+  both the UI and the server.
 
 ## Development
 

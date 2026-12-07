@@ -8,6 +8,8 @@ const KEY = {
   started: "looptone.started",
   volume: "looptone.volume",
   libraryView: "looptone.libraryView",
+  // index.html reads this too, to set the theme before the first paint.
+  theme: "looptone.theme",
 } as const;
 
 function read(key: string): unknown {
@@ -42,6 +44,16 @@ export type LibraryView = "grid" | "list";
 export const loadLibraryView = (): LibraryView =>
   read(KEY.libraryView) === "list" ? "list" : "grid";
 export const saveLibraryView = (view: LibraryView): void => write(KEY.libraryView, view);
+
+/** "system" follows the device's light or dark setting. Dark until the owner picks. */
+export type Theme = "dark" | "light" | "system";
+
+export function loadTheme(): Theme {
+  const value = read(KEY.theme);
+  return value === "light" || value === "system" ? value : "dark";
+}
+
+export const saveTheme = (theme: Theme): void => write(KEY.theme, theme);
 
 /** Where this device stopped: saved every few seconds while a song plays, so it survives a crash. */
 export function loadResume(): LastPlay | null {

@@ -1,14 +1,17 @@
-import type { ReactNode } from "react";
-import { InfoIcon, RadioIcon, SoundIcon } from "../components/Icons";
+import { type ReactNode, useState } from "react";
+import { InfoIcon, RadioIcon, SoundIcon, ThemeIcon } from "../components/Icons";
 import { SoundSettings } from "../components/SoundSettings";
 import type { Player } from "../player/usePlayer";
 import { type SettingsSection, useNavigation } from "../route";
+import { loadTheme, saveTheme, type Theme } from "../storage";
+import { applyTheme } from "../theme";
 import { AboutSettings } from "./AboutSettings";
 import "./settings.css";
 
 type Section = { id: SettingsSection; name: string; icon: ReactNode };
 
 const SECTIONS: Section[] = [
+  { id: "appearance", name: "Appearance", icon: <ThemeIcon /> },
   { id: "sound", name: "Sound", icon: <SoundIcon /> },
   { id: "playback", name: "Playback", icon: <RadioIcon /> },
   { id: "about", name: "About", icon: <InfoIcon /> },
@@ -25,7 +28,7 @@ type Props = { section: SettingsSection | undefined; player: Player };
  */
 export function SettingsScreen({ section, player }: Props) {
   const navigation = useNavigation();
-  const shown = section ?? SECTIONS[0]?.id ?? "sound";
+  const shown = section ?? SECTIONS[0]?.id ?? "appearance";
   const name = SECTIONS.find((s) => s.id === shown)?.name;
 
   const open = (id: SettingsSection) => {
@@ -55,12 +58,43 @@ export function SettingsScreen({ section, player }: Props) {
           {name}
         </h2>
         <div className="settings-body">
+          {shown === "appearance" && <AppearanceSettings />}
           {shown === "sound" && <SoundSettings />}
           {shown === "playback" && <PlaybackSettings player={player} />}
           {shown === "about" && <AboutSettings />}
         </div>
       </section>
     </div>
+  );
+}
+
+const THEMES: { id: Theme; name: string }[] = [
+  { id: "dark", name: "Dark" },
+  { id: "light", name: "Light" },
+  { id: "system", name: "Match system" },
+];
+
+function AppearanceSettings() {
+  const [theme, setTheme] = useState(loadTheme);
+  const pick = (next: Theme) => {
+    setTheme(next);
+    saveTheme(next);
+    applyTheme(next);
+  };
+  return (
+    <section className="sound-section" aria-labelledby="theme-title">
+      <h3 id="theme-title" className="sound-label">
+        Theme
+      </h3>
+      <fieldset className="sound-chips" aria-labelledby="theme-title">
+        {THEMES.map((t) => (
+          <button key={t.id} type="button" aria-pressed={theme === t.id} onClick={() => pick(t.id)}>
+            {t.name}
+          </button>
+        ))}
+      </fieldset>
+      <p className="hint">Match system follows your device's light or dark setting.</p>
+    </section>
   );
 }
 

@@ -1,21 +1,47 @@
 @import "@fontsource-variable/figtree";
 
-:root {
-  --pink: #ff4e6b;
+/* Each colour is light-dark(light, dark), and the color-scheme where it is declared picks one.
+   Settings › Appearance sets data-theme on <html> (index.html applies the saved choice before the
+   first paint). Now Playing is dark in both themes: it declares the colours again, under its own
+   color-scheme, since a child inherits them already picked. */
+:root,
+.np {
+  --pink: light-dark(#d6284f, #ff4e6b);
   /* Liked songs only: the liked heart and the Liked songs tile. */
-  --red: #ff0436;
-  --bg: #0f0c0c;
-  --panel: #191414;
-  --surface: #231d1d;
-  --hover: #2c2525;
-  --line: #3a3232;
-  --text: #ffffff;
-  --text-2: #b5adad;
-  --text-3: #8c8484;
+  --red: light-dark(#e0002c, #ff0436);
+  --bg: light-dark(#f1eded, #0f0c0c);
+  --panel: light-dark(#ffffff, #191414);
+  --surface: light-dark(#f3efef, #231d1d);
+  --hover: light-dark(#e9e3e3, #2c2525);
+  --line: light-dark(#ddd6d6, #3a3232);
+  --text: light-dark(#1a1414, #ffffff);
+  --text-2: light-dark(#5e5656, #b5adad);
+  --text-3: light-dark(#776e6e, #8c8484);
+  /* Text and icons on a control filled with --text: the white play button in the dark theme. */
+  --on-text: light-dark(#ffffff, #000000);
+  /* Thin rules between rows, a step softer than --line. */
+  --divider: light-dark(rgb(0 0 0 / 8%), rgb(255 255 255 / 8%));
+  /* The outline of a control: ghost and pill buttons, an empty checkbox. */
+  --outline: light-dark(#a39999, #6b6262);
+  /* A quieter outline: dashed placeholders, a link's hover underline. */
+  --outline-soft: light-dark(#cfc6c6, #4a4242);
+  --danger: light-dark(#dc2626, #f87171);
+}
+
+:root {
   color-scheme: dark;
   font-family: "Figtree Variable", ui-sans-serif, system-ui, sans-serif;
   background: var(--bg);
   color: var(--text);
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+
+/* The browser picks whichever of the two the device is set to. */
+:root[data-theme="system"] {
+  color-scheme: light dark;
 }
 
 *,
@@ -256,7 +282,7 @@ p {
   flex: none;
   border-radius: 50%;
   background: var(--text);
-  color: #000000;
+  color: var(--on-text);
   display: grid;
   place-items: center;
   transition: transform 0.1s;
@@ -627,7 +653,9 @@ p {
   width: 18px;
   height: 18px;
   border-radius: 50%;
-  background: var(--text);
+  /* White in both themes, as switches are. */
+  background: #ffffff;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 25%);
   transition: transform 0.15s;
 }
 
@@ -658,7 +686,7 @@ p {
   padding: 12px 18px;
   border-radius: 8px;
   background: var(--text);
-  color: #000000;
+  color: var(--on-text);
   font-weight: 600;
   font-size: 14px;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
@@ -742,7 +770,7 @@ p {
   margin-top: 10px;
   padding: 0 20px;
   border-radius: 999px;
-  border: 1px solid #6b6262;
+  border: 1px solid var(--outline);
   font-weight: 700;
   font-size: 15px;
   transition: border-color 0.15s;
@@ -1448,7 +1476,7 @@ p {
   height: 1px;
   margin: 14px 12px;
   border: 0;
-  background: rgba(255, 255, 255, 0.07);
+  background: var(--divider);
 }
 
 .sidebar-head {
@@ -1626,7 +1654,7 @@ p {
 }
 
 .fresh-name:hover {
-  border-bottom-color: #4a4242;
+  border-bottom-color: var(--outline-soft);
 }
 
 .fresh-name:focus {
@@ -1661,7 +1689,7 @@ p {
   height: 40px;
   margin: 0;
   padding: 0 16px;
-  border-color: #4a4242;
+  border-color: var(--outline-soft);
   font-size: 14px;
 }
 
@@ -1720,7 +1748,7 @@ p {
   padding: 0 20px 0 16px;
   border-radius: 999px;
   background: var(--text);
-  color: #000000;
+  color: var(--on-text);
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -1785,7 +1813,7 @@ p {
   margin: 12px;
   aspect-ratio: 1;
   border-radius: 8px;
-  border: 2px dashed #4a4242;
+  border: 2px dashed var(--outline-soft);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -1855,7 +1883,7 @@ p {
 
 .lib-head {
   padding-bottom: 8px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  border-bottom: 1px solid var(--divider);
   font-size: 13px;
   font-weight: 600;
   color: var(--text-2);
@@ -1920,7 +1948,7 @@ p {
 
 .song-head {
   padding-bottom: 8px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  border-bottom: 1px solid var(--divider);
   font-size: 13px;
   font-weight: 600;
   color: var(--text-2);
@@ -2085,7 +2113,7 @@ p {
   flex-direction: column;
   gap: 14px;
   padding-top: 28px;
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  border-top: 1px solid var(--divider);
 }
 
 .add-search {
@@ -2153,7 +2181,7 @@ p {
   height: 32px;
   padding: 0 14px;
   border-radius: 999px;
-  border: 1px solid #6b6262;
+  border: 1px solid var(--outline);
   font-size: 13px;
   font-weight: 700;
   transition: border-color 0.15s;
@@ -2236,7 +2264,7 @@ p {
   margin: 1px;
   flex: none;
   border-radius: 50%;
-  border: 2px solid #6b6262;
+  border: 2px solid var(--outline);
 }
 
 .menu-item.menu-done {
@@ -2247,14 +2275,14 @@ p {
 }
 
 .menu-danger {
-  color: #f87171;
+  color: var(--danger);
 }
 
 .menu-divider {
   height: 1px;
   margin: 4px 8px;
   border: 0;
-  background: rgba(255, 255, 255, 0.08);
+  background: var(--divider);
 }
 
 .dialog {
@@ -2293,7 +2321,7 @@ p {
   height: 44px;
   padding: 0 20px;
   border-radius: 999px;
-  background: #f87171;
+  background: var(--danger);
   color: #000000;
   font-weight: 700;
   font-size: 15px;
@@ -2601,7 +2629,7 @@ p {
 }
 
 .import-name:hover {
-  border-bottom-color: #4a4242;
+  border-bottom-color: var(--outline-soft);
 }
 
 .import-name:focus {
@@ -2665,7 +2693,7 @@ p {
 
 .import-pill {
   padding: 2px 8px;
-  border: 1px solid #4a4242;
+  border: 1px solid var(--outline-soft);
   border-radius: 999px;
   font-size: 11px;
   font-weight: 700;
@@ -2723,7 +2751,7 @@ p {
   height: 44px;
   padding: 0 20px;
   background: var(--text);
-  color: #000000;
+  color: var(--on-text);
 }
 
 .pink-btn:disabled {

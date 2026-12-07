@@ -11,6 +11,10 @@
 
 .np {
   --np-tint: 0 8%;
+  /* Dark in both themes: its background is a dark shade of the cover's colour. styles.css declares
+     the colours again here; the text colour is set again as the page's is inherited. */
+  color-scheme: dark;
+  color: var(--text);
   position: absolute;
   inset: 0;
   border-radius: 12px;
@@ -125,7 +129,7 @@
 
 .np-chip[aria-pressed="true"] {
   background: var(--text);
-  color: #000000;
+  color: var(--on-text);
 }
 
 .np-chip-label {

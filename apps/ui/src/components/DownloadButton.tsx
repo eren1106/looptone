@@ -1,9 +1,10 @@
 import { isLocalId, type Track } from "@looptone/core";
 import { type ReactNode, useState } from "react";
+import { revealFile } from "../api";
 import { listDownload } from "../library/downloadState";
 import { useDownloads } from "../library/useDownloads";
 import { ConfirmDialog } from "./ConfirmDialog";
-import { DownloadCircleIcon, DownloadedIcon, DownloadIcon, RetryIcon } from "./Icons";
+import { DownloadCircleIcon, DownloadedIcon, DownloadIcon, FolderIcon, RetryIcon } from "./Icons";
 
 /** A ring that fills as a download goes. Dashed while the song waits for its turn. */
 function ProgressRing({ percent, waiting = false }: { percent: number; waiting?: boolean }) {
@@ -112,24 +113,48 @@ export function DownloadButton({ track }: { track: Track }) {
   );
 }
 
-/** The same control as an item in a song's menu. */
+/**
+ * The same control as an item in a song's menu, and "Show in folder" for a song with a file on
+ * this computer: a finished download or a local file.
+ */
 export function DownloadItem({ track, close }: { track: Track; close: () => void }) {
   const control = useDownloadControl(track);
-  if (!control) return null;
+  const onDisk = isLocalId(track.id) || control?.state === "done";
   return (
-    <button
-      type="button"
-      role="menuitem"
-      className="menu-item menu-pick"
-      aria-label={control.label}
-      onClick={() => {
-        control.run();
-        close();
-      }}
-    >
-      <span className="menu-thumb">{control.icon}</span>
-      {control.action}
-    </button>
+    <>
+      {control && (
+        <button
+          type="button"
+          role="menuitem"
+          className="menu-item menu-pick"
+          aria-label={control.label}
+          onClick={() => {
+            control.run();
+            close();
+          }}
+        >
+          <span className="menu-thumb">{control.icon}</span>
+          {control.action}
+        </button>
+      )}
+      {onDisk && (
+        <button
+          type="button"
+          role="menuitem"
+          className="menu-item menu-pick"
+          onClick={() => {
+            // A file that went missing has nothing to show; the downloads list catches up later.
+            revealFile(track.id).catch(() => {});
+            close();
+          }}
+        >
+          <span className="menu-thumb">
+            <FolderIcon />
+          </span>
+          Show in folder
+        </button>
+      )}
+    </>
   );
 }
 

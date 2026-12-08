@@ -190,7 +190,11 @@ describe("downloads", () => {
 describe("the downloads API", () => {
   function api() {
     const { library, downloads, local, runs } = memoryLibrary();
-    const app = libraryRoutes({ library, downloads, local });
+    const revealed: string[] = [];
+    const reveal = (path: string) => {
+      revealed.push(path);
+    };
+    const app = libraryRoutes({ library, downloads, local, reveal });
     const call = (method: string, path: string, body?: unknown) =>
       app.request(path, {
         method,
@@ -198,8 +202,28 @@ describe("the downloads API", () => {
           ? {}
           : { body: JSON.stringify(body), headers: { "content-type": "application/json" } }),
       });
-    return { call, runs };
+    return { app, call, runs, revealed, downloads };
   }
+
+  test("reveal opens the file manager at a downloaded song's file", async () => {
+    const { call, runs, revealed, downloads } = api();
+    await call("POST", "/downloads", { tracks: [song(1)] });
+    await until(() => runs.length === 1);
+    runs[0]?.finish();
+    await until(() => downloads.file(song(1).id) !== null);
+    const file = downloads.file(song(1).id) ?? "";
+    expect((await call("POST", "/files/video_00001/reveal", {})).status).toBe(204);
+    expect(revealed).toEqual([file]);
+  });
+
+  test("reveal refuses a song with no file, a bad id, and a body that isn't JSON", async () => {
+    const { app, call, revealed } = api();
+    expect((await call("POST", "/files/video_00002/reveal", {})).status).toBe(404);
+    expect((await call("POST", "/files/bad id/reveal", {})).status).toBe(400);
+    const form = await app.request("/files/video_00002/reveal", { method: "POST", body: "{}" });
+    expect(form.status).toBe(415);
+    expect(revealed).toEqual([]);
+  });
 
   test("POST queues songs and answers with the list; DELETE removes one", async () => {
     const { call, runs } = api();

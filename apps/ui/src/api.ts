@@ -215,6 +215,8 @@ export const getDownloads = () => get<Download[]>("/api/downloads");
 export const postDownloads = (request: NewDownloads) =>
   send<Download[]>("POST", "/api/downloads", request);
 export const deleteDownload = (id: TrackId) => send<void>("DELETE", `/api/downloads/${id}`);
+/** Open the file manager at a song's file on the computer that runs Looptone. */
+export const revealFile = (id: TrackId) => send<void>("POST", `/api/files/${id}/reveal`, {});
 
 export const getLocal = () => get<LocalLibrary>("/api/local");
 export const postScan = () => send<LocalLibrary>("POST", "/api/local/scan");

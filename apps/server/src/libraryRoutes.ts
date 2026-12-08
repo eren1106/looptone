@@ -17,6 +17,7 @@ import { type Context, Hono } from "hono";
 import type { Downloads } from "./downloads";
 import type { Edit, Library } from "./library";
 import type { LocalFiles } from "./local";
+import { reveal as openFileManager, type Reveal } from "./reveal";
 
 const MAX_NAME = 200;
 const MAX_TRACKS = 1000;
@@ -100,11 +101,22 @@ const answer = (c: Context, edit: Edit) => {
     : c.json({ error: "The playlist changed. Reload it and try again." }, 409);
 };
 
-type Stores = { library: Library; downloads: Downloads; local: LocalFiles };
+type Stores = {
+  library: Library;
+  downloads: Downloads;
+  local: LocalFiles;
+  /** Opens the file manager. Tests pass their own, so that no window opens. */
+  reveal?: Reveal;
+};
 
 const logScanError = (e: unknown) => console.error("music folder scan failed:", e);
 
-export function libraryRoutes({ library, downloads, local }: Stores): Hono {
+export function libraryRoutes({
+  library,
+  downloads,
+  local,
+  reveal = openFileManager,
+}: Stores): Hono {
   const api = new Hono();
 
   api.get("/likes", (c) => c.json(library.likes()));
@@ -266,6 +278,21 @@ export function libraryRoutes({ library, downloads, local }: Stores): Hono {
     const trackId = trackParam(c);
     if (!trackId) return bad(c, "track id");
     downloads.remove(trackId);
+    return c.body(null, 204);
+  });
+
+  /** Open the file manager at a song's file: a download, or a song from the music folders. */
+  api.post("/files/:id/reveal", async (c) => {
+    // A JSON body makes a page from another site ask the server first, which it never allows: so
+    // no website can open windows on this computer.
+    if (!(c.req.header("content-type") ?? "").startsWith("application/json"))
+      return c.json({ error: "Send a JSON body" }, 415);
+    const trackId = trackParam(c);
+    if (!trackId) return bad(c, "track id");
+    const file = downloads.file(trackId) ?? local.file(trackId);
+    const found = file && (await stat(file).catch(() => null))?.isFile();
+    if (!file || !found) return c.json({ error: "This song's file is gone" }, 404);
+    reveal(file);
     return c.body(null, 204);
   });
 

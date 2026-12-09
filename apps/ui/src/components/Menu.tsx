@@ -25,6 +25,15 @@ type Props = {
   align?: "start" | "end";
   /** For a screen that must put focus back on the button later, after a dialog. */
   buttonRef?: RefObject<HTMLButtonElement | null>;
+  /** For a button that is also a toggle: whether it is on. */
+  pressed?: boolean;
+  /** The id of what describes the button, such as its tooltip. */
+  describedBy?: string | undefined;
+  /**
+   * Decides what a press of the closed menu's button does, instead of opening the menu: it gets
+   * the function that opens it and how the button was pressed ("mouse", "touch", or "" for keys).
+   */
+  onPress?: (open: () => void, pointerType: string) => void;
   /** Gets `close`; pass false when the item moves focus somewhere itself. */
   children: (close: (refocus?: boolean) => void) => ReactNode;
 };
@@ -124,7 +133,14 @@ export function Menu(props: Props) {
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? id : undefined}
-        onClick={() => (open ? close(false) : setOpen(true))}
+        aria-pressed={props.pressed}
+        aria-describedby={props.describedBy}
+        onClick={(e) => {
+          if (open) close(false);
+          else if (props.onPress)
+            props.onPress(() => setOpen(true), (e.nativeEvent as PointerEvent).pointerType ?? "");
+          else setOpen(true);
+        }}
       >
         {icon}
       </button>

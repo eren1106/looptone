@@ -9,7 +9,6 @@ import {
   type Sleep,
 } from "../player/sound";
 import { setSleep, setSound, useSleep, useSound } from "../player/soundStore";
-import { KaraokeSetting } from "./Karaoke";
 import "./sound.css";
 
 const SLEEP_MINUTES = [15, 30, 45, 60];
@@ -26,7 +25,7 @@ function sleepNote(sleep: Sleep): string {
   return "Fades out over 10 seconds, then pauses.";
 }
 
-/** Settings › Sound: crossfade, volume normalization, karaoke, the equalizer and the sleep timer. */
+/** Settings › Sound: crossfade, volume normalization, the equalizer and the sleep timer. */
 export function SoundSettings() {
   const sound = useSound();
   const sleep = useSleep();
@@ -77,8 +76,6 @@ export function SoundSettings() {
         </span>
         <span className="switch" />
       </button>
-
-      <KaraokeSetting />
 
       <section className="sound-section" aria-labelledby="eq-title">
         <div className="sound-row">

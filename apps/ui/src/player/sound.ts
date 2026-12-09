@@ -23,15 +23,12 @@ export type SoundSettings = {
   readonly normalize: boolean;
   /** Gain of each band in dB. */
   readonly eq: readonly number[];
-  /** Play songs without the singer, once karaoke is set up and each song's instrumental is made. */
-  readonly karaoke: boolean;
 };
 
 export const defaultSound: SoundSettings = {
   crossfadeS: 0,
   normalize: true,
   eq: PRESETS.Flat,
-  karaoke: false,
 };
 
 /** The preset these gains match, or null for the listener's own curve. */
@@ -53,7 +50,6 @@ export function parseSound(value: unknown): SoundSettings {
       Array.isArray(eq) && eq.length === BANDS.length && eq.every((db) => typeof db === "number")
         ? eq.map((db: number) => clamp(db, -MAX_EQ_DB, MAX_EQ_DB))
         : PRESETS.Flat,
-    karaoke: v.karaoke === true,
   };
 }
 

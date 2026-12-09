@@ -38,10 +38,7 @@ const app = createApp({
   local,
 });
 app.route("/api", lyricsRoutes(lyrics));
-const karaoke = createKaraoke({
-  dir: join(dataDir(), "karaoke"),
-  fileOf: (id) => downloads.file(id) ?? local.file(id),
-});
+const karaoke = createKaraoke({ dir: join(dataDir(), "karaoke") });
 app.route("/", karaokeRoutes(karaoke));
 const taste = createTaste({ db, catalog: youtubeMusic });
 app.route("/api", tasteRoutes(taste));

@@ -18,15 +18,6 @@
   padding: 2px 0 0;
 }
 
-.karaoke-command {
-  padding: 8px 10px;
-  border-radius: 6px;
-  background: var(--line);
-  font-size: 13px;
-  user-select: text;
-  overflow-wrap: anywhere;
-}
-
 .karaoke-actions {
   display: flex;
   gap: 6px;
@@ -61,4 +52,116 @@
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: 8px;
+}
+
+/* Settings › Karaoke: the songs made without vocals, a list to tick and clear. */
+.settings-row.karaoke-made {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12px;
+}
+
+.karaoke-made .track-text {
+  gap: 4px;
+}
+
+.karaoke-made .hint {
+  margin: 0;
+}
+
+.karaoke-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.karaoke-list-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding: 0 8px 8px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid var(--line);
+}
+
+.karaoke-pick-all {
+  display: flex;
+  cursor: pointer;
+  border-radius: 8px;
+  align-items: center;
+  gap: 12px;
+  min-height: 40px;
+  color: var(--text-2);
+  font-size: 14px;
+}
+
+.karaoke-song {
+  display: flex;
+  cursor: pointer;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 8px;
+  border-radius: 8px;
+  text-align: left;
+}
+
+.karaoke-song:hover {
+  background: var(--hover);
+}
+
+.karaoke-song:has(input:checked) {
+  background: var(--surface);
+}
+
+/* The real checkboxes are hidden behind the round checks; the keyboard's focus shows on the row. */
+.karaoke-song:has(input:focus-visible),
+.karaoke-pick-all:has(input:focus-visible) {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+
+.karaoke-song .track-text {
+  flex: 1;
+}
+
+.karaoke-song-title {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.karaoke-song-size {
+  flex: none;
+  color: var(--text-3);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Some songs ticked, not all: a pink circle with a dash, beside the ticked ones' pink checks. */
+.check-mixed {
+  position: relative;
+  width: 20px;
+  height: 20px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--pink);
+}
+
+.check-mixed::after {
+  content: "";
+  position: absolute;
+  top: 9px;
+  left: 6px;
+  right: 6px;
+  height: 2px;
+  border-radius: 1px;
+  background: #000000;
+}
+
+.ghost-btn.done-btn.karaoke-clear-picked {
+  border-color: var(--pink);
+  background: var(--pink);
+  color: #000000;
 }

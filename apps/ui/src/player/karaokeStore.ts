@@ -1,54 +1,96 @@
-import { type KaraokeSetup, type KaraokeSongs, karaokeReady, type TrackId } from "@looptone/core";
+import {
+  type KaraokeSetup,
+  type KaraokeSong,
+  type KaraokeSongs,
+  karaokeReady,
+  type Track,
+  type TrackId,
+} from "@looptone/core";
 import { useEffect, useSyncExternalStore } from "react";
 import {
   deleteKaraokeModel,
+  deleteKaraokeSong,
   deleteKaraokeSongs,
   getKaraokeSetup,
   getKaraokeSongs,
   postKaraokeModel,
-  postKaraokeSongs,
 } from "../api";
+import { karaokeUnsupported, makeInstrumental } from "../karaoke/maker";
 
-// Karaoke's setup and the instrumentals of the songs playing now, shared by the player bar, the
-// Sound settings and the sound engine. The server is asked again every second while the model
-// downloads or a wanted song is being made, and not at all otherwise.
+// Karaoke's setup, the song it is on for, and that song's instrumental, shared by the player bar,
+// Settings › Karaoke and the sound engine. Karaoke is turned on for one song at a time and goes off
+// when another starts. This page makes the instrumentals and the server keeps them. The server is
+// asked again every second while the model downloads, and not at all otherwise.
 
 const POLL_MS = 1000;
 
 export type KaraokeState = {
+  /** The song karaoke is on for, or null when it is off. Never stored: a reload turns it off. */
+  on: TrackId | null;
   /** Null until the server answers, and when it can't be reached. */
   setup: KaraokeSetup | null;
+  /** Why this browser can't make karaoke songs, or null when it can (or isn't asked yet). */
+  unsupported: string | null;
   /** The songs wanted now, by id. */
   songs: KaraokeSongs;
 };
 
-let state: KaraokeState = { setup: null, songs: {} };
+let state: KaraokeState = { on: null, setup: null, unsupported: null, songs: {} };
 let wanted: readonly TrackId[] = [];
+/** The song karaoke is on for, sent with its instrumental so that Settings can name it. */
+let onTrack: Track | null = null;
 let loaded = false;
 let timer = 0;
+/** The song being made. */
+let job: { id: TrackId; stop: AbortController } | null = null;
+/** The wanted songs the server hasn't said it has yet: nothing is made until it answers. */
+let checking: readonly TrackId[] | null = null;
 const listeners = new Set<() => void>();
 
 function set(change: Partial<KaraokeState>): void {
   state = { ...state, ...change };
   for (const listener of listeners) listener();
   schedule();
+  pump();
 }
 
-const pending = () =>
-  wanted.some((id) => {
-    const song = state.songs[id];
-    return !song || song.state === "queued" || song.state === "working";
-  });
+/** Change a wanted song's state. A song no longer wanted is left out. */
+function setSong(id: TrackId, song: KaraokeSong): void {
+  if (wanted.includes(id)) set({ songs: { ...state.songs, [id]: song } });
+}
 
-/** Ask again in a second while something is on its way. */
+/** Ask again in a second while the model downloads. */
 function schedule(): void {
   window.clearTimeout(timer);
-  const downloading = state.setup?.model.state === "downloading";
-  if (!downloading && !(pending() && karaokeReady(state.setup))) return;
-  timer = window.setTimeout(() => {
-    if (downloading) refreshSetup();
-    if (pending()) refreshSongs();
-  }, POLL_MS);
+  if (state.setup?.model.state !== "downloading") return;
+  timer = window.setTimeout(refreshSetup, POLL_MS);
+}
+
+/** Make the next waiting song, once the model is here and nothing else is being made. */
+function pump(): void {
+  if (job || checking || !karaokeReady(state.setup) || state.unsupported) return;
+  const id = wanted.find((w) => state.songs[w]?.state === "queued");
+  if (!id) return;
+  const stop = new AbortController();
+  job = { id, stop };
+  setSong(id, { state: "working", percent: 0 });
+  const track = onTrack?.id === id ? onTrack : null;
+  makeInstrumental(id, track, (percent) => setSong(id, { state: "working", percent }), stop.signal)
+    .then(
+      (setup) => {
+        setSong(id, { state: "ready" });
+        set({ setup });
+      },
+      (e: unknown) => {
+        // Stopped because it is no longer wanted, or karaoke was turned off or removed.
+        if (stop.signal.aborted) setSong(id, { state: "queued" });
+        else setSong(id, { state: "failed", reason: (e as Error).message });
+      },
+    )
+    .finally(() => {
+      job = null;
+      pump();
+    });
 }
 
 export function refreshSetup(): void {
@@ -59,31 +101,41 @@ export function refreshSetup(): void {
   );
 }
 
-function refreshSongs(): void {
-  const asked = wanted;
-  if (asked.length === 0) return;
-  getKaraokeSongs(asked).then(
-    (songs) => {
-      if (asked === wanted) set({ songs });
-    },
-    () => schedule(),
-  );
+/** Turn karaoke on for the song playing, or off with null. Its instrumental is made if need be. */
+export function setKaraokeOn(track: Track | null): void {
+  const id = track?.id ?? null;
+  if (id === state.on) return;
+  onTrack = track;
+  set({ on: id });
+  want(id ? [id] : []);
 }
 
-/** The songs to make instrumentals of now, the most wanted first. Pass none to stop asking. */
-export function wantKaraoke(ids: readonly TrackId[]): void {
+/** The songs to make instrumentals of now, the most wanted first. Pass none to stop. */
+function want(ids: readonly TrackId[]): void {
   if (ids.join() === wanted.join()) return;
   wanted = ids;
-  if (ids.length === 0) {
-    set({ songs: {} });
-    return;
+  if (job && !ids.includes(job.id)) job.stop.abort();
+  // Songs already known keep their state; the rest, and those that failed, wait their turn.
+  const songs: KaraokeSongs = {};
+  for (const id of ids) {
+    const known = state.songs[id];
+    songs[id] = known && known.state !== "failed" ? known : { state: "queued" };
   }
-  postKaraokeSongs(ids).then(
-    (songs) => {
-      if (ids === wanted) set({ songs });
-    },
-    () => schedule(),
-  );
+  const asked = ids;
+  checking = ids.length ? ids : null;
+  set({ songs });
+  if (ids.length === 0) return;
+  getKaraokeSongs(ids)
+    .then(
+      (ready) => {
+        if (asked === wanted) set({ songs: { ...state.songs, ...ready } });
+      },
+      () => {},
+    )
+    .finally(() => {
+      if (checking === asked) checking = null;
+      pump();
+    });
 }
 
 /** Start downloading the model. The setup follows its progress. */
@@ -96,21 +148,27 @@ export function downloadKaraokeModel(): void {
 
 /** Delete the model and every instrumental. */
 export function removeKaraoke(): void {
+  setKaraokeOn(null);
   deleteKaraokeModel().then(
     (setup) => set({ setup, songs: {} }),
     () => refreshSetup(),
   );
 }
 
-/** Delete the instrumentals made so far. */
-export function clearKaraokeSongs(): void {
-  deleteKaraokeSongs().then(
+/**
+ * Delete the instrumentals made so far, or only those of `ids`. The song karaoke is on for is
+ * made again if it was one of them.
+ */
+export async function clearKaraokeSongs(ids?: readonly TrackId[]): Promise<void> {
+  const clear = ids
+    ? Promise.all(ids.map(deleteKaraokeSong)).then((answers) => answers.at(-1) ?? state.setup)
+    : deleteKaraokeSongs();
+  await clear.then(
     (setup) => {
-      // The songs playing now are made again if karaoke is still on.
       const asked = wanted;
       wanted = [];
       set({ setup, songs: {} });
-      wantKaraoke(asked);
+      want(asked);
     },
     () => refreshSetup(),
   );
@@ -127,10 +185,12 @@ export function subscribeKaraoke(listener: () => void): () => void {
 export const instrumentalReady = (id: TrackId): boolean =>
   karaokeReady(state.setup) && state.songs[id]?.state === "ready";
 
-/** The karaoke state, asked of the server once per page when first used. */
+/** The karaoke state, asked of the server and the browser once per page when first used. */
 export function useKaraoke(): KaraokeState {
   useEffect(() => {
-    if (!loaded) refreshSetup();
+    if (loaded) return;
+    refreshSetup();
+    karaokeUnsupported().then((unsupported) => set({ unsupported }));
   }, []);
   return useSyncExternalStore(subscribeKaraoke, getKaraoke);
 }

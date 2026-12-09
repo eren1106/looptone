@@ -10,6 +10,7 @@ import {
   type ImportPreview,
   type ImportRequest,
   isLinkProblem,
+  type KaraokeMade,
   type KaraokeSetup,
   type KaraokeSongs,
   type Language,
@@ -166,11 +167,33 @@ export const postKaraokeModel = () => send<KaraokeSetup>("POST", "/api/karaoke/m
 /** Delete the model and every instrumental. */
 export const deleteKaraokeModel = () => send<KaraokeSetup>("DELETE", "/api/karaoke/model");
 export const deleteKaraokeSongs = () => send<KaraokeSetup>("DELETE", "/api/karaoke/songs");
+export const deleteKaraokeSong = (id: TrackId) =>
+  send<KaraokeSetup>("DELETE", `/api/karaoke/songs/${id}`);
+/** Every instrumental made, the newest first. */
+export const getKaraokeMade = () => get<KaraokeMade[]>("/api/karaoke/made");
 export const getKaraokeSongs = (ids: readonly TrackId[]) =>
   get<KaraokeSongs>(`/api/karaoke/songs?ids=${ids.join(",")}`);
-/** The songs to make instrumentals of now, the most wanted first. */
-export const postKaraokeSongs = (ids: readonly TrackId[]) =>
-  send<KaraokeSongs>("POST", "/api/karaoke/songs", { ids });
+/** The vocal remover's model, for the page to run. */
+export const karaokeModelUrl = "/api/karaoke/model";
+
+/** Keep an instrumental the page made, an Ogg Opus file, with its song. Answers with the setup. */
+export async function putKaraokeSong(
+  id: TrackId,
+  track: Track | null,
+  file: Blob,
+): Promise<KaraokeSetup> {
+  const path = `/api/karaoke/songs/${id}`;
+  const res = await fetch(path, {
+    method: "PUT",
+    headers: {
+      "content-type": "audio/ogg",
+      ...(track ? { "x-looptone-track": encodeURIComponent(JSON.stringify(track)) } : {}),
+    },
+    body: file,
+  });
+  if (!res.ok) throw new HttpError(res.status, `PUT ${path}`);
+  return res.json() as Promise<KaraokeSetup>;
+}
 
 /** Ask the server to get stream URLs ahead of time. Fire and forget. */
 export function prefetch(ids: readonly VideoId[]): void {

@@ -1,21 +1,18 @@
-import { KARAOKE_MODEL_MB, type KaraokeSetup, karaokeReady, type Track } from "@looptone/core";
-import { useEffect, useState } from "react";
-import { formatBytes } from "../format";
+import { KARAOKE_MODEL_MB, type KaraokeSong, karaokeReady, type Track } from "@looptone/core";
+import { useEffect } from "react";
 import {
-  clearKaraokeSongs,
   downloadKaraokeModel,
+  type KaraokeState,
   refreshSetup,
   removeKaraoke,
+  setKaraokeOn,
   useKaraoke,
 } from "../player/karaokeStore";
-import { setSound, useSound } from "../player/soundStore";
-import { ConfirmDialog } from "./ConfirmDialog";
 import { KaraokeIcon } from "./Icons";
 import { Menu } from "./Menu";
 import { ProgressRing } from "./ProgressRing";
+import { Tooltip, TooltipProgress } from "./Tooltip";
 import "./karaoke.css";
-
-const INSTALL = 'pip install "audio-separator[gpu]"';
 
 /**
  * The player bar's karaoke button. Once karaoke is set up it turns karaoke on and off, with a ring
@@ -23,36 +20,74 @@ const INSTALL = 'pip install "audio-separator[gpu]"';
  * sets it up: nothing is downloaded before the owner asks.
  */
 export function KaraokeButton({ track }: { track: Track | null }) {
-  const { karaoke } = useSound();
-  const { setup, songs } = useKaraoke();
+  const karaokeState = useKaraoke();
+  const { setup, songs, unsupported } = karaokeState;
+  const karaoke = track !== null && karaokeState.on === track.id;
 
   if (karaokeReady(setup)) {
-    const song = karaoke && track ? songs[track.id] : undefined;
+    const song = karaoke && track && !unsupported ? songs[track.id] : undefined;
     const making = song?.state === "queued" || song?.state === "working";
-    const title = !karaoke
-      ? "Karaoke"
-      : song?.state === "failed"
-        ? `Karaoke: couldn't remove the vocals. ${song.reason}`
-        : making
-          ? "Karaoke: removing the vocals of this song. It plays with them until then."
-          : "Karaoke: on";
+    // Karaoke is on for this song only. Turning it off stops the instrumental being made; turning
+    // it on again starts that over.
+    const tip = (head: string, text: string, percent?: number) => (
+      <>
+        <span className="tooltip-head">
+          <span>{head}</span>
+          {percent !== undefined && <span className="tooltip-percent">{percent}%</span>}
+        </span>
+        {percent !== undefined && <TooltipProgress percent={percent} />}
+        <span className="tooltip-text">{text}</span>
+      </>
+    );
+    const content = !karaoke
+      ? tip("Karaoke", "Play this song without the singer.")
+      : unsupported
+        ? tip("Karaoke", unsupported)
+        : song?.state === "failed"
+          ? tip("Couldn't remove the vocals", `${song.reason} Click to turn off.`)
+          : song?.state === "queued"
+            ? tip("Getting ready", "Waiting to remove the vocals. Click to turn off.")
+            : song?.state === "working"
+              ? tip(
+                  "Removing vocals",
+                  "Plays with vocals until ready. Click to stop.",
+                  song.percent,
+                )
+              : tip("Karaoke on", "Click to turn off.");
+    const toggle = () => setKaraokeOn(karaoke || !track ? null : track);
     return (
-      <button
-        type="button"
-        className="icon-btn karaoke-btn"
-        aria-label="Karaoke"
-        aria-pressed={karaoke}
-        title={title}
-        onClick={() => setSound({ karaoke: !karaoke })}
-      >
-        <KaraokeIcon />
-        {making && (
-          <ProgressRing
-            percent={song.state === "working" ? song.percent : 0}
-            waiting={song.state === "queued"}
-          />
+      <Tooltip content={content}>
+        {(describedBy) => (
+          <Menu
+            label="Karaoke"
+            className="icon-btn karaoke-btn"
+            icon={
+              <>
+                <KaraokeIcon />
+                {making && (
+                  <ProgressRing
+                    percent={song.state === "working" ? song.percent : 0}
+                    waiting={song.state === "queued"}
+                  />
+                )}
+              </>
+            }
+            menuLabel="Karaoke"
+            width={280}
+            align="end"
+            pressed={karaoke}
+            describedBy={describedBy}
+            // A touch screen has no hover, so a tap while the song is made shows its progress,
+            // and turning off is a choice there rather than one stray tap.
+            onPress={(open, pointerType) => {
+              if (making && pointerType === "touch") open();
+              else toggle();
+            }}
+          >
+            {(close) => <Making on={karaoke} song={song} close={close} />}
+          </Menu>
         )}
-      </button>
+      </Tooltip>
     );
   }
 
@@ -71,16 +106,81 @@ export function KaraokeButton({ track }: { track: Track | null }) {
       width={300}
       align="end"
     >
-      {(close) => <SetUp setup={setup} close={close} />}
+      {(close) => <SetUp state={karaokeState} track={track} close={close} />}
     </Menu>
   );
 }
 
+/** The popover a tap opens on a touch screen while the song is made: its progress, and turning off. */
+function Making({
+  on,
+  song,
+  close,
+}: {
+  on: boolean;
+  song: KaraokeSong | undefined;
+  close: () => void;
+}) {
+  const item = (label: string, run: () => void, primary = false) => (
+    <button
+      type="button"
+      role="menuitem"
+      className={`menu-item karaoke-action${primary ? " karaoke-primary" : ""}`}
+      onClick={run}
+    >
+      {label}
+    </button>
+  );
+
+  // The song may finish, fail or change while the popover is open: it shows where things are now.
+  let body: React.ReactNode;
+  if (!on) body = <p className="hint">Karaoke is off.</p>;
+  else if (song?.state === "ready") body = <p className="hint">Vocals removed. Karaoke is on.</p>;
+  else if (song?.state === "failed")
+    body = <p className="hint">Couldn't remove the vocals. {song.reason}</p>;
+  else {
+    const percent = song?.state === "working" ? song.percent : 0;
+    body = (
+      <div>
+        <span className="tooltip-head">
+          <span>{song?.state === "working" ? "Removing vocals" : "Getting ready"}</span>
+          <span className="tooltip-percent">{percent}%</span>
+        </span>
+        <TooltipProgress percent={percent} />
+        <span className="tooltip-text">The song plays with vocals until it's ready.</span>
+      </div>
+    );
+  }
+
+  return (
+    <div className="karaoke-setup">
+      <p className="menu-title">Karaoke</p>
+      {body}
+      <div className="karaoke-actions">
+        {on &&
+          item("Turn off", () => {
+            setKaraokeOn(null);
+            close();
+          })}
+        {item(on && song?.state !== "ready" ? "Keep going" : "Close", close, false)}
+      </div>
+    </div>
+  );
+}
+
 /** The popover's words and actions for each step of the setup. */
-function SetUp({ setup, close }: { setup: KaraokeSetup | null; close: () => void }) {
-  // Installed since the page loaded, or the download finished elsewhere: ask again on each open.
+function SetUp({
+  state,
+  track,
+  close,
+}: {
+  state: KaraokeState;
+  track: Track | null;
+  close: () => void;
+}) {
+  // The download may have finished elsewhere: ask again on each open.
   useEffect(refreshSetup, []);
-  const [copied, setCopied] = useState(false);
+  const { setup, unsupported } = state;
 
   const item = (label: string, run: () => void, primary = false) => (
     <button
@@ -99,28 +199,9 @@ function SetUp({ setup, close }: { setup: KaraokeSetup | null; close: () => void
   if (!setup) {
     body = <p className="hint">Couldn't reach the Looptone server.</p>;
     actions = notNow;
-  } else if (!setup.installed) {
-    body = (
-      <>
-        <p className="hint">
-          Plays songs without the singer. It needs audio-separator, a free vocal remover that runs
-          on this computer. Install it with:
-        </p>
-        <code className="karaoke-command">{INSTALL}</code>
-        <p className="hint">Without an NVIDIA graphics card, use audio-separator[cpu].</p>
-      </>
-    );
-    actions = (
-      <>
-        {item(copied ? "Copied" : "Copy command", () => {
-          navigator.clipboard.writeText(INSTALL).then(
-            () => setCopied(true),
-            () => {},
-          );
-        })}
-        {notNow}
-      </>
-    );
+  } else if (unsupported) {
+    body = <p className="hint">Plays songs without the singer. {unsupported}</p>;
+    actions = item("Close", close);
   } else if (setup.model.state === "downloading") {
     body = <p className="hint">Downloading the vocal remover… {setup.model.percent}%</p>;
     actions = (
@@ -139,7 +220,7 @@ function SetUp({ setup, close }: { setup: KaraokeSetup | null; close: () => void
     ) : (
       <p className="hint">
         Plays songs without the singer. Setting it up downloads a {KARAOKE_MODEL_MB} MB vocal
-        remover, once.
+        remover, once. It runs on this computer's graphics card.
       </p>
     );
     actions = (
@@ -148,8 +229,8 @@ function SetUp({ setup, close }: { setup: KaraokeSetup | null; close: () => void
           failed ? "Try again" : `Set up · ${KARAOKE_MODEL_MB} MB`,
           () => {
             downloadKaraokeModel();
-            // Karaoke starts as soon as the vocal remover is here.
-            setSound({ karaoke: true });
+            // Karaoke starts for the song playing as soon as the vocal remover is here.
+            if (track) setKaraokeOn(track);
             close();
           },
           true,
@@ -164,67 +245,6 @@ function SetUp({ setup, close }: { setup: KaraokeSetup | null; close: () => void
       <p className="menu-title">Karaoke</p>
       {body}
       <div className="karaoke-actions">{actions}</div>
-    </div>
-  );
-}
-
-/** Settings › Sound: karaoke's setup, the space its songs take, and removing it. */
-export function KaraokeSetting() {
-  const { setup } = useKaraoke();
-  const [confirming, setConfirming] = useState(false);
-
-  const model = setup?.model;
-  const line = !setup
-    ? "Couldn't reach the Looptone server."
-    : !setup.installed
-      ? `Needs audio-separator, a free vocal remover that runs on this computer. Install it with ${INSTALL}.`
-      : model?.state === "downloading"
-        ? `Downloading the vocal remover… ${model.percent}%`
-        : model?.state === "failed"
-          ? `Couldn't download the vocal remover. ${model.reason}`
-          : model?.state === "ready"
-            ? setup.songs === 0
-              ? "Ready. Turn it on with the microphone in the player."
-              : `Ready. ${setup.songs} ${setup.songs === 1 ? "song" : "songs"} made, ${formatBytes(setup.bytes)}.`
-            : `Downloads a ${KARAOKE_MODEL_MB} MB vocal remover, once.`;
-
-  const button = (label: string, run: () => void) => (
-    <button type="button" className="ghost-btn done-btn" onClick={run}>
-      {label}
-    </button>
-  );
-
-  return (
-    <div className="settings-row">
-      <span className="track-text">
-        <span className="sound-label">Karaoke</span>
-        <span className="hint">Plays songs without the singer.</span>
-        <span className="hint karaoke-status">{line}</span>
-      </span>
-      {setup?.installed && (
-        <span className="karaoke-buttons">
-          {(model?.state === "missing" || model?.state === "failed") &&
-            button(
-              model.state === "failed" ? "Try again" : `Download · ${KARAOKE_MODEL_MB} MB`,
-              () => downloadKaraokeModel(),
-            )}
-          {model?.state === "downloading" && button("Cancel", removeKaraoke)}
-          {model?.state === "ready" && setup.songs > 0 && button("Clear songs", clearKaraokeSongs)}
-          {model?.state === "ready" && button("Remove", () => setConfirming(true))}
-        </span>
-      )}
-      <ConfirmDialog
-        open={confirming}
-        title="Remove karaoke?"
-        body={`Deletes the vocal remover${setup?.songs ? ` and ${setup.songs} ${setup.songs === 1 ? "song" : "songs"} made without vocals (${formatBytes(setup.bytes)})` : ""}. You can set it up again later.`}
-        confirmLabel="Remove"
-        onCancel={() => setConfirming(false)}
-        onConfirm={() => {
-          setConfirming(false);
-          setSound({ karaoke: false });
-          removeKaraoke();
-        }}
-      />
     </div>
   );
 }

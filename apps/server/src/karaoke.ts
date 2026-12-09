@@ -1,97 +1,43 @@
-// Karaoke: instrumentals made on this computer by audio-separator, a vocal remover the owner
-// installs themselves (LOOPTONE_SEPARATOR, else the one on the PATH). Its model is downloaded only
-// when the owner asks. Songs are made one at a time, since each one keeps the GPU busy.
+// Karaoke: songs played without the singer. The page removes the vocals itself, on the computer's
+// graphics card; the server keeps what that needs: the model, downloaded only when the owner asks,
+// and the instrumentals the page sends back once made.
 //
 // The folder: `models` holds the model, `songs` the finished instrumentals, and `.work` whatever
-// is still being made, so that a half file is never served or mistaken for a model.
-import { existsSync, mkdirSync, readdirSync, renameSync, rmSync, statSync } from "node:fs";
+// is still arriving, so that a half file is never served or mistaken for a whole one.
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 import {
   KARAOKE_MODEL,
+  KARAOKE_MODEL_SHA256,
+  KARAOKE_MODEL_URL,
+  type KaraokeMade,
   type KaraokeModel,
   type KaraokeSetup,
-  type KaraokeSong,
   type KaraokeSongs,
+  parseTrack,
   parseTrackId,
+  type Track,
   type TrackId,
-  videoIdOf,
 } from "@looptone/core";
 import { type Context, Hono } from "hono";
 import { serveFile } from "./files";
-import { readLines, runYtDlp, type YtDlp, type YtDlpOptions, type YtDlpResult } from "./streams";
 
 const WORK = ".work";
-/** The instrumentals are MP3: every browser plays it, at a third of the size of FLAC. */
-const FORMAT = "mp3";
+/** The page saves instrumentals as Ogg Opus. */
+const FORMAT = "ogg";
 /** Most songs at once a client may ask about: the one playing and the next few. */
 const MAX_ASKED = 5;
-
-export type Separator = (args: string[], options?: YtDlpOptions) => Promise<YtDlpResult>;
-
-const separatorBin = () => process.env.LOOPTONE_SEPARATOR ?? "audio-separator";
-
-/**
- * Run audio-separator and collect what it prints. Its progress bars and log go to stderr, so
- * `onLine` hears the lines of both streams.
- */
-export const runSeparator: Separator = async (args, options = {}) => {
-  const proc = Bun.spawn([separatorBin(), ...args], {
-    stdout: "pipe",
-    stderr: "pipe",
-    // Python writes paths and its progress bars in UTF-8 rather than the Windows code page.
-    env: { ...process.env, PYTHONUTF8: "1" },
-  });
-  const stop = () => proc.kill();
-  options.signal?.addEventListener("abort", stop, { once: true });
-  try {
-    const [out, err, code] = await Promise.all([
-      readLines(proc.stdout, options.onLine),
-      readLines(proc.stderr, options.onLine),
-      proc.exited,
-    ]);
-    return { out, err, code };
-  } finally {
-    options.signal?.removeEventListener("abort", stop);
-  }
-};
-
-/** A percent from a download progress bar ("38%|███▊ | 22.4M/59.1M"), or null for another line. */
-export function downloadPercent(line: string): number | null {
-  const match = /(\d{1,3})%\|.*iB/.exec(line);
-  return match ? Math.min(100, Number(match[1])) : null;
-}
-
-/**
- * Follows a separation's progress bars ("12/62 [00:04<…"). An MDX model runs two passes over the
- * song: the separation itself, then a short one that matches the mix. The first counts for 90%.
- */
-export function separationProgress(): (line: string) => number | null {
-  let pass = 0;
-  let total = 0;
-  let done = -1;
-  return (line) => {
-    const match = /\|\s*(\d+)\/(\d+) \[/.exec(line);
-    if (!match) return null;
-    const [n, of] = [Number(match[1]), Number(match[2])];
-    if (of === 0) return null;
-    if (total && (of !== total || n < done)) pass++;
-    total = of;
-    done = n;
-    const part = Math.min(1, n / of);
-    return Math.floor(pass === 0 ? part * 90 : 90 + part * 10);
-  };
-}
-
-/** Why audio-separator failed, in one line without its timestamp and logger name. */
-export function failureReason(text: string): string {
-  const lines = text
-    .split(/\r?\n|\r/)
-    .map((l) => l.trim())
-    .filter(Boolean);
-  const line = lines.findLast((l) => /error|exception/i.test(l)) ?? lines.at(-1) ?? "";
-  const message = line.replace(/^[\d-]+ [\d:.,]+ - \w+ - [\w.]+ - /, "").trim();
-  return message ? message.slice(0, 200) : "audio-separator stopped without saying why.";
-}
+/** An instrumental bigger than this is no song: an hour of Opus at 160 kbps is about 72 MB. */
+const MAX_SONG_BYTES = 100 * 1024 * 1024;
 
 const removeQuietly = (path: string) => {
   try {
@@ -103,187 +49,81 @@ const removeQuietly = (path: string) => {
 
 /** A song's file name: a local id's ":" is not allowed in Windows file names. */
 const nameOf = (id: TrackId) => id.replace(":", "-");
+/** The id back from a file name, for a song made before its id was kept beside it. */
+const idOf = (name: string): TrackId | null =>
+  parseTrackId(name.startsWith("local-") ? `local:${name.slice(6)}` : name);
 
 type Options = {
   /** The karaoke folder. Looptone owns it. */
   dir: string;
-  /** A song's file on this computer, downloaded or local, or null to fetch it from YouTube. */
-  fileOf: (id: TrackId) => string | null;
-  separator?: Separator;
-  ytDlp?: YtDlp;
-  /** audio-separator is installed. */
-  installed?: () => boolean;
+  fetch?: typeof fetch;
+  /** The model's address and fingerprint, replaced in tests. */
+  model?: { url: string; sha256: string };
 };
 
 export function createKaraoke({
   dir,
-  fileOf,
-  separator = runSeparator,
-  ytDlp = runYtDlp,
-  installed = () => Bun.which(separatorBin()) !== null,
+  fetch: fetchFn = fetch,
+  model: source = { url: KARAOKE_MODEL_URL, sha256: KARAOKE_MODEL_SHA256 },
 }: Options) {
   const models = join(dir, "models");
   const songs = join(dir, "songs");
   const work = join(dir, WORK);
   let download: { percent: number; stop: AbortController } | null = null;
   let downloadFailure: string | null = null;
-  /** The song being made. */
-  let job: { id: TrackId; percent: number; stop: AbortController } | null = null;
-  let waiting: TrackId[] = [];
-  const failures = new Map<TrackId, string>();
-  let closed = false;
 
   removeQuietly(work);
   mkdirSync(songs, { recursive: true });
+  mkdirSync(work, { recursive: true });
 
   const songFile = (id: TrackId) => join(songs, `${nameOf(id)}.${FORMAT}`);
-  const modelReady = () => existsSync(join(models, KARAOKE_MODEL));
-  const workDir = (name: string) => {
-    const path = join(work, `${name}-${crypto.randomUUID().slice(0, 8)}`);
-    mkdirSync(path, { recursive: true });
-    return path;
-  };
+  /** Beside each song: its id and the song it was made from, for the list in Settings. */
+  const aboutFile = (id: TrackId) => join(songs, `${nameOf(id)}.json`);
+  const songNames = () => readdirSync(songs).filter((f) => f.endsWith(`.${FORMAT}`));
+  const modelFile = join(models, KARAOKE_MODEL);
+  const workFile = (name: string) => join(work, `${name}-${crypto.randomUUID().slice(0, 8)}`);
 
   function model(): KaraokeModel {
     if (download) return { state: "downloading", percent: download.percent };
-    if (modelReady()) return { state: "ready" };
+    if (existsSync(modelFile)) return { state: "ready" };
     if (downloadFailure) return { state: "failed", reason: downloadFailure };
     return { state: "missing" };
   }
 
   function setup(): KaraokeSetup {
-    let count = 0;
-    let bytes = 0;
-    for (const entry of readdirSync(songs, { withFileTypes: true })) {
-      if (!entry.isFile()) continue;
-      count++;
-      bytes += statSync(join(songs, entry.name)).size;
-    }
-    return { installed: installed(), model: model(), songs: count, bytes };
+    const names = songNames();
+    const bytes = names.reduce((n, name) => n + statSync(join(songs, name)).size, 0);
+    return { model: model(), songs: names.length, bytes };
   }
 
-  /** Download into a folder of its own, and move the files into `models` once all are there. */
-  async function fetchModel(stop: AbortController): Promise<void> {
-    const into = workDir("model");
+  /** Download into `.work`, check the fingerprint, and only then move it into `models`. */
+  async function fetchModel(current: { percent: number; stop: AbortController }): Promise<void> {
+    const into = workFile("model");
     try {
-      const { code, out, err } = await separator(
-        ["--download_model_only", "-m", KARAOKE_MODEL, "--model_file_dir", into],
-        {
-          signal: stop.signal,
-          onLine: (line) => {
-            if (download) download.percent = downloadPercent(line) ?? download.percent;
-          },
-        },
-      );
-      if (stop.signal.aborted) return;
-      if (code !== 0 || !existsSync(join(into, KARAOKE_MODEL)))
-        throw new Error(failureReason(`${out}\n${err}`));
+      const response = await fetchFn(source.url, { signal: current.stop.signal });
+      if (!response.ok || !response.body)
+        throw new Error(`The download failed: the server answered ${response.status}.`);
+      const total = Number(response.headers.get("content-length")) || 0;
+      const hash = new Bun.CryptoHasher("sha256");
+      const writer = Bun.file(into).writer();
+      let got = 0;
+      try {
+        for await (const chunk of response.body) {
+          hash.update(chunk);
+          writer.write(chunk);
+          got += chunk.byteLength;
+          if (total) current.percent = Math.min(99, Math.floor((got / total) * 100));
+        }
+      } finally {
+        await writer.end();
+      }
+      if (hash.digest("hex") !== source.sha256)
+        throw new Error("The downloaded model isn't the expected file, so it was thrown away.");
       mkdirSync(models, { recursive: true });
-      for (const name of readdirSync(into)) renameSync(join(into, name), join(models, name));
+      renameSync(into, modelFile);
     } finally {
       removeQuietly(into);
     }
-  }
-
-  /** The song's audio on this computer, fetched from YouTube into `into` when it is not. */
-  async function sourceOf(id: TrackId, into: string, stop: AbortController): Promise<string> {
-    const file = fileOf(id);
-    if (file && existsSync(file)) return file;
-    const videoId = videoIdOf(id);
-    if (!videoId) throw new Error("This song's file is gone.");
-    const { code, err } = await ytDlp(
-      [
-        "--no-playlist",
-        "-f",
-        "bestaudio",
-        "-o",
-        join(into, `${videoId}.%(ext)s`),
-        `https://www.youtube.com/watch?v=${videoId}`,
-      ],
-      { signal: stop.signal },
-    );
-    const saved = readdirSync(into).find(
-      (f) => f.startsWith(`${videoId}.`) && !f.endsWith(".part"),
-    );
-    if (code !== 0 || !saved)
-      throw new Error(`Couldn't get the song from YouTube. ${failureReason(err)}`);
-    return join(into, saved);
-  }
-
-  async function makeSong(id: TrackId, stop: AbortController): Promise<void> {
-    const into = workDir(nameOf(id));
-    try {
-      const source = await sourceOf(id, into, stop);
-      if (stop.signal.aborted) return;
-      const progress = separationProgress();
-      const { code, out, err } = await separator(
-        [
-          source,
-          "-m",
-          KARAOKE_MODEL,
-          "--model_file_dir",
-          models,
-          "--output_dir",
-          into,
-          "--single_stem",
-          "Instrumental",
-          "--output_format",
-          FORMAT,
-          "--output_bitrate",
-          "320k",
-          "--custom_output_names",
-          JSON.stringify({ Instrumental: "instrumental" }),
-        ],
-        {
-          signal: stop.signal,
-          onLine: (line) => {
-            if (job?.id === id) job.percent = progress(line) ?? job.percent;
-          },
-        },
-      );
-      if (stop.signal.aborted) return;
-      const made = join(into, `instrumental.${FORMAT}`);
-      if (code !== 0 || !existsSync(made)) throw new Error(failureReason(`${out}\n${err}`));
-      renameSync(made, songFile(id));
-    } finally {
-      removeQuietly(into);
-    }
-  }
-
-  /** Make the next waiting song, if the vocal remover is ready and nothing else is being made. */
-  function pump(): void {
-    if (closed || job || download || !modelReady()) return;
-    const id = waiting.shift();
-    if (!id) return;
-    if (existsSync(songFile(id))) {
-      pump();
-      return;
-    }
-    const stop = new AbortController();
-    const current = { id, percent: 0, stop };
-    job = current;
-    makeSong(id, stop)
-      .catch((e: unknown) => {
-        if (closed || stop.signal.aborted) return;
-        failures.set(
-          id,
-          (e as NodeJS.ErrnoException).code === "ENOENT"
-            ? "audio-separator isn't installed."
-            : (e as Error).message,
-        );
-      })
-      .finally(() => {
-        if (job === current) job = null;
-        pump();
-      });
-  }
-
-  function songOf(id: TrackId): KaraokeSong {
-    if (existsSync(songFile(id))) return { state: "ready" };
-    if (job?.id === id) return { state: "working", percent: job.percent };
-    const failure = failures.get(id);
-    if (failure) return { state: "failed", reason: failure };
-    return { state: "queued" };
   }
 
   return {
@@ -291,55 +131,111 @@ export function createKaraoke({
 
     /** Start downloading the model. Asking while it downloads, or once it is here, does nothing. */
     downloadModel(): void {
-      if (download || modelReady() || closed) return;
+      if (download || existsSync(modelFile)) return;
       downloadFailure = null;
       const current = { percent: 0, stop: new AbortController() };
       download = current;
-      fetchModel(current.stop)
+      fetchModel(current)
         .catch((e: unknown) => {
           if (current.stop.signal.aborted) return;
           downloadFailure =
-            (e as NodeJS.ErrnoException).code === "ENOENT"
-              ? "audio-separator isn't installed."
+            (e as Error).name === "TypeError"
+              ? "Couldn't reach GitHub to download the model."
               : (e as Error).message;
         })
         .finally(() => {
           if (download === current) download = null;
-          pump();
         });
     },
 
-    /** Stop everything and delete the model and every instrumental. */
+    /** The model, for the page to run, or null until it is downloaded. */
+    modelFile(): string | null {
+      return existsSync(modelFile) ? modelFile : null;
+    },
+
+    /** Stop the download and delete the model and every instrumental. */
     removeAll(): void {
       download?.stop.abort();
       download = null;
       downloadFailure = null;
-      job?.stop.abort();
-      waiting = [];
-      failures.clear();
       removeQuietly(models);
       removeQuietly(songs);
       mkdirSync(songs, { recursive: true });
     },
 
-    /** Delete the instrumentals made so far. The model stays. */
-    clearSongs(): void {
-      failures.clear();
-      for (const name of readdirSync(songs)) removeQuietly(join(songs, name));
+    /** Delete the instrumentals made so far, or only those of `ids`. The model stays. */
+    clearSongs(ids?: readonly TrackId[]): void {
+      if (!ids) {
+        for (const name of readdirSync(songs)) removeQuietly(join(songs, name));
+        return;
+      }
+      for (const id of ids) {
+        removeQuietly(songFile(id));
+        removeQuietly(aboutFile(id));
+      }
     },
 
-    /**
-     * The songs wanted now, the most wanted first: they replace whatever was waiting. A song that
-     * failed is tried again. The song being made carries on.
-     */
-    want(ids: readonly TrackId[]): void {
-      for (const id of ids) failures.delete(id);
-      waiting = ids.filter((id) => id !== job?.id && !existsSync(songFile(id)));
-      pump();
+    /** Every instrumental made, the newest first. */
+    made(): KaraokeMade[] {
+      const list: KaraokeMade[] = [];
+      for (const name of songNames()) {
+        const base = name.slice(0, -FORMAT.length - 1);
+        let about: { id?: unknown; track?: unknown } = {};
+        try {
+          about = JSON.parse(readFileSync(join(songs, `${base}.json`), "utf8"));
+        } catch {
+          // Made before names were kept, or the note is damaged: the song is still listed.
+        }
+        const id = (typeof about.id === "string" ? parseTrackId(about.id) : null) ?? idOf(base);
+        if (!id) continue;
+        const stat = statSync(join(songs, name));
+        list.push({ id, track: parseTrack(about.track), bytes: stat.size, madeAt: stat.mtimeMs });
+      }
+      return list.sort((a, b) => b.madeAt - a.madeAt);
     },
 
+    /** Which of the songs asked about have an instrumental. The others are left out. */
     songs(ids: readonly TrackId[]): KaraokeSongs {
-      return Object.fromEntries(ids.map((id) => [id, songOf(id)]));
+      return Object.fromEntries(
+        ids.filter((id) => existsSync(songFile(id))).map((id) => [id, { state: "ready" }]),
+      );
+    },
+
+    /** Keep an instrumental the page made, of `track`. Null when it is saved, else why not. */
+    async save(
+      id: TrackId,
+      body: ReadableStream<Uint8Array>,
+      track: Track | null = null,
+    ): Promise<string | null> {
+      const into = workFile(nameOf(id));
+      const writer = Bun.file(into).writer();
+      let size = 0;
+      let start = new Uint8Array(0);
+      let failure: string | null = null;
+      try {
+        try {
+          for await (const chunk of body) {
+            size += chunk.byteLength;
+            if (size > MAX_SONG_BYTES) {
+              failure = "This file is too big for a song.";
+              break;
+            }
+            if (start.length < 4) start = Uint8Array.from([...start, ...chunk.subarray(0, 4)]);
+            writer.write(chunk);
+          }
+        } finally {
+          await writer.end();
+        }
+        if (!failure && new TextDecoder().decode(start.subarray(0, 4)) !== "OggS")
+          failure = "This isn't an Ogg file.";
+        if (!failure) {
+          renameSync(into, songFile(id));
+          writeFileSync(aboutFile(id), JSON.stringify({ id, track }));
+        }
+        return failure;
+      } finally {
+        removeQuietly(into);
+      }
     },
 
     /** A song's instrumental, or null until it is made. */
@@ -349,34 +245,42 @@ export function createKaraoke({
     },
 
     close(): void {
-      closed = true;
       download?.stop.abort();
-      job?.stop.abort();
     },
   };
 }
 
 export type Karaoke = ReturnType<typeof createKaraoke>;
 
-/** Track ids from a comma list or a JSON array, the bad ones left out. */
-function idsOf(values: unknown[]): TrackId[] {
-  const ids = values.flatMap((v) => (typeof v === "string" ? (parseTrackId(v) ?? []) : []));
+/** Track ids from a comma list, the bad ones left out. */
+function idsOf(values: string[]): TrackId[] {
+  const ids = values.flatMap((v) => parseTrackId(v) ?? []);
   return [...new Set(ids)].slice(0, MAX_ASKED);
 }
 
-/** A JSON body makes a page from another site ask the server first, which it never allows. */
-const jsonOnly = (c: Context) =>
-  (c.req.header("content-type") ?? "").startsWith("application/json")
+/**
+ * A body of this type makes a page from another site ask the server first, which it never allows.
+ * PUT always asks first anyway; the check also keeps out what isn't the expected file.
+ */
+const typeOnly = (c: Context, type: string) =>
+  (c.req.header("content-type") ?? "").startsWith(type)
     ? null
-    : c.json({ error: "Send a JSON body" }, 415);
+    : c.json({ error: `Send ${type}` }, 415);
 
 export function karaokeRoutes(karaoke: Karaoke) {
   const app = new Hono();
 
   app.get("/api/karaoke", (c) => c.json(karaoke.setup()));
 
+  /** The model itself, for the page to run. */
+  app.get("/api/karaoke/model", async (c) => {
+    const file = karaoke.modelFile();
+    const served = file && (await serveFile(file, c.req.header("range")));
+    return served || c.json({ error: "The model isn't downloaded" }, 404);
+  });
+
   app.post("/api/karaoke/model", (c) => {
-    const refused = jsonOnly(c);
+    const refused = typeOnly(c, "application/json");
     if (refused) return refused;
     karaoke.downloadModel();
     return c.json(karaoke.setup(), 202);
@@ -392,17 +296,36 @@ export function karaokeRoutes(karaoke: Karaoke) {
     return c.json(karaoke.setup());
   });
 
+  app.get("/api/karaoke/made", (c) => c.json(karaoke.made()));
+
+  app.delete("/api/karaoke/songs/:id", (c) => {
+    const id = parseTrackId(c.req.param("id"));
+    if (!id) return c.json({ error: "Bad track id" }, 400);
+    karaoke.clearSongs([id]);
+    return c.json(karaoke.setup());
+  });
+
   app.get("/api/karaoke/songs", (c) =>
     c.json(karaoke.songs(idsOf((c.req.query("ids") ?? "").split(",")))),
   );
 
-  app.post("/api/karaoke/songs", async (c) => {
-    const refused = jsonOnly(c);
+  /** An instrumental the page made. */
+  app.put("/api/karaoke/songs/:id", async (c) => {
+    const id = parseTrackId(c.req.param("id"));
+    if (!id) return c.json({ error: "Bad track id" }, 400);
+    const refused = typeOnly(c, "audio/ogg");
     if (refused) return refused;
-    const body = await c.req.json<{ ids?: unknown }>().catch(() => ({ ids: undefined }));
-    const ids = idsOf(Array.isArray(body.ids) ? body.ids : []);
-    karaoke.want(ids);
-    return c.json(karaoke.songs(ids));
+    const body = c.req.raw.body;
+    if (!body) return c.json({ error: "Send the file" }, 400);
+    // The song it was made from rides in a header, since the body is the audio.
+    let track: Track | null = null;
+    try {
+      track = parseTrack(JSON.parse(decodeURIComponent(c.req.header("x-looptone-track") ?? "")));
+    } catch {
+      // No song sent, or not one: the instrumental is kept without a name.
+    }
+    const failure = await karaoke.save(id, body, track);
+    return failure ? c.json({ error: failure }, 400) : c.json(karaoke.setup());
   });
 
   /** A song's instrumental, with byte ranges for seeking. */

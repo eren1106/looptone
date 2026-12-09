@@ -1,6 +1,6 @@
 import { type Track, videoIdOf } from "@looptone/core";
 import { karaokeUrl, streamUrl } from "../api";
-import { instrumentalReady, subscribeKaraoke } from "./karaokeStore";
+import { getKaraoke, instrumentalReady, subscribeKaraoke } from "./karaokeStore";
 import { BANDS, normalizationGain, SLEEP_FADE_S, type Sleep, transition } from "./sound";
 import { getSleep, getSound, setSleep, subscribe } from "./soundStore";
 
@@ -50,9 +50,11 @@ type Deck = {
   swapping: "playing" | "paused" | null;
 };
 
-/** The URL a song plays from: its instrumental while karaoke is on and it is made. */
+/** The URL a song plays from: its instrumental while karaoke is on for it and it is made. */
 const srcOf = (track: Track): string =>
-  getSound().karaoke && instrumentalReady(track.id) ? karaokeUrl(track.id) : streamUrl(track.id);
+  getKaraoke().on === track.id && instrumentalReady(track.id)
+    ? karaokeUrl(track.id)
+    : streamUrl(track.id);
 
 /** deck → normalization → crossfade → equalizer → sleep fade → volume → speakers. */
 type Graph = {

@@ -21,6 +21,8 @@
 - **Downloads** for offline listening, with their lyrics, plus your own music folder.
 - **Synced lyrics**, with the song's video beside them.
 - **Crossfade, an equalizer, volume levelling** and a sleep timer.
+- **Karaoke**: turn off the singer on any song. The vocals are removed on your own graphics
+  card, and each song is kept so it plays straight away next time.
 - **A mini player** on desktop, and a layout that fits phone-sized screens.
 - **Stats**: a heatmap of every day you listened, your streak, top songs and artists, when you
   listen, and liked songs you haven't played in a while.
@@ -47,6 +49,7 @@ You need:
 - [Bun](https://bun.sh) 1.2 or newer
 - [yt-dlp](https://github.com/yt-dlp/yt-dlp) on your PATH, and [Deno](https://deno.com), which
   yt-dlp uses for YouTube
+- For karaoke: a browser with WebGPU (Chrome or Edge 113 or newer; the desktop app has it)
 - For the desktop app only: [Rust](https://www.rust-lang.org/tools/install) 1.84 or newer and the
   [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/)
 
@@ -87,7 +90,7 @@ on macOS, and `~/.local/share/looptone` on Linux.
 ## System design
 
 Everything runs on your own computer. The only things that leave it are requests to YouTube and
-LRCLIB.
+LRCLIB, plus one download from GitHub if you set up karaoke.
 
 ```mermaid
 flowchart LR
@@ -121,9 +124,13 @@ flowchart LR
   the server streams the audio through to the UI. Downloaded songs and your own music folder play
   from disk and never touch YouTube.
 - **Lyrics**: from [LRCLIB](https://lrclib.net), saved in SQLite once found.
+- **Karaoke**: the UI removes the vocals itself, in a background worker on your graphics card
+  ([ONNX Runtime Web](https://onnxruntime.ai) on WebGPU, running UVR's MDX-Net HQ 4 model). The
+  server downloads the 56 MB model from GitHub once, checks its SHA-256, and keeps each finished
+  song as an Opus file.
 - **Desktop app** (`apps/desktop`): a Tauri window that starts the server and opens the UI.
-- **Shared logic** (`packages/core`): types, the queue, recommendations and lyrics parsing, used by
-  both the UI and the server.
+- **Shared logic** (`packages/core`): types, the queue, recommendations, lyrics parsing and the
+  vocal remover's audio maths, used by both the UI and the server.
 
 ## Development
 

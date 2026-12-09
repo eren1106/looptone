@@ -93,26 +93,22 @@ Everything runs on your own computer. The only things that leave it are requests
 LRCLIB, plus one download from GitHub if you set up karaoke.
 
 ```mermaid
-flowchart LR
+flowchart TB
   subgraph computer["Your computer"]
-    direction LR
-    ui["UI<br/>React, in a browser<br/>or the desktop window"]
-    server["Looptone server<br/>Bun + Hono<br/>127.0.0.1:4517"]
-    db[("SQLite<br/>likes, playlists,<br/>plays, lyrics")]
-    disk[("Downloads and<br/>your music folder")]
-    ytdlp["yt-dlp"]
-    ui -- "/api, /stream" --> server
-    server --> db
-    server -- "plays from disk" --> disk
-    server -- "runs" --> ytdlp
-    ytdlp -- "saves downloads" --> disk
+    ui["UI<br/>React, with the vocal remover"]
+    server["Server<br/>Bun + Hono, runs yt-dlp"]
+    db[("SQLite<br/>library, plays, lyrics")]
+    files[("Song files<br/>downloads, your folder")]
+    karaoke[("Karaoke<br/>model, songs")]
+    ui --> server
+    server --> db & files & karaoke
   end
-  youtube["YouTube"]
-  lrclib["LRCLIB"]
-  server -- "search, Home, artists<br/>(youtubei.js)" --> youtube
-  ytdlp -- "audio address" --> youtube
-  server -- "audio, passed through" --> youtube
-  server -- "lyrics" --> lrclib
+  subgraph internet["Internet"]
+    youtube["YouTube<br/>songs, search"]
+    lrclib["LRCLIB<br/>lyrics"]
+    github["GitHub<br/>karaoke model, once"]
+  end
+  computer --> internet
 ```
 
 - **UI** (`apps/ui`): the whole app, written in React. It only talks to the server.

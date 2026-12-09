@@ -4,7 +4,15 @@ import { revealFile } from "../api";
 import { listDownload } from "../library/downloadState";
 import { useDownloads } from "../library/useDownloads";
 import { ConfirmDialog } from "./ConfirmDialog";
-import { DownloadCircleIcon, DownloadedIcon, DownloadIcon, FolderIcon, RetryIcon } from "./Icons";
+import {
+  DownloadCircleIcon,
+  DownloadedIcon,
+  DownloadIcon,
+  FolderIcon,
+  RetryIcon,
+  TrashIcon,
+} from "./Icons";
+import { Menu } from "./Menu";
 import { ProgressRing } from "./ProgressRing";
 
 type Control = {
@@ -75,10 +83,65 @@ function useDownloadControl(track: Track): (Control & { state: string | undefine
   return { ...get(), state: status?.state };
 }
 
-/** A song's download button, beside it in a list. */
+/** Open the file manager at a song's file. For a finished download or a local file. */
+function ShowInFolderItem({ track, close }: { track: Track; close: () => void }) {
+  return (
+    <button
+      type="button"
+      role="menuitem"
+      className="menu-item menu-pick"
+      onClick={() => {
+        // A file that went missing has nothing to show; the downloads list catches up later.
+        revealFile(track.id).catch(() => {});
+        close();
+      }}
+    >
+      <span className="menu-thumb">
+        <FolderIcon />
+      </span>
+      Show in folder
+    </button>
+  );
+}
+
+/**
+ * A song's download button, beside it in a list. Once the song is downloaded it opens a menu, so
+ * that a click never removes a download by accident and the file can be shown in its folder.
+ */
 export function DownloadButton({ track }: { track: Track }) {
   const control = useDownloadControl(track);
   if (!control) return null;
+  if (control.state === "done")
+    return (
+      <Menu
+        label={`${track.title} is downloaded. Show it in its folder or remove it`}
+        className="icon-btn dl-btn dl-done"
+        icon={control.icon}
+        menuLabel={`${track.title}, downloaded`}
+        width={220}
+        align="end"
+      >
+        {(close) => (
+          <>
+            <ShowInFolderItem track={track} close={close} />
+            <button
+              type="button"
+              role="menuitem"
+              className="menu-item menu-pick"
+              onClick={() => {
+                control.run();
+                close();
+              }}
+            >
+              <span className="menu-thumb">
+                <TrashIcon />
+              </span>
+              {control.action}
+            </button>
+          </>
+        )}
+      </Menu>
+    );
   return (
     <button
       type="button"
@@ -117,23 +180,7 @@ export function DownloadItem({ track, close }: { track: Track; close: () => void
           {control.action}
         </button>
       )}
-      {onDisk && (
-        <button
-          type="button"
-          role="menuitem"
-          className="menu-item menu-pick"
-          onClick={() => {
-            // A file that went missing has nothing to show; the downloads list catches up later.
-            revealFile(track.id).catch(() => {});
-            close();
-          }}
-        >
-          <span className="menu-thumb">
-            <FolderIcon />
-          </span>
-          Show in folder
-        </button>
-      )}
+      {onDisk && <ShowInFolderItem track={track} close={close} />}
     </>
   );
 }

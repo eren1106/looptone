@@ -5,27 +5,7 @@ import { listDownload } from "../library/downloadState";
 import { useDownloads } from "../library/useDownloads";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { DownloadCircleIcon, DownloadedIcon, DownloadIcon, FolderIcon, RetryIcon } from "./Icons";
-
-/** A ring that fills as a download goes. Dashed while the song waits for its turn. */
-function ProgressRing({ percent, waiting = false }: { percent: number; waiting?: boolean }) {
-  const r = 8;
-  const length = 2 * Math.PI * r;
-  return (
-    <svg className="dl-ring" viewBox="0 0 24 24" width={20} height={20} aria-hidden="true">
-      <circle className={waiting ? "dl-ring-wait" : "dl-ring-track"} cx="12" cy="12" r={r} />
-      {!waiting && (
-        <circle
-          className="dl-ring-fill"
-          cx="12"
-          cy="12"
-          r={r}
-          strokeDasharray={`${(Math.max(4, percent) / 100) * length} ${length}`}
-          transform="rotate(-90 12 12)"
-        />
-      )}
-    </svg>
-  );
-}
+import { ProgressRing } from "./ProgressRing";
 
 type Control = {
   /** The accessible name, which says what a press does. */

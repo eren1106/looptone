@@ -279,7 +279,7 @@ export const NoteIcon = ({ size }: Size) => (
   </Stroke>
 );
 
-/** Karaoke: a handheld microphone, unlike the lyrics' stand microphone. */
+/** Karaoke: a handheld microphone. */
 export const KaraokeIcon = () => (
   <Stroke>
     <circle cx="15" cy="9" r="5" />

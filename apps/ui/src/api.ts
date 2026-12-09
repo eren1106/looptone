@@ -10,6 +10,8 @@ import {
   type ImportPreview,
   type ImportRequest,
   isLinkProblem,
+  type KaraokeSetup,
+  type KaraokeSongs,
   type Language,
   type LastPlay,
   type Like,
@@ -155,6 +157,20 @@ export const putDislike = (track: Track) =>
   send<void>("PUT", `/api/dislikes/${track.id}`, { track });
 export const deleteDislike = (id: TrackId) => send<void>("DELETE", `/api/dislikes/${id}`);
 export const streamUrl = (id: TrackId) => `/stream/${id}`;
+/** A song without the singer, once karaoke has made it. */
+export const karaokeUrl = (id: TrackId) => `/stream/${id}/karaoke`;
+
+export const getKaraokeSetup = () => get<KaraokeSetup>("/api/karaoke");
+/** Start downloading the vocal remover's model. Answers with the setup at once. */
+export const postKaraokeModel = () => send<KaraokeSetup>("POST", "/api/karaoke/model", {});
+/** Delete the model and every instrumental. */
+export const deleteKaraokeModel = () => send<KaraokeSetup>("DELETE", "/api/karaoke/model");
+export const deleteKaraokeSongs = () => send<KaraokeSetup>("DELETE", "/api/karaoke/songs");
+export const getKaraokeSongs = (ids: readonly TrackId[]) =>
+  get<KaraokeSongs>(`/api/karaoke/songs?ids=${ids.join(",")}`);
+/** The songs to make instrumentals of now, the most wanted first. */
+export const postKaraokeSongs = (ids: readonly TrackId[]) =>
+  send<KaraokeSongs>("POST", "/api/karaoke/songs", { ids });
 
 /** Ask the server to get stream URLs ahead of time. Fire and forget. */
 export function prefetch(ids: readonly VideoId[]): void {

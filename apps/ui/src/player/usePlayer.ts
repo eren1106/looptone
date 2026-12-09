@@ -1,6 +1,7 @@
 import {
   current,
   ended,
+  karaokeReady,
   needsAutoplay,
   type RadioFrom,
   SKIP_MS,
@@ -20,6 +21,7 @@ import {
   youtubeUnreachable,
 } from "../api";
 import { loadVolume, saveResume, saveVolume } from "../storage";
+import { useKaraoke, wantKaraoke } from "./karaokeStore";
 import { finished, heard, type Listen, newListenId, seeked, startListen, toReport } from "./listen";
 import { Output } from "./output";
 import {
@@ -29,6 +31,7 @@ import {
   playerReducer,
   type QueueEntry,
 } from "./player";
+import { useSound } from "./soundStore";
 
 /** A button on a message, such as Undo. */
 export type ToastAction = { label: string; run: () => void };
@@ -124,6 +127,16 @@ export function usePlayer(notify: Notify): Player {
   const nextTrack = after.play === "stop" ? null : current(after.queue);
   useEffect(() => audio.setNext(nextTrack), [audio, nextTrack]);
   useEffect(() => audio.connect(), [audio]);
+
+  // While karaoke is on, the song playing and the next one get their instrumentals made.
+  const { karaoke } = useSound();
+  const { setup } = useKaraoke();
+  const karaokeOn = karaoke && karaokeReady(setup);
+  const nowId = current(state.queue)?.id;
+  const nextId = nextTrack?.id;
+  useEffect(() => {
+    wantKaraoke(karaokeOn ? [nowId, nextId].filter((id) => id !== undefined) : []);
+  }, [karaokeOn, nowId, nextId]);
 
   useEffect(() => {
     const positionMs = () => audio.currentTime * 1000;

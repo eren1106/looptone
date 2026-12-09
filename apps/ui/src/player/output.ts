@@ -1,6 +1,6 @@
 import { type Track, videoIdOf } from "@looptone/core";
-import { streamUrl } from "../api";
-import { buildKaraoke, type Karaoke } from "./karaoke";
+import { karaokeUrl, streamUrl } from "../api";
+import { instrumentalReady, subscribeKaraoke } from "./karaokeStore";
 import { BANDS, normalizationGain, SLEEP_FADE_S, type Sleep, transition } from "./sound";
 import { getSleep, getSound, setSleep, subscribe } from "./soundStore";
 
@@ -22,15 +22,43 @@ const FORWARD = [
   "ratechange",
 ] as const;
 
-/** One audio element and the song in it. */
-type Deck = { readonly el: HTMLAudioElement; track: Track | null; loudnessDb: number | null };
+/**
+ * Events of a deck that changes to or from a song's instrumental, which the app must not hear: to
+ * it the song plays on. The swap ends once the deck plays again, or can play when it was paused.
+ */
+const SWAP_QUIET = new Set<string>([
+  "play",
+  "pause",
+  "waiting",
+  "canplay",
+  "durationchange",
+  "seeking",
+  "seeked",
+  "loadstart",
+  "emptied",
+]);
 
-/** deck → normalization → crossfade → karaoke → equalizer → sleep fade → volume → speakers. */
+/**
+ * One audio element and the song in it. `src` is the song's own sound or its instrumental;
+ * `swapping` is set while it changes from one to the other.
+ */
+type Deck = {
+  readonly el: HTMLAudioElement;
+  track: Track | null;
+  loudnessDb: number | null;
+  src: string;
+  swapping: "playing" | "paused" | null;
+};
+
+/** The URL a song plays from: its instrumental while karaoke is on and it is made. */
+const srcOf = (track: Track): string =>
+  getSound().karaoke && instrumentalReady(track.id) ? karaokeUrl(track.id) : streamUrl(track.id);
+
+/** deck → normalization → crossfade → equalizer → sleep fade → volume → speakers. */
 type Graph = {
   readonly ctx: AudioContext;
   readonly level: readonly [GainNode, GainNode];
   readonly fade: readonly [GainNode, GainNode];
-  readonly karaoke: Karaoke;
   readonly eq: readonly BiquadFilterNode[];
   readonly sleep: GainNode;
   readonly master: GainNode;
@@ -97,12 +125,13 @@ export class Output extends EventTarget {
     const deck = (): Deck => {
       const el = new Audio();
       el.preload = "auto";
-      return { el, track: null, loudnessDb: null };
+      return { el, track: null, loudnessDb: null, src: "", swapping: null };
     };
     this.decks = [deck(), deck()];
     for (const d of this.decks)
       for (const type of FORWARD)
         d.el.addEventListener(type, () => {
+          if (this.duringSwap(d, type)) return;
           if (d === this.active) this.onEvent(type);
         });
   }
@@ -208,17 +237,23 @@ export class Output extends EventTarget {
     this.next = track;
   }
 
-  /** Follow the sound settings and the sleep timer. Returns the function that stops following. */
+  /**
+   * Follow the sound settings, the sleep timer and karaoke. Returns the function that stops
+   * following.
+   */
   connect(): () => void {
     const update = () => {
       this.clearStart();
       this.applySettings();
+      this.applyKaraoke();
       if (getSleep() !== this.sleep) this.applySleep(getSleep());
     };
     update();
     const unsubscribe = subscribe(update);
+    const unsubscribeKaraoke = subscribeKaraoke(() => this.applyKaraoke());
     return () => {
       unsubscribe();
+      unsubscribeKaraoke();
       this.applySleep({ kind: "off" });
     };
   }
@@ -242,8 +277,6 @@ export class Output extends EventTarget {
       from.connect(to);
       return to;
     });
-    const karaoke = buildKaraoke(ctx);
-    karaoke.output.connect(eq[0] as BiquadFilterNode);
     const level = [gain(), gain()] as const;
     const fade = [gain(), gain()] as const;
     this.decks.forEach((d, i) => {
@@ -251,9 +284,9 @@ export class Output extends EventTarget {
         .createMediaElementSource(d.el)
         .connect(level[i] as GainNode)
         .connect(fade[i] as GainNode)
-        .connect(karaoke.input);
+        .connect(eq[0] as BiquadFilterNode);
     });
-    this.graph = { ctx, level, fade, karaoke, eq, sleep, master };
+    this.graph = { ctx, level, fade, eq, sleep, master };
     this.applySettings();
     return this.graph;
   }
@@ -261,14 +294,54 @@ export class Output extends EventTarget {
   private applySettings(): void {
     const g = this.graph;
     if (!g) return;
-    const { eq, karaoke } = getSound();
+    const { eq } = getSound();
     g.eq.forEach((filter, i) => {
       glide(filter.gain, eq[i] ?? 0, g.ctx, 0.02);
     });
-    glide(g.karaoke.dry.gain, karaoke ? 0 : 1, g.ctx, 0.05);
-    glide(g.karaoke.wet.gain, karaoke ? 1 : 0, g.ctx, 0.05);
     for (const deck of this.decks) this.applyLevel(deck);
     this.applyMaster();
+  }
+
+  /**
+   * Karaoke was turned on or off, or a song's instrumental was made: each deck changes to what its
+   * song should play from, at the same second, and keeps playing if it was.
+   */
+  private applyKaraoke(): void {
+    for (const deck of this.decks) {
+      if (!deck.track) continue;
+      const src = srcOf(deck.track);
+      if (src === deck.src) continue;
+      const at = deck.el.currentTime;
+      deck.swapping = deck.el.paused ? "paused" : "playing";
+      deck.src = src;
+      deck.el.src = src;
+      deck.el.currentTime = at;
+      if (deck.swapping === "playing") deck.el.play().catch(() => {});
+    }
+  }
+
+  /**
+   * True for an event of a swap that the app must not hear. A failed instrumental goes back to the
+   * song's own sound instead of failing the song.
+   */
+  private duringSwap(deck: Deck, type: string): boolean {
+    if (!deck.swapping) return false;
+    if (type === "error" && deck.track && deck.src !== streamUrl(deck.track.id)) {
+      const at = deck.el.currentTime;
+      deck.src = streamUrl(deck.track.id);
+      deck.el.src = deck.src;
+      deck.el.currentTime = at;
+      if (deck.swapping === "playing") deck.el.play().catch(() => {});
+      return true;
+    }
+    const done =
+      (deck.swapping === "playing" && type === "playing") ||
+      (deck.swapping === "paused" && type === "canplay");
+    if (done) {
+      deck.swapping = null;
+      return type === "canplay";
+    }
+    return SWAP_QUIET.has(type);
   }
 
   private applyLevel(deck: Deck): void {
@@ -291,7 +364,9 @@ export class Output extends EventTarget {
   private setTrack(deck: Deck, track: Track): void {
     deck.track = track;
     deck.loudnessDb = null;
-    deck.el.src = streamUrl(track.id);
+    deck.swapping = null;
+    deck.src = srcOf(track);
+    deck.el.src = deck.src;
     this.applyLevel(deck);
     loudnessOf(track).then((db) => {
       if (deck.track !== track) return;

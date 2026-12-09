@@ -23,7 +23,7 @@ export type SoundSettings = {
   readonly normalize: boolean;
   /** Gain of each band in dB. */
   readonly eq: readonly number[];
-  /** Cancel the singer's voice. */
+  /** Play songs without the singer, once karaoke is set up and each song's instrumental is made. */
   readonly karaoke: boolean;
 };
 

@@ -39,7 +39,7 @@ export async function execYtDlp(args: string[], options: YtDlpOptions = {}): Pro
 }
 
 /** All the text of `stream`, handing each line to `onLine` as soon as it ends. */
-async function readLines(
+export async function readLines(
   stream: ReadableStream<Uint8Array>,
   onLine?: (line: string) => void,
 ): Promise<string> {

@@ -6,6 +6,7 @@ import { createApp } from "./app";
 import { innertube, youtubeMusic } from "./catalog";
 import { dataDir, openDatabase } from "./db";
 import { createDownloads } from "./downloads";
+import { createKaraoke, karaokeRoutes } from "./karaoke";
 import { createLibrary } from "./library";
 import { createLocalFiles } from "./local";
 import { createLyrics, lyricsRoutes } from "./lyrics";
@@ -37,6 +38,11 @@ const app = createApp({
   local,
 });
 app.route("/api", lyricsRoutes(lyrics));
+const karaoke = createKaraoke({
+  dir: join(dataDir(), "karaoke"),
+  fileOf: (id) => downloads.file(id) ?? local.file(id),
+});
+app.route("/", karaokeRoutes(karaoke));
 const taste = createTaste({ db, catalog: youtubeMusic });
 app.route("/api", tasteRoutes(taste));
 app.route("/api", toolsRoutes(createTools()));

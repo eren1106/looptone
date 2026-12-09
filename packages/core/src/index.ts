@@ -1,4 +1,5 @@
 export * from "./about";
+export * from "./karaoke";
 export * from "./ladder";
 export * from "./link";
 export * from "./list";

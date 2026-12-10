@@ -95,7 +95,13 @@ LRCLIB, plus one download from GitHub if you set up karaoke.
 ```mermaid
 flowchart TB
   subgraph computer["Your computer"]
-    ui["UI<br/>React, with the vocal remover"]
+    subgraph ui["UI · React"]
+      subgraph worker["Vocal remover · web worker"]
+        direction LR
+        stft["Song becomes a<br/>pitch picture"] --> model["AI erases the<br/>singer, on GPU"]
+        model --> istft["Back to sound,<br/>then saved"]
+      end
+    end
     server["Server<br/>Bun + Hono, runs yt-dlp"]
     db[("SQLite<br/>library, plays, lyrics")]
     files[("Song files<br/>downloads, your folder")]
@@ -113,22 +119,58 @@ flowchart TB
   computer --> internet
 ```
 
+The code is in four parts:
+
 - **UI** (`apps/ui`): the whole app, written in React. It only talks to the server.
-- **Server** (`apps/server`): listens on `127.0.0.1` only, so nothing else on your network can
-  reach it. It keeps your library in SQLite and serves the UI.
-- **Finding songs**: [youtubei.js](https://github.com/LuanRT/YouTube.js) does search, Home,
-  charts, artist and album pages. When it fails, the server searches with yt-dlp instead.
-- **Playing songs**: [yt-dlp](https://github.com/yt-dlp/yt-dlp) finds a song's audio address, and
-  the server streams the audio through to the UI. Downloaded songs and your own music folder play
-  from disk and never touch YouTube.
-- **Lyrics**: from [LRCLIB](https://lrclib.net), saved in SQLite once found.
-- **Karaoke**: the UI removes the vocals itself, in a background worker on your graphics card
-  ([ONNX Runtime Web](https://onnxruntime.ai) on WebGPU, running UVR's MDX-Net HQ 4 model). The
-  server downloads the 56 MB model from GitHub once, checks its SHA-256, and keeps each finished
-  song as an Opus file.
+- **Server** (`apps/server`): Bun and Hono. It listens on `127.0.0.1` only, so nothing else on
+  your network can reach it. It keeps your library in SQLite and serves the UI.
 - **Desktop app** (`apps/desktop`): a Tauri window that starts the server and opens the UI.
-- **Shared logic** (`packages/core`): types, the queue, recommendations, lyrics parsing and the
-  vocal remover's audio maths, used by both the UI and the server.
+- **Shared logic** (`packages/core`): types, the queue, recommendation scoring, lyrics parsing and
+  the vocal remover's audio maths, used by both the UI and the server.
+
+## How it works
+
+### Finding songs
+
+- [youtubei.js](https://github.com/LuanRT/YouTube.js) talks to **InnerTube**, the private API
+  YouTube Music's own app uses.
+- It covers search, charts, artist and album pages, and what plays next.
+- If it fails, the server searches with [yt-dlp](https://github.com/yt-dlp/yt-dlp) instead.
+
+### Playing a song
+
+Looptone streams with **progressive download over HTTP range requests**, like any web audio player.
+
+1. yt-dlp asks YouTube for the song's direct audio address.
+2. The server keeps that address until just before YouTube expires it.
+3. The player asks the server for the audio a piece at a time, and the server passes each request
+   on to YouTube.
+4. The next songs' addresses are fetched ahead, so they start without a wait.
+
+Downloads are saved by yt-dlp exactly as YouTube serves them, with no re-encoding. They and your
+own music play from disk and never touch YouTube.
+
+### Karaoke
+
+The page removes the vocals itself; the server never runs the model. This is **in-browser
+machine-learning inference**: [ONNX Runtime Web](https://onnxruntime.ai) runs UVR's
+**MDX-Net HQ 4**, a music source separation model, on your graphics card through **WebGPU**.
+
+1. The page fetches the song and decodes it. The rest runs in a web worker, so the app stays
+   smooth.
+2. The song is cut into overlapping chunks of about 6 seconds, the size the model takes.
+3. A **short-time Fourier transform (STFT)** turns each chunk into a spectrogram: a picture of how
+   loud each pitch is over time.
+4. The model reads that picture and draws it again without the singer. This is the heavy part,
+   and the only part on the graphics card.
+5. An inverse STFT turns it back into sound, and the chunks are faded into each other.
+6. The browser encodes it as **Opus** and uploads it. The server keeps it for next time.
+
+Steps 2 to 5 copy [audio-separator](https://github.com/nomadkaraoke/python-audio-separator)
+exactly, so the result matches the Python tool.
+
+- The server downloads the 56 MB model from GitHub once and checks its SHA-256 before using it.
+- Karaoke needs WebGPU. A browser without it explains why instead of offering to set it up.
 
 ## Development
 

@@ -104,9 +104,11 @@ flowchart TB
     server --> db & files & karaoke
   end
   subgraph internet["Internet"]
+    direction LR
     youtube["YouTube<br/>songs, search"]
     lrclib["LRCLIB<br/>lyrics"]
     github["GitHub<br/>karaoke model, once"]
+    youtube ~~~ lrclib ~~~ github
   end
   computer --> internet
 ```

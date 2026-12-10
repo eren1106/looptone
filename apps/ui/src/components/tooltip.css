@@ -1,0 +1,95 @@
+/* The control's wrapper: it takes no space of its own. */
+.tooltip-anchor {
+  display: inline-flex;
+}
+
+/* A card above the control, with an arrow pointing at it. Hidden until it is placed. */
+.tooltip {
+  position: fixed;
+  z-index: 30;
+  top: 0;
+  left: 0;
+  width: max-content;
+  max-width: 240px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(4px);
+  transition:
+    opacity 0.12s ease,
+    transform 0.12s ease;
+}
+
+.tooltip-shown {
+  opacity: 1;
+  transform: none;
+}
+
+.tooltip-below {
+  transform: translateY(-4px);
+}
+
+.tooltip-below.tooltip-shown {
+  transform: none;
+}
+
+.tooltip-arrow {
+  position: absolute;
+  bottom: -6px;
+  width: 10px;
+  height: 10px;
+  margin-left: -5px;
+  border-right: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+  transform: rotate(45deg);
+}
+
+.tooltip-below .tooltip-arrow {
+  top: -6px;
+  bottom: auto;
+  transform: rotate(225deg);
+}
+
+.tooltip-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.tooltip-percent {
+  color: var(--pink);
+  font-variant-numeric: tabular-nums;
+}
+
+.tooltip-text {
+  display: block;
+  margin-top: 4px;
+  color: var(--text-3);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.tooltip-bar {
+  display: block;
+  height: 4px;
+  margin-top: 8px;
+  border-radius: 2px;
+  background: var(--line);
+  overflow: hidden;
+}
+
+.tooltip-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+  background: var(--pink);
+  transition: width 0.3s ease;
+}

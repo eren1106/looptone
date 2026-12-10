@@ -1,5 +1,6 @@
 import { type ReactNode, useState } from "react";
-import { InfoIcon, SettingsIcon, SoundIcon } from "../components/Icons";
+import { InfoIcon, KaraokeIcon, SettingsIcon, SoundIcon } from "../components/Icons";
+import { KaraokeSettings } from "../components/KaraokeSettings";
 import { SoundSettings } from "../components/SoundSettings";
 import type { Player } from "../player/usePlayer";
 import { type SettingsSection, useNavigation } from "../route";
@@ -13,6 +14,7 @@ type Section = { id: SettingsSection; name: string; icon: ReactNode };
 const SECTIONS: Section[] = [
   { id: "general", name: "General", icon: <SettingsIcon /> },
   { id: "sound", name: "Sound", icon: <SoundIcon /> },
+  { id: "karaoke", name: "Karaoke", icon: <KaraokeIcon /> },
   { id: "about", name: "About", icon: <InfoIcon /> },
 ];
 
@@ -64,6 +66,7 @@ export function SettingsScreen({ section, player }: Props) {
             </>
           )}
           {shown === "sound" && <SoundSettings />}
+          {shown === "karaoke" && <KaraokeSettings />}
           {shown === "about" && <AboutSettings />}
         </div>
       </section>

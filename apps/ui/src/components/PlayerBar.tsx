@@ -17,6 +17,7 @@ import {
   ShuffleIcon,
   VolumeIcon,
 } from "./Icons";
+import { KaraokeButton } from "./Karaoke";
 import { LikeButton } from "./LikeButton";
 import { SeekBar, sliderFill } from "./SeekBar";
 
@@ -38,10 +39,11 @@ type Props = {
   mini: MiniPlayerControl | null;
 };
 
+/** A speech bubble with lines of words: a microphone would read as karaoke. */
 const LyricsIcon = () => (
   <svg className="ic" viewBox="0 0 24 24" width={20} height={20} aria-hidden="true">
-    <path d="M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3z" />
-    <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
+    <path d="M5 4h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-7l-5 4v-4H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z" />
+    <path d="M7.5 9h9M7.5 12.5h5" />
   </svg>
 );
 
@@ -177,6 +179,7 @@ export function PlayerBar({
             <MiniPlayerIcon />
           </button>
         )}
+        <KaraokeButton track={track} />
         <button
           type="button"
           className="icon-btn"

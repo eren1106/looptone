@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite",
+    "dev": "bunx --bun vite",
     "build": "vite build",
     "typecheck": "tsc --noEmit -p ."
   },
@@ -11,6 +11,7 @@
     "@fontsource-variable/figtree": "^5.3.0",
     "@looptone/core": "workspace:*",
     "@tanstack/react-query": "^5.108.5",
+    "onnxruntime-web": "^1.31.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },

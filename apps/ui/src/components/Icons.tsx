@@ -279,6 +279,14 @@ export const NoteIcon = ({ size }: Size) => (
   </Stroke>
 );
 
+/** Karaoke: a handheld microphone. */
+export const KaraokeIcon = () => (
+  <Stroke>
+    <circle cx="15" cy="9" r="5" />
+    <path d="M11.5 12.5 4.6 18.3a1.5 1.5 0 0 0 2.1 2.1l5.8-6.9M12.5 6.5l5 5" />
+  </Stroke>
+);
+
 export const GridIcon = () => (
   <Stroke size={18}>
     <rect x="4" y="4" width="7" height="7" rx="1" />

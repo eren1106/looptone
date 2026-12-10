@@ -1,30 +1,19 @@
 import { isLocalId, type Track } from "@looptone/core";
 import { type ReactNode, useState } from "react";
+import { revealFile } from "../api";
 import { listDownload } from "../library/downloadState";
 import { useDownloads } from "../library/useDownloads";
 import { ConfirmDialog } from "./ConfirmDialog";
-import { DownloadCircleIcon, DownloadedIcon, DownloadIcon, RetryIcon } from "./Icons";
-
-/** A ring that fills as a download goes. Dashed while the song waits for its turn. */
-function ProgressRing({ percent, waiting = false }: { percent: number; waiting?: boolean }) {
-  const r = 8;
-  const length = 2 * Math.PI * r;
-  return (
-    <svg className="dl-ring" viewBox="0 0 24 24" width={20} height={20} aria-hidden="true">
-      <circle className={waiting ? "dl-ring-wait" : "dl-ring-track"} cx="12" cy="12" r={r} />
-      {!waiting && (
-        <circle
-          className="dl-ring-fill"
-          cx="12"
-          cy="12"
-          r={r}
-          strokeDasharray={`${(Math.max(4, percent) / 100) * length} ${length}`}
-          transform="rotate(-90 12 12)"
-        />
-      )}
-    </svg>
-  );
-}
+import {
+  DownloadCircleIcon,
+  DownloadedIcon,
+  DownloadIcon,
+  FolderIcon,
+  RetryIcon,
+  TrashIcon,
+} from "./Icons";
+import { Menu } from "./Menu";
+import { ProgressRing } from "./ProgressRing";
 
 type Control = {
   /** The accessible name, which says what a press does. */
@@ -94,10 +83,65 @@ function useDownloadControl(track: Track): (Control & { state: string | undefine
   return { ...get(), state: status?.state };
 }
 
-/** A song's download button, beside it in a list. */
+/** Open the file manager at a song's file. For a finished download or a local file. */
+function ShowInFolderItem({ track, close }: { track: Track; close: () => void }) {
+  return (
+    <button
+      type="button"
+      role="menuitem"
+      className="menu-item menu-pick"
+      onClick={() => {
+        // A file that went missing has nothing to show; the downloads list catches up later.
+        revealFile(track.id).catch(() => {});
+        close();
+      }}
+    >
+      <span className="menu-thumb">
+        <FolderIcon />
+      </span>
+      Show in folder
+    </button>
+  );
+}
+
+/**
+ * A song's download button, beside it in a list. Once the song is downloaded it opens a menu, so
+ * that a click never removes a download by accident and the file can be shown in its folder.
+ */
 export function DownloadButton({ track }: { track: Track }) {
   const control = useDownloadControl(track);
   if (!control) return null;
+  if (control.state === "done")
+    return (
+      <Menu
+        label={`${track.title} is downloaded. Show it in its folder or remove it`}
+        className="icon-btn dl-btn dl-done"
+        icon={control.icon}
+        menuLabel={`${track.title}, downloaded`}
+        width={220}
+        align="end"
+      >
+        {(close) => (
+          <>
+            <ShowInFolderItem track={track} close={close} />
+            <button
+              type="button"
+              role="menuitem"
+              className="menu-item menu-pick"
+              onClick={() => {
+                control.run();
+                close();
+              }}
+            >
+              <span className="menu-thumb">
+                <TrashIcon />
+              </span>
+              {control.action}
+            </button>
+          </>
+        )}
+      </Menu>
+    );
   return (
     <button
       type="button"
@@ -112,24 +156,32 @@ export function DownloadButton({ track }: { track: Track }) {
   );
 }
 
-/** The same control as an item in a song's menu. */
+/**
+ * The same control as an item in a song's menu, and "Show in folder" for a song with a file on
+ * this computer: a finished download or a local file.
+ */
 export function DownloadItem({ track, close }: { track: Track; close: () => void }) {
   const control = useDownloadControl(track);
-  if (!control) return null;
+  const onDisk = isLocalId(track.id) || control?.state === "done";
   return (
-    <button
-      type="button"
-      role="menuitem"
-      className="menu-item menu-pick"
-      aria-label={control.label}
-      onClick={() => {
-        control.run();
-        close();
-      }}
-    >
-      <span className="menu-thumb">{control.icon}</span>
-      {control.action}
-    </button>
+    <>
+      {control && (
+        <button
+          type="button"
+          role="menuitem"
+          className="menu-item menu-pick"
+          aria-label={control.label}
+          onClick={() => {
+            control.run();
+            close();
+          }}
+        >
+          <span className="menu-thumb">{control.icon}</span>
+          {control.action}
+        </button>
+      )}
+      {onDisk && <ShowInFolderItem track={track} close={close} />}
+    </>
   );
 }
 

@@ -25,7 +25,11 @@ export type SoundSettings = {
   readonly eq: readonly number[];
 };
 
-export const defaultSound: SoundSettings = { crossfadeS: 0, normalize: true, eq: PRESETS.Flat };
+export const defaultSound: SoundSettings = {
+  crossfadeS: 0,
+  normalize: true,
+  eq: PRESETS.Flat,
+};
 
 /** The preset these gains match, or null for the listener's own curve. */
 export function presetOf(eq: readonly number[]): Preset | null {

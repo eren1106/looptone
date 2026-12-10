@@ -20,6 +20,7 @@ import {
   youtubeUnreachable,
 } from "../api";
 import { loadVolume, saveResume, saveVolume } from "../storage";
+import { getKaraoke, setKaraokeOn } from "./karaokeStore";
 import { finished, heard, type Listen, newListenId, seeked, startListen, toReport } from "./listen";
 import { Output } from "./output";
 import {
@@ -124,6 +125,12 @@ export function usePlayer(notify: Notify): Player {
   const nextTrack = after.play === "stop" ? null : current(after.queue);
   useEffect(() => audio.setNext(nextTrack), [audio, nextTrack]);
   useEffect(() => audio.connect(), [audio]);
+
+  // Karaoke is on for one song: another song starting turns it off.
+  const nowId = current(state.queue)?.id;
+  useEffect(() => {
+    if (getKaraoke().on !== nowId) setKaraokeOn(null);
+  }, [nowId]);
 
   useEffect(() => {
     const positionMs = () => audio.currentTime * 1000;

@@ -13,6 +13,7 @@ import { type CSSProperties, useEffect, useRef, useState } from "react";
 import { Cover } from "../components/Cover";
 import { DownloadButton } from "../components/DownloadButton";
 import { CheckIcon, ChevronDownIcon } from "../components/Icons";
+import { KaraokeButton } from "../components/Karaoke";
 import { LikeButton } from "../components/LikeButton";
 import { artistNames, formatDuration } from "../format";
 import { useAudioState } from "../player/useAudioState";
@@ -77,6 +78,8 @@ export function NowPlaying({ player, onClose }: Props) {
             <span className="np-tools">
               <LikeButton track={track} />
               <DownloadButton track={track} />
+              {/* A phone has no player bar: its karaoke button is here. */}
+              <KaraokeButton track={track} />
             </span>
           </div>
           {videoId && (

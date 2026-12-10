@@ -7,7 +7,8 @@ import { AddCircleIcon, CheckedIcon, MoreIcon, PlusIcon } from "./Icons";
 import { Menu } from "./Menu";
 import { LikedCover, PlaylistCover } from "./PlaylistCover";
 
-const Check = ({ on }: { on: boolean }) =>
+/** A round check: pink and ticked when on, an empty ring when off. */
+export const Check = ({ on }: { on: boolean }) =>
   on ? <CheckedIcon /> : <span className="check-off" aria-hidden="true" />;
 
 /**

@@ -251,7 +251,8 @@ p {
   cursor: default;
 }
 
-.icon-btn[aria-pressed="true"] {
+/* A downloaded song's tick opens a menu, so it has no aria-pressed to colour it by. */
+.icon-btn:is([aria-pressed="true"], .dl-done) {
   color: var(--pink);
 }
 

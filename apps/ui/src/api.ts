@@ -10,6 +10,9 @@ import {
   type ImportPreview,
   type ImportRequest,
   isLinkProblem,
+  type KaraokeMade,
+  type KaraokeSetup,
+  type KaraokeSongs,
   type Language,
   type LastPlay,
   type Like,
@@ -155,6 +158,42 @@ export const putDislike = (track: Track) =>
   send<void>("PUT", `/api/dislikes/${track.id}`, { track });
 export const deleteDislike = (id: TrackId) => send<void>("DELETE", `/api/dislikes/${id}`);
 export const streamUrl = (id: TrackId) => `/stream/${id}`;
+/** A song without the singer, once karaoke has made it. */
+export const karaokeUrl = (id: TrackId) => `/stream/${id}/karaoke`;
+
+export const getKaraokeSetup = () => get<KaraokeSetup>("/api/karaoke");
+/** Start downloading the vocal remover's model. Answers with the setup at once. */
+export const postKaraokeModel = () => send<KaraokeSetup>("POST", "/api/karaoke/model", {});
+/** Delete the model and every instrumental. */
+export const deleteKaraokeModel = () => send<KaraokeSetup>("DELETE", "/api/karaoke/model");
+export const deleteKaraokeSongs = () => send<KaraokeSetup>("DELETE", "/api/karaoke/songs");
+export const deleteKaraokeSong = (id: TrackId) =>
+  send<KaraokeSetup>("DELETE", `/api/karaoke/songs/${id}`);
+/** Every instrumental made, the newest first. */
+export const getKaraokeMade = () => get<KaraokeMade[]>("/api/karaoke/made");
+export const getKaraokeSongs = (ids: readonly TrackId[]) =>
+  get<KaraokeSongs>(`/api/karaoke/songs?ids=${ids.join(",")}`);
+/** The vocal remover's model, for the page to run. */
+export const karaokeModelUrl = "/api/karaoke/model";
+
+/** Keep an instrumental the page made, an Ogg Opus file, with its song. Answers with the setup. */
+export async function putKaraokeSong(
+  id: TrackId,
+  track: Track | null,
+  file: Blob,
+): Promise<KaraokeSetup> {
+  const path = `/api/karaoke/songs/${id}`;
+  const res = await fetch(path, {
+    method: "PUT",
+    headers: {
+      "content-type": "audio/ogg",
+      ...(track ? { "x-looptone-track": encodeURIComponent(JSON.stringify(track)) } : {}),
+    },
+    body: file,
+  });
+  if (!res.ok) throw new HttpError(res.status, `PUT ${path}`);
+  return res.json() as Promise<KaraokeSetup>;
+}
 
 /** Ask the server to get stream URLs ahead of time. Fire and forget. */
 export function prefetch(ids: readonly VideoId[]): void {
@@ -215,6 +254,8 @@ export const getDownloads = () => get<Download[]>("/api/downloads");
 export const postDownloads = (request: NewDownloads) =>
   send<Download[]>("POST", "/api/downloads", request);
 export const deleteDownload = (id: TrackId) => send<void>("DELETE", `/api/downloads/${id}`);
+/** Open the file manager at a song's file on the computer that runs Looptone. */
+export const revealFile = (id: TrackId) => send<void>("POST", `/api/files/${id}/reveal`, {});
 
 export const getLocal = () => get<LocalLibrary>("/api/local");
 export const postScan = () => send<LocalLibrary>("POST", "/api/local/scan");

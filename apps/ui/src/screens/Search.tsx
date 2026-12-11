@@ -76,7 +76,11 @@ export function SearchScreen(props: Props) {
     try {
       data =
         link?.kind === "song"
-          ? { songs: [await client.fetchQuery(queries.song(link.videoId))], artists: [] }
+          ? {
+              songs: [await client.fetchQuery(queries.song(link.videoId))],
+              artists: [],
+              topArtist: null,
+            }
           : await client.fetchQuery(queries.search(trimmed));
     } catch (e) {
       notify(link ? problemText(linkProblem(e)) : searchFailure(e), "error");

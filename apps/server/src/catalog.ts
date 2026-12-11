@@ -13,10 +13,12 @@ import { Innertube, YTNodes } from "youtubei.js";
 import {
   fromFlatPlaylist,
   type Node,
+  type TopCard,
   text,
   toAlbum,
   toArtist,
   toPlaylist,
+  topCardArtist,
   toTrack,
   toTracks,
   type YoutubePlaylist,
@@ -123,19 +125,39 @@ export async function ytDlpSearch(query: string, ytDlp: YtDlp = runYtDlp): Promi
   return fromFlatPlaylist(JSON.parse(out)).tracks;
 }
 
+/** YouTube Music's top result when it is an artist. A failure here only costs the artist card. */
+async function searchTopArtist(yt: Innertube, query: string): Promise<ArtistSummary | null> {
+  try {
+    const all = (await yt.music.search(query)).contents as unknown as TopCard[] | undefined;
+    return topCardArtist(all?.find((s) => s.type === "MusicCardShelf"));
+  } catch (e) {
+    console.warn("youtubei.js could not find the top result:", (e as Error).message);
+    return null;
+  }
+}
+
 export const youtubeMusic: Catalog = {
-  /** youtubei.js searches YouTube Music; when it breaks, yt-dlp still finds songs. */
+  /**
+   * youtubei.js searches YouTube Music; when it breaks, yt-dlp still finds songs. The unfiltered
+   * search gives only the top result: its own artists and songs are too few and mixed with fan
+   * profiles, so the filtered searches still fill the lists.
+   */
   async search(query) {
     try {
       const yt = await innertube();
-      const [songs, artists] = await Promise.all([
+      const [songs, artists, topArtist] = await Promise.all([
         youtubeMusic.searchSongs(query),
         yt.music.search(query, { type: "artist" }),
+        searchTopArtist(yt, query),
       ]);
-      return { songs, artists: (firstShelf(artists) ?? []).flatMap((n) => toArtist(n) ?? []) };
+      return {
+        songs,
+        artists: (firstShelf(artists) ?? []).flatMap((n) => toArtist(n) ?? []),
+        topArtist,
+      };
     } catch (e) {
       console.warn("youtubei.js could not search, trying yt-dlp:", (e as Error).message);
-      return { songs: await ytDlpSearch(query), artists: [] };
+      return { songs: await ytDlpSearch(query), artists: [], topArtist: null };
     }
   },
 

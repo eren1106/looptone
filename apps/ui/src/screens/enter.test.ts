@@ -15,6 +15,7 @@ const track = (title: string): Track => ({
 const results: SearchResults = {
   songs: ["one", "two", "three", "four", "five", "six"].map(track),
   artists: [],
+  topArtist: null,
 };
 
 /** Run the action on a fresh player, or on one that already plays a song. */
@@ -50,6 +51,6 @@ describe("Enter in search", () => {
   });
 
   test("does nothing when no song matched", () => {
-    expect(enterAction({ songs: [], artists: [] }, false, false)).toBeNull();
+    expect(enterAction({ songs: [], artists: [], topArtist: null }, false, false)).toBeNull();
   });
 });

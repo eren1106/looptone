@@ -20,6 +20,7 @@ const catalog: Catalog = {
   search: async (q) => ({
     songs: [song("jNQXAC9IVRw")],
     artists: [{ id: q, name: q, artworkUrl: "" }],
+    topArtist: null,
   }),
   artist: async (id) => ({ id, name: "A", artworkUrl: "", topSongs: [], albums: [] }),
   album: async (id) => ({ id, title: "B", subtitle: "", artworkUrl: "", artist: "A", tracks: [] }),

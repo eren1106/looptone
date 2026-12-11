@@ -1,4 +1,5 @@
 import {
+  type Artist,
   type ArtistSummary,
   parseYoutubeLink,
   problemText,
@@ -7,19 +8,19 @@ import {
   type YoutubeLink,
 } from "@looptone/core";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { type KeyboardEvent, useEffect, useRef } from "react";
+import { type KeyboardEvent, type ReactNode, useEffect, useRef } from "react";
 import { linkProblem } from "../api";
 import { ArtistRow } from "../components/ArtistRow";
 import { Cover } from "../components/Cover";
 import { CloseIcon, SearchIcon } from "../components/Icons";
 import { LinkNote } from "../components/LinkNote";
+import { ListPlayButton } from "../components/ListActions";
 import { PlayButton } from "../components/PlayButton";
 import { searchFailure } from "../components/Status";
 import { TrackList } from "../components/TrackList";
 import { artistNames } from "../format";
 import { type CurrentSong, isPlaying } from "../player/nowPlaying";
-import type { PlayerAction } from "../player/player";
-import type { Notify } from "../player/usePlayer";
+import type { Notify, Player } from "../player/usePlayer";
 import { queries } from "../queries";
 import type { Route } from "../route";
 import { useSearchResults } from "../useSearchResults";
@@ -36,7 +37,7 @@ type Props = {
   onQuery: (query: string) => void;
   focus: FocusRequest;
   nowPlaying: CurrentSong | null;
-  dispatch: (action: PlayerAction) => void;
+  player: Player;
   /** Play a list from a song, or pause or resume it when it is the song loaded. */
   onPlay: (tracks: readonly Track[], start: number) => void;
   onNavigate: (route: Route) => void;
@@ -44,13 +45,16 @@ type Props = {
 };
 
 export function SearchScreen(props: Props) {
-  const { query, onQuery, focus, nowPlaying, dispatch, onPlay, onNavigate, notify } = props;
+  const { query, onQuery, focus, nowPlaying, player, onPlay, onNavigate, notify } = props;
   const input = useRef<HTMLInputElement>(null);
   const trimmed = query.trim();
   const link = parseYoutubeLink(trimmed);
   const { data: results, fresh, error } = useSearchResults(link ? "" : trimmed);
   const songs = results?.songs.slice(0, SONGS_SHOWN) ?? [];
   const artists = results?.artists.slice(0, ARTISTS_SHOWN) ?? [];
+  const topArtist = results?.topArtist ?? null;
+  // The top artist's page: its top songs are what the card's Play button and Enter play.
+  const topArtistPage = useQuery({ ...queries.artist(topArtist?.id ?? ""), enabled: !!topArtist });
   const client = useQueryClient();
 
   useEffect(() => {
@@ -73,6 +77,7 @@ export function SearchScreen(props: Props) {
   const act = async (shift: boolean) => {
     if (!trimmed || link?.kind === "refused" || link?.kind === "playlist") return;
     let data: SearchResults;
+    let artist: Artist | null = null;
     try {
       data =
         link?.kind === "song"
@@ -82,13 +87,14 @@ export function SearchScreen(props: Props) {
               topArtist: null,
             }
           : await client.fetchQuery(queries.search(trimmed));
+      if (data.topArtist) artist = await client.fetchQuery(queries.artist(data.topArtist.id));
     } catch (e) {
       notify(link ? problemText(linkProblem(e)) : searchFailure(e), "error");
       return;
     }
-    const enter = enterAction(data, shift, nowPlaying !== null);
+    const enter = enterAction(data, shift, nowPlaying !== null, artist);
     if (!enter) return;
-    dispatch(enter.action);
+    player.dispatch(enter.action);
     notify(enter.message);
   };
 
@@ -170,7 +176,7 @@ export function SearchScreen(props: Props) {
         </p>
       ) : (
         <div className={fresh ? "results" : "results stale"}>
-          {songs.length === 0 ? (
+          {songs.length === 0 && !topArtist ? (
             fresh && (
               <div className="status">
                 <p className="status-title">No songs match "{trimmed}"</p>
@@ -179,22 +185,43 @@ export function SearchScreen(props: Props) {
             )
           ) : (
             <div className="results-top">
-              <TopResult
-                track={songs[0] as Track}
-                playing={isPlaying(nowPlaying, (songs[0] as Track).id)}
-                onPlay={() => playList(songs, 0)}
-              />
-              <section className="section results-songs" aria-labelledby="songs-heading">
-                <h2 id="songs-heading" className="section-title">
-                  Songs
-                </h2>
-                <TrackList
-                  tracks={songs}
-                  nowPlaying={nowPlaying}
-                  highlightFirst
-                  onPlay={(i) => playList(songs, i)}
+              {topArtist ? (
+                <TopResult
+                  cover={
+                    <Cover src={topArtist.artworkUrl} seed={topArtist.id} size={96} radius="50%" />
+                  }
+                  title={topArtist.name}
+                  subtitle="Artist"
+                  hint="to play their top songs"
+                  onOpen={() => onNavigate({ name: "artist", id: topArtist.id })}
+                  play={
+                    <ListPlayButton
+                      player={player}
+                      tracks={topArtistPage.data?.topSongs ?? []}
+                      name={topArtist.name}
+                    />
+                  }
                 />
-              </section>
+              ) : (
+                <SongTopResult
+                  track={songs[0] as Track}
+                  playing={isPlaying(nowPlaying, (songs[0] as Track).id)}
+                  onPlay={() => playList(songs, 0)}
+                />
+              )}
+              {songs.length > 0 && (
+                <section className="section results-songs" aria-labelledby="songs-heading">
+                  <h2 id="songs-heading" className="section-title">
+                    Songs
+                  </h2>
+                  <TrackList
+                    tracks={songs}
+                    nowPlaying={nowPlaying}
+                    highlightFirst={!topArtist}
+                    onPlay={(i) => playList(songs, i)}
+                  />
+                </section>
+              )}
             </div>
           )}
           {artists.length > 0 && (
@@ -243,7 +270,7 @@ function SongFromLink({
         </p>
       ) : (
         <div className="results-top">
-          <TopResult
+          <SongTopResult
             heading="Song from your link"
             track={song.data}
             playing={isPlaying(nowPlaying, song.data.id)}
@@ -266,8 +293,8 @@ function SongFromLink({
   );
 }
 
-function TopResult({
-  heading = "Top result",
+function SongTopResult({
+  heading,
   track,
   playing,
   onPlay,
@@ -278,26 +305,67 @@ function TopResult({
   onPlay: () => void;
 }) {
   return (
+    <TopResult
+      {...(heading ? { heading } : {})}
+      cover={<Cover src={track.artworkUrl} seed={track.id} size={96} radius={8} />}
+      title={track.title}
+      subtitle={`Song · ${artistNames(track)}`}
+      hint="to play it"
+      play={
+        <PlayButton
+          label={playing ? `Pause ${track.title}` : `Play ${track.title}`}
+          playing={playing}
+          onClick={onPlay}
+        />
+      }
+    />
+  );
+}
+
+/** The big card beside the songs: what Enter plays. With `onOpen` the whole card opens it. */
+function TopResult({
+  heading = "Top result",
+  cover,
+  title,
+  subtitle,
+  hint,
+  play,
+  onOpen,
+}: {
+  heading?: string;
+  cover: ReactNode;
+  title: string;
+  subtitle: string;
+  hint: string;
+  play: ReactNode;
+  onOpen?: () => void;
+}) {
+  const text = (
+    <>
+      <span className="top-title">{title}</span>
+      <span className="muted">{subtitle}</span>
+    </>
+  );
+  return (
     <section className="section results-best" aria-labelledby="top-heading">
       <h2 id="top-heading" className="section-title">
         {heading}
       </h2>
       <div className="top-card">
-        <Cover src={track.artworkUrl} seed={track.id} size={96} radius={8} />
+        {cover}
         <div className="top-card-row">
-          <span className="track-text">
-            <span className="top-title">{track.title}</span>
-            <span className="muted">Song · {artistNames(track)}</span>
-          </span>
-          <PlayButton
-            label={playing ? `Pause ${track.title}` : `Play ${track.title}`}
-            playing={playing}
-            onClick={onPlay}
-          />
+          {onOpen ? (
+            <button type="button" className="track-text top-card-open" onClick={onOpen}>
+              {text}
+            </button>
+          ) : (
+            <span className="track-text">{text}</span>
+          )}
+          {play}
         </div>
       </div>
       <span className="hint enter-hint">
-        Press <kbd className="key key-strong">Enter</kbd> to play it
+        Press <kbd className="key key-strong">Enter</kbd> {hint}
       </span>
     </section>
   );

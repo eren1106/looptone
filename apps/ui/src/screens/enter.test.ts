@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import type { SearchResults, Track, TrackId } from "@looptone/core";
+import type { Artist, SearchResults, Track, TrackId } from "@looptone/core";
 import { initialPlayer, playerReducer, queueView } from "../player/player";
 import { enterAction } from "./enter";
 
@@ -18,12 +18,23 @@ const results: SearchResults = {
   topArtist: null,
 };
 
+const mockArtist: Artist = {
+  id: "UCmock",
+  name: "Mock Artist",
+  artworkUrl: "",
+  topSongs: ["hit one", "hit two", "hit three"].map(track),
+  albums: [],
+};
+
+/** A search whose top result is Mock Artist. Its songs list is not what the artist card plays. */
+const artistResults: SearchResults = { ...results, topArtist: mockArtist };
+
 /** Run the action on a fresh player, or on one that already plays a song. */
-function after(shift: boolean, playing: boolean) {
+function after(shift: boolean, playing: boolean, search = results, artist: Artist | null = null) {
   const start = playing
     ? playerReducer(initialPlayer, { type: "playNow", tracks: [track("now")], start: 0 })
     : initialPlayer;
-  const enter = enterAction(results, shift, playing);
+  const enter = enterAction(search, shift, playing, artist);
   if (!enter) throw new Error("expected an action");
   const state = playerReducer(start, enter.action);
   return { message: enter.message, view: queueView(state) };
@@ -52,5 +63,29 @@ describe("Enter in search", () => {
 
   test("does nothing when no song matched", () => {
     expect(enterAction({ songs: [], artists: [], topArtist: null }, false, false)).toBeNull();
+  });
+
+  test("with an artist on top plays the artist's top songs, like the card's Play button", () => {
+    const { message, view } = after(false, true, artistResults, mockArtist);
+    expect(view.now?.title).toBe("hit one");
+    expect(view.fromYou.map((e) => e.track.title)).toEqual(["hit two", "hit three"]);
+    expect(message).toBe("Playing Mock Artist");
+  });
+
+  test("with an artist on top and Shift adds the artist's top songs after what is playing", () => {
+    const { message, view } = after(true, true, artistResults, mockArtist);
+    expect(view.now?.title).toBe("now");
+    expect(view.fromYou.map((e) => e.track.title)).toEqual(["hit one", "hit two", "hit three"]);
+    expect(message).toBe("Added Mock Artist's top songs to your queue");
+  });
+
+  test("with an artist on top, Shift and nothing playing starts the top songs", () => {
+    const { message, view } = after(true, false, artistResults, mockArtist);
+    expect(view.now?.title).toBe("hit one");
+    expect(message).toBe("Playing Mock Artist");
+  });
+
+  test("does nothing when the top artist has no songs", () => {
+    expect(enterAction(artistResults, false, false, { ...mockArtist, topSongs: [] })).toBeNull();
   });
 });

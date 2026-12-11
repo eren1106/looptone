@@ -184,7 +184,7 @@ export function App() {
             onQuery={setQuery}
             focus={searchFocus}
             nowPlaying={nowPlaying}
-            dispatch={player.dispatch}
+            player={player}
             onPlay={play}
             onNavigate={navigate}
             notify={notify}

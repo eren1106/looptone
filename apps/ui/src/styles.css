@@ -1104,6 +1104,27 @@ p {
   background: var(--hover);
 }
 
+/* An artist card opens the artist: its name's button stretches over the whole card. */
+.top-card:has(.top-card-open) {
+  position: relative;
+}
+
+.top-card-open {
+  text-align: left;
+}
+
+.top-card-open::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 12px;
+}
+
+.top-card:has(.top-card-open) .pink-play {
+  position: relative;
+  z-index: 1;
+}
+
 .top-card-row {
   display: flex;
   align-items: flex-end;

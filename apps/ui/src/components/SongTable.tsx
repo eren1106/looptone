@@ -48,7 +48,6 @@ function onRow(e: MouseEvent<HTMLElement>): boolean {
   return target instanceof Element && e.currentTarget.contains(target) && !target.closest("button");
 }
 
-const touch = () => matchMedia("(pointer: coarse)").matches;
 export function SongTable(props: Props) {
   const { label, rows, nowPlaying, onPlay, onRemove, onMove, compact = false } = props;
   const query = props.query?.trim() ?? "";
@@ -130,7 +129,7 @@ export function SongTable(props: Props) {
           const active = nowPlaying?.id === track.id;
           const playing = isPlaying(nowPlaying, track.id);
           return (
-            // biome-ignore lint/a11y/useKeyWithClickEvents: a tap on the row is a touch shortcut for its Play button, which keys reach
+            // biome-ignore lint/a11y/useKeyWithClickEvents: a click on the row is a shortcut for its Play button, which keys reach
             <li
               key={track.id}
               className={`song-grid song-row${drag?.from === index ? " dragging" : ""}${dropLine(index)}`}
@@ -144,12 +143,8 @@ export function SongTable(props: Props) {
               onDragOver={(e) => onDragOver(e, index)}
               onDrop={onDrop}
               onDragEnd={() => setDrag(null)}
-              onDoubleClick={(e) => {
-                if (onRow(e)) onPlay(index);
-              }}
-              // A touch screen has no double tap to spare: one tap plays.
               onClick={(e) => {
-                if (onRow(e) && touch()) onPlay(index);
+                if (onRow(e)) onPlay(index);
               }}
             >
               <span className="song-num">
@@ -238,9 +233,7 @@ export function SongTable(props: Props) {
       )}
       {!compact && shown.length > 0 && (
         <p className="hint song-hint">
-          {movable
-            ? "Drag a row to reorder. Double-click a row to play it."
-            : "Double-click a row to play it."}
+          {movable ? "Drag a row to reorder. Click a row to play it." : "Click a row to play it."}
         </p>
       )}
       <span id={keysHint} className="sr-only">

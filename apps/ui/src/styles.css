@@ -1974,6 +1974,7 @@ p {
 .song-row {
   height: 56px;
   border-radius: 6px;
+  cursor: pointer;
   transition: background 0.12s;
 }
 

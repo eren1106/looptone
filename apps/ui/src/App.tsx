@@ -15,7 +15,7 @@ import { type CurrentSong, usePaused } from "./player/nowPlaying";
 import { RadioContext } from "./player/radio";
 import { usePlayer } from "./player/usePlayer";
 import { queries } from "./queries";
-import { type Navigation, NavigationContext, type Route } from "./route";
+import { type Navigation, NavigationContext, parseUrl, type Route, routeUrl } from "./route";
 import { AlbumScreen } from "./screens/Album";
 import { ArtistScreen } from "./screens/Artist";
 import { DownloadedScreen } from "./screens/Downloaded";
@@ -33,6 +33,17 @@ import { Welcome } from "./screens/Welcome";
 import { hasStarted, markStarted } from "./storage";
 
 const HOME: Route = { name: "home" };
+
+/** What the app keeps in each browser-history entry. */
+type Entry = { depth: number };
+
+const depthOf = (state: unknown): number => {
+  const depth = (state as Partial<Entry> | null)?.depth;
+  return typeof depth === "number" ? depth : 0;
+};
+
+/** The screen the address bar names; Home for a path that names none. */
+const screenInUrl = () => parseUrl(location) ?? { route: HOME, query: "" };
 
 export function App() {
   const [toast, notify, dismissToast] = useToast();
@@ -64,38 +75,83 @@ export function App() {
   }, [started, playingId]);
   const showWelcome = !started && !typed && !playingId;
 
-  /** Screens the user opened, newest last. The sidebar starts a new history; Back pops one. */
-  const [history, setHistory] = useState<Route[]>([HOME]);
-  const route = history.at(-1) ?? HOME;
+  /**
+   * The screen comes from the URL, and the browser's history is the app's: its Back and Forward
+   * move between screens. Each entry remembers its depth, the screens opened since the sidebar
+   * last started over, so the app's own Back shows only where it leads to one of them.
+   */
+  const [opened] = useState(screenInUrl);
+  const [route, setRoute] = useState(opened.route);
+  const [depth, setDepth] = useState(() => depthOf(window.history.state));
+  /** Kept here so that the search survives a visit to an artist or an album. */
+  const [query, setQuery] = useState(opened.query);
+  const queryNow = useRef(query);
+  queryNow.current = query;
   const main = useRef<HTMLElement>(null);
-  const go = useCallback((next: (history: Route[]) => Route[]) => {
-    setHistory(next);
+
+  const go = useCallback((to: Route, depth: number, query = queryNow.current) => {
+    window.history.pushState({ depth } satisfies Entry, "", routeUrl(to, query));
+    setRoute(to);
+    setDepth(depth);
     setLyricsOpen(false);
     main.current?.scrollTo(0, 0);
   }, []);
+  const back = useCallback(() => window.history.back(), []);
+  /** Start a new history from the sidebar or the phone dock: the app's Back hides. */
+  const startOver = useCallback((to: Route) => go(to, 0), [go]);
   const navigation = useMemo<Navigation>(
     () => ({
-      open: (to) => go((h) => [...h, to]),
-      replace: (to) => setHistory((h) => [...h.slice(0, -1), to]),
-      forget: (id) =>
-        go((h) => {
-          const kept = h.filter((r) => !(r.name === "playlist" && r.id === id));
-          return kept.length > 0 ? kept : [{ name: "library" }];
-        }),
+      open: (to) => go(to, depthOf(window.history.state) + 1),
+      replace: (to) => {
+        window.history.replaceState(window.history.state, "", routeUrl(to, queryNow.current));
+        setRoute(to);
+      },
+      forget: (id) => {
+        if (location.pathname !== routeUrl({ name: "playlist", id })) return;
+        if (depthOf(window.history.state) > 0) back();
+        else startOver({ name: "library" });
+      },
     }),
-    [go],
+    [go, back, startOver],
   );
   const navigate = navigation.open;
 
-  /** Kept here so that the search survives a visit to an artist or an album. */
-  const [query, setQuery] = useState("");
+  useEffect(() => {
+    // A path that names no screen shows Home, so its URL says so too.
+    window.history.replaceState(window.history.state, "", routeUrl(opened.route, opened.query));
+    const onPop = (e: PopStateEvent) => {
+      const shown = screenInUrl();
+      setRoute(shown.route);
+      setDepth(depthOf(e.state));
+      if (shown.route.name === "search") setQuery(shown.query);
+      setLyricsOpen(false);
+      main.current?.scrollTo(0, 0);
+    };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, [opened]);
+
+  // Typing in Search keeps its URL up to date, without an entry per key.
+  useEffect(() => {
+    if (route.name !== "search") return;
+    const url = routeUrl(route, query);
+    if (url !== location.pathname + location.search)
+      window.history.replaceState(window.history.state, "", url);
+  }, [route, query]);
+
   const [searchFocus, setSearchFocus] = useState<FocusRequest>({ selectAll: false });
-  const openSearch = useCallback((selectAll: boolean) => {
-    setHistory((h) => (h.at(-1)?.name === "search" ? h : [...h, { name: "search" }]));
-    setSearchFocus({ selectAll });
-    setLyricsOpen(false);
-    main.current?.scrollTo(0, 0);
-  }, []);
+  const openSearch = useCallback(
+    (selectAll: boolean) => {
+      if (location.pathname !== "/search")
+        go({ name: "search" }, depthOf(window.history.state) + 1);
+      else {
+        setLyricsOpen(false);
+        main.current?.scrollTo(0, 0);
+      }
+      setSearchFocus({ selectAll });
+    },
+    [go],
+  );
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== "k") return;
@@ -165,7 +221,9 @@ export function App() {
           />
         );
       case "taste":
-        return <TasteScreen notify={notify} onDone={() => go((h) => h.slice(0, -1))} />;
+        return (
+          <TasteScreen notify={notify} onDone={() => (depth > 0 ? back() : startOver(HOME))} />
+        );
       case "settings":
         return <SettingsScreen section={route.section} player={player} />;
       case "library":
@@ -206,7 +264,7 @@ export function App() {
           onType={(text) => {
             setTyped(true);
             setQuery(text);
-            go(() => [{ name: "search" }]);
+            go({ name: "search" }, 0, text);
             setSearchFocus({ selectAll: false });
           }}
         />
@@ -222,14 +280,10 @@ export function App() {
             <div className={showNowPlaying ? "shell np-open" : "shell"}>
               <div className="np-stage">
                 <div className="shell-body" inert={showNowPlaying}>
-                  <Sidebar route={route} onNavigate={(to) => go(() => [to])} />
+                  <Sidebar route={route} onNavigate={startOver} />
                   <main ref={main} className="main panel scroll">
-                    {history.length > 1 && (
-                      <button
-                        type="button"
-                        className="back-btn"
-                        onClick={() => go((h) => h.slice(0, -1))}
-                      >
+                    {depth > 0 && (
+                      <button type="button" className="back-btn" onClick={back}>
                         <BackIcon />
                         Back
                       </button>
@@ -244,7 +298,7 @@ export function App() {
                 <PhoneDock
                   player={player}
                   route={route}
-                  onNavigate={(to) => go(() => [to])}
+                  onNavigate={startOver}
                   onOpenNowPlaying={() => setLyricsOpen(true)}
                 />
               )}

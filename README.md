@@ -32,7 +32,6 @@
 <p align="center">
   <img src="docs/screenshots/lyrics-desktop.png" alt="Now Playing on desktop: the cover beside synced lyrics" width="49%" />
   <img src="docs/screenshots/playlist-desktop.png" alt="A playlist on desktop with a song playing" width="49%" />
-  <img src="docs/screenshots/search-desktop.png" alt="Search results on desktop: a top result, then songs" width="49%" />
 </p>
 
 <p align="center">

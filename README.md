@@ -32,14 +32,17 @@
 <p align="center">
   <img src="docs/screenshots/lyrics-desktop.png" alt="Now Playing on desktop: the cover beside synced lyrics" width="49%" />
   <img src="docs/screenshots/playlist-desktop.png" alt="A playlist on desktop with a song playing" width="49%" />
+  <img src="docs/screenshots/search-desktop.png" alt="Search results on desktop: a top result, then songs" width="49%" />
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/home-mobile.png" alt="Home on a phone-sized screen" width="30%" />
+  <img src="docs/screenshots/home-mobile.png" alt="Home on a phone-sized screen" width="23%" />
   &nbsp;
-  <img src="docs/screenshots/lyrics-mobile.png" alt="Synced lyrics on a phone-sized screen" width="30%" />
+  <img src="docs/screenshots/search-mobile.png" alt="Search results on a phone-sized screen" width="23%" />
   &nbsp;
-  <img src="docs/screenshots/playlist-mobile.png" alt="A playlist on a phone-sized screen with the mini player" width="30%" />
+  <img src="docs/screenshots/lyrics-mobile.png" alt="Synced lyrics on a phone-sized screen" width="23%" />
+  &nbsp;
+  <img src="docs/screenshots/playlist-mobile.png" alt="A playlist on a phone-sized screen with the mini player" width="23%" />
 </p>
 
 ## Run it

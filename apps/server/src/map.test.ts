@@ -38,6 +38,26 @@ test("a video takes its artists from authors and maps to music-video", () => {
   expect(track?.kind).toBe("music-video");
 });
 
+test("a singer with no artist page is read from the song's second line", () => {
+  const line = (...runs: string[]) => [{}, { title: { runs: runs.map((text) => ({ text })) } }];
+  const track = toTrack({
+    id: "kAw9xGI8vgk",
+    item_type: "song",
+    title: "Mock Song",
+    artists: [],
+    flex_columns: line("Mock Artist", " • ", "Mock Album", " • ", "3:05"),
+  });
+  expect(track?.artists).toEqual([{ id: "", name: "Mock Artist" }]);
+  // Unfiltered search lines start with the kind of result, which is no artist.
+  const labelled = toTrack({
+    id: "kAw9xGI8vgk",
+    item_type: "song",
+    title: "Mock Song",
+    flex_columns: line("Song", " • ", "Mock Artist", " • ", "3:05"),
+  });
+  expect(labelled?.artists).toEqual([{ id: "", name: "Mock Artist" }]);
+});
+
 test("missing fields come from the fallback, and a bad id gives null", () => {
   const track = toTrack(
     { id: "De6HUC8iR58", title: "Top Song" },

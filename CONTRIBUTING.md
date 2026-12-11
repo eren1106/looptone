@@ -45,7 +45,7 @@ how they fit together.
   ```
 
 - Add or update tests when you change how something behaves.
-- Use mock data in tests and screenshots ("Mock Artist", "Mock Song"), never real songs.
+- Use mock data in tests ("Mock Artist", "Mock Song"), never real songs.
 - For a UI change, check it at desktop and phone widths, and add screenshots of both to the pull
   request.
 - Keep each pull request to one change. Two unrelated fixes are easier to review as two pull

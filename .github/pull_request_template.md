@@ -8,11 +8,11 @@
 
 ## Screenshots
 
-<!-- For a UI change: before and after, at desktop and phone widths. Mock data only. -->
+<!-- For a UI change: before and after, at desktop and phone widths. -->
 
 ## Checklist
 
 - [ ] `bun lint`, `bun typecheck` and `bun run test` pass
 - [ ] Tests added or updated for changed behaviour
-- [ ] Only mock data in tests and screenshots
+- [ ] Only mock data in tests
 - [ ] One change in this pull request

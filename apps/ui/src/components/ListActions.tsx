@@ -5,13 +5,19 @@ import type { Player } from "../player/usePlayer";
 import { ShuffleIcon } from "./Icons";
 import { PlayButton } from "./PlayButton";
 
-type Props = { player: Player; tracks: readonly Track[]; name: string };
+type Props = {
+  player: Player;
+  tracks: readonly Track[];
+  name: string;
+  /** The list starts over after its last song, as a playlist does. */
+  loop?: boolean;
+};
 
 /**
  * A list's pink play button. While the queue holds this list it pauses and resumes; otherwise it
  * plays the list from the top.
  */
-export function ListPlayButton({ player, tracks, name }: Props) {
+export function ListPlayButton({ player, tracks, name, loop = false }: Props) {
   const paused = usePaused(player.audio);
   const { queue, suggested } = player.state;
   const queued = isQueued(
@@ -25,14 +31,14 @@ export function ListPlayButton({ player, tracks, name }: Props) {
       playing={playing}
       disabled={tracks.length === 0}
       onClick={() =>
-        queued ? player.togglePlay() : player.dispatch({ type: "playNow", tracks, start: 0 })
+        queued ? player.togglePlay() : player.dispatch({ type: "playNow", tracks, start: 0, loop })
       }
     />
   );
 }
 
 /** Turn shuffle on and play the list from a random song. */
-export function ShufflePlayButton({ player, tracks, name }: Props) {
+export function ShufflePlayButton({ player, tracks, name, loop = false }: Props) {
   return (
     <button
       type="button"
@@ -46,6 +52,7 @@ export function ShufflePlayButton({ player, tracks, name }: Props) {
           type: "playNow",
           tracks,
           start: Math.floor(Math.random() * tracks.length),
+          loop,
         });
       }}
     >

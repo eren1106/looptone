@@ -82,7 +82,8 @@ function PlaylistView({ playlist, fresh, player, nowPlaying }: ViewProps) {
   const count = tracks.length;
   const length = formatLength(tracks.reduce((sum, t) => sum + t.durationMs, 0));
   const meta = [songCount(count), length].filter(Boolean).join(" · ");
-  const play = (start: number) => player.play(tracks, start);
+  // A playlist plays round and round, never into autoplay suggestions.
+  const play = (start: number) => player.play(tracks, start, true);
 
   const finishRename = (save: boolean, draft: string, refocus: boolean) => {
     if (save) library.renamePlaylist(id, draft);
@@ -116,7 +117,7 @@ function PlaylistView({ playlist, fresh, player, nowPlaying }: ViewProps) {
           </div>
         </header>
         <div className="list-actions">
-          <ListPlayButton player={player} tracks={tracks} name={name} />
+          <ListPlayButton player={player} tracks={tracks} name={name} loop />
           {count > 0 && (
             <button
               type="button"
@@ -162,8 +163,8 @@ function PlaylistView({ playlist, fresh, player, nowPlaying }: ViewProps) {
       </header>
 
       <div className="list-actions">
-        <ListPlayButton player={player} tracks={tracks} name={name} />
-        <ShufflePlayButton player={player} tracks={tracks} name={name} />
+        <ListPlayButton player={player} tracks={tracks} name={name} loop />
+        <ShufflePlayButton player={player} tracks={tracks} name={name} loop />
         <ListDownloadButton tracks={tracks} name={name} />
         <Menu
           label={`More options for ${name}`}

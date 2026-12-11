@@ -45,6 +45,11 @@ describe("playing", () => {
     expect(s.cue.kind).toBe("stop");
   });
 
+  test("a list played to loop starts over after its last song", () => {
+    const s = run({ type: "playNow", tracks: [a, b], start: 1, loop: true }, { type: "ended" });
+    expect(started(s)).toBe("a");
+  });
+
   test("every start is a new cue, so restarting the same song plays it again", () => {
     const first = run({ type: "playNow", tracks: [a], start: 0 });
     const again = playerReducer(first, { type: "previous", positionMs: 10_000 });

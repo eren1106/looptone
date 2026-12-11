@@ -12,6 +12,8 @@ export type Queue = {
   readonly shuffle: boolean;
   readonly repeat: Repeat;
   readonly autoplay: boolean;
+  /** The list loops by itself, as a playlist does, whatever `repeat` says. Set per list played. */
+  readonly loop: boolean;
 };
 
 /** What the player must do after a step. */
@@ -29,6 +31,7 @@ export const emptyQueue: Queue = {
   shuffle: false,
   repeat: "off",
   autoplay: true,
+  loop: false,
 };
 
 export function current(q: Queue): Track | null {
@@ -36,19 +39,23 @@ export function current(q: Queue): Track | null {
   return item === undefined ? null : (q.items[item] ?? null);
 }
 
-/** Replace the queue with `tracks` and start at `start`. Keeps the shuffle, repeat and autoplay settings. */
+/**
+ * Replace the queue with `tracks` and start at `start`. Keeps the shuffle, repeat and autoplay
+ * settings. The new list does not loop until `setLoop` says so.
+ */
 export function playNow(
   q: Queue,
   tracks: readonly Track[],
   start = 0,
   random: Random = Math.random,
 ): Queue {
-  if (tracks.length === 0) return { ...q, items: [], order: [], position: -1 };
+  if (tracks.length === 0) return { ...q, items: [], order: [], position: -1, loop: false };
   const first = clamp(start, 0, tracks.length - 1);
   const identity = tracks.map((_, i) => i);
-  if (!q.shuffle) return { ...q, items: tracks, order: identity, position: first };
+  if (!q.shuffle) return { ...q, items: tracks, order: identity, position: first, loop: false };
   return {
     ...q,
+    loop: false,
     items: tracks,
     order: [first, ...shuffled(without(identity, first), random)],
     position: 0,
@@ -81,7 +88,7 @@ export function next(q: Queue): Step {
   if (q.position === -1) return { queue: q, play: "stop" };
   if (q.position < q.order.length - 1)
     return { queue: { ...q, position: q.position + 1 }, play: "track" };
-  if (q.repeat === "off") return { queue: q, play: "stop" };
+  if (!wraps(q)) return { queue: q, play: "stop" };
   return { queue: { ...q, position: 0 }, play: "track" };
 }
 
@@ -96,7 +103,7 @@ export function previous(q: Queue, positionMs: number): Step {
   if (q.position === -1) return { queue: q, play: "stop" };
   if (positionMs > RESTART_AFTER_MS) return { queue: q, play: "restart" };
   if (q.position > 0) return { queue: { ...q, position: q.position - 1 }, play: "track" };
-  if (q.repeat === "all") return { queue: { ...q, position: q.order.length - 1 }, play: "track" };
+  if (wraps(q)) return { queue: { ...q, position: q.order.length - 1 }, play: "track" };
   return { queue: q, play: "restart" };
 }
 
@@ -128,6 +135,10 @@ export function setShuffle(q: Queue, on: boolean, random: Random = Math.random):
 
 export function setRepeat(q: Queue, repeat: Repeat): Queue {
   return { ...q, repeat };
+}
+
+export function setLoop(q: Queue, loop: boolean): Queue {
+  return { ...q, loop };
 }
 
 export function setAutoplay(q: Queue, autoplay: boolean): Queue {
@@ -173,7 +184,7 @@ export function upcoming(q: Queue, n: number): Track[] {
   for (let step = 1; step <= n; step++) {
     let index = q.position + step;
     if (index >= q.order.length) {
-      if (q.repeat === "off") break;
+      if (!wraps(q)) break;
       index -= q.order.length;
       if (index === q.position) break;
     }
@@ -185,7 +196,7 @@ export function upcoming(q: Queue, n: number): Track[] {
 
 /** True when autoplay must add tracks from "up next" so that playback does not stop. */
 export function needsAutoplay(q: Queue, keepAhead = 2): boolean {
-  if (!q.autoplay || q.repeat !== "off" || q.position === -1) return false;
+  if (!q.autoplay || wraps(q) || q.position === -1) return false;
   return q.order.length - 1 - q.position < keepAhead;
 }
 
@@ -198,6 +209,11 @@ export function appendAutoplay(q: Queue, suggestions: readonly Track[]): Queue {
     return true;
   });
   return append(q, fresh);
+}
+
+/** After the last track, the queue starts over. */
+function wraps(q: Queue): boolean {
+  return q.repeat === "all" || q.loop;
 }
 
 function shuffled(values: readonly number[], random: Random): number[] {

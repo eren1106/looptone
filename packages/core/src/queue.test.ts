@@ -15,6 +15,7 @@ import {
   type Queue,
   remove,
   replaceCurrent,
+  setLoop,
   setRepeat,
   setShuffle,
   upcoming,
@@ -81,6 +82,20 @@ describe("playing", () => {
     const q = playNow(emptyQueue, [a, b]);
     expect(previous(q, 0).play).toBe("restart");
     expect(current(previous(setRepeat(q, "all"), 0).queue)).toBe(b);
+  });
+
+  test("a looping list starts over at both ends, even with repeat off", () => {
+    const q = setLoop(playNow(emptyQueue, [a, b, c], 2), true);
+    expect(current(ended(q).queue)).toBe(a);
+    expect(current(previous(jumpTo(q, 0).queue, 0).queue)).toBe(c);
+    expect(titles(upcoming(q, 2))).toEqual(["a", "b"]);
+    expect(needsAutoplay(q)).toBe(false);
+  });
+
+  test("the next list played does not loop", () => {
+    const q = playNow(setLoop(playNow(emptyQueue, [a, b]), true), [c, d], 1);
+    expect(q.loop).toBe(false);
+    expect(next(q).play).toBe("stop");
   });
 
   test("jumpTo plays the chosen queue entry", () => {

@@ -16,6 +16,7 @@ import {
   type Step,
   type Suggestion,
   setAutoplay,
+  setLoop,
   setRepeat,
   setShuffle,
   type Track,
@@ -51,7 +52,8 @@ export type PlayerState = {
 export const MAX_FAILURES = 3;
 
 export type PlayerAction =
-  | { type: "playNow"; tracks: readonly Track[]; start: number; fromMs?: number }
+  /** `loop`: the list starts over after its last song, as a playlist does. */
+  | { type: "playNow"; tracks: readonly Track[]; start: number; fromMs?: number; loop?: boolean }
   | { type: "append"; tracks: readonly Track[] }
   | { type: "next" }
   | { type: "previous"; positionMs: number }
@@ -81,7 +83,8 @@ export function playerReducer(s: PlayerState, a: PlayerAction): PlayerState {
   switch (a.type) {
     case "playNow": {
       const fresh = { ...s, suggested: new Map<Track, string>(), failures: 0 };
-      return start(withQueue(fresh, playNow(s.queue, a.tracks, a.start)), a.fromMs ?? 0);
+      const queue = setLoop(playNow(s.queue, a.tracks, a.start), a.loop ?? false);
+      return start(withQueue(fresh, queue), a.fromMs ?? 0);
     }
     case "append": {
       const added = withQueue(s, append(s.queue, a.tracks));

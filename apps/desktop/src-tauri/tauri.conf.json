@@ -26,6 +26,9 @@
   "bundle": {
     "active": true,
     "targets": ["nsis"],
+    "macOS": {
+      "signingIdentity": "-"
+    },
     "externalBin": ["binaries/looptone-server"],
     "resources": {
       "../../ui/dist/": "ui/"

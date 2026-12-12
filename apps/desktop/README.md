@@ -25,6 +25,13 @@ arguments go to the CLI, for example `bun desktop:build --no-bundle` or
 - The installer: `src-tauri/target/release/bundle/nsis/`. The first bundled
   build downloads NSIS into Tauri's cache.
 
+A Mac build needs a Mac. Pushing a tag like `v0.2.0` makes GitHub Actions
+(`.github/workflows/release.yml`) build the Windows installer and an Apple
+Silicon `.dmg`, both with yt-dlp and deno inside, and attach them to a draft
+release. "Run workflow" on the Actions tab builds the same files without a
+release, as downloads on the run's page. The Mac app is ad-hoc signed, not notarized, so macOS asks once
+before it opens (System Settings → Privacy & Security → Open Anyway).
+
 For UI work, `bun run --filter @looptone/ui dev` in a browser is faster: the
 desktop app shows the UI build, not Vite.
 

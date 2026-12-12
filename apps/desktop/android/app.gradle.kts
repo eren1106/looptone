@@ -28,7 +28,12 @@ android {
             }
         }
     }
-    System.getenv("NDK_HOME")?.let { ndkPath = it }
+    // Gradle wants the NDK's version as well as its folder, and the two must agree.
+    System.getenv("NDK_HOME")?.let { home ->
+        ndkPath = home
+        java.util.Properties().apply { file("$home/source.properties").reader().use { load(it) } }
+            .getProperty("Pkg.Revision")?.let { ndkVersion = it }
+    }
 
     // youtubedl-android runs Python and QuickJS as programs from the native library folder, so the
     // libraries must be unpacked on install.

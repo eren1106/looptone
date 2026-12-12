@@ -61,7 +61,7 @@ jobs:
           if ! bun run android:build ${{ steps.sign.outputs.flags }} 2>&1 | tee "$RUNNER_TEMP/build.log"; then
             grep -nE "error|Error|FAILED|What went wrong" "$RUNNER_TEMP/build.log" | tail -n 40 > "$RUNNER_TEMP/errors.txt" || true
             tail -n 60 "$RUNNER_TEMP/build.log" >> "$RUNNER_TEMP/errors.txt"
-            note=$(sed -e 's/%/%25/g' -e 's/\r//g' "$RUNNER_TEMP/errors.txt" | cut -c1-300 | awk '{printf "%s%%0A", $0}')
+            note=$(sed -e 's/%/%25/g' -e 's/\r//g' "$RUNNER_TEMP/errors.txt" | cut -c1-1000 | awk '{printf "%s%%0A", $0}')
             echo "::error title=Android build failed::$note"
             exit 1
           fi

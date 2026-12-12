@@ -1,7 +1,7 @@
 // Lyrics from LRCLIB (https://lrclib.net), cached in the `lyrics` table. A found answer is kept for
 // good, so a downloaded song's lyrics work offline. A miss is asked again at most once a day:
 // LRCLIB may fetch a missing song later.
-import type { Database } from "bun:sqlite";
+
 import {
   type LrclibRecord,
   type Lyrics,
@@ -15,6 +15,7 @@ import {
 import { Hono } from "hono";
 import type { Catalog } from "./catalog";
 import type { Library } from "./library";
+import type { Database } from "./sqlite";
 
 export const LRCLIB_URL = "https://lrclib.net/api/get";
 export const LRCLIB_SEARCH_URL = "https://lrclib.net/api/search";

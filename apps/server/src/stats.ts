@@ -1,7 +1,7 @@
 // The Stats page, read from the plays and feedback tables. Days and hours are the computer's local
 // time, worked out here and not in SQL: SQLite's 'localtime' can follow a different zone than
 // JavaScript's (bun test runs JavaScript in UTC), and the ranges' bounds come from JavaScript.
-import type { Database } from "bun:sqlite";
+
 import {
   type ArtistSummary,
   type DayStats,
@@ -18,6 +18,7 @@ import {
 } from "@looptone/core";
 import { Hono } from "hono";
 import type { Library } from "./library";
+import type { Database } from "./sqlite";
 
 const DAY = 86_400_000;
 const TOP = 10;

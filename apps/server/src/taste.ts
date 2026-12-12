@@ -1,6 +1,6 @@
 // What the owner picked on first launch: the languages they listen to and artists they like. The
 // languages point Home's charts at regions; the artists count in recommendations from day one.
-import type { Database } from "bun:sqlite";
+
 import {
   type ArtistSummary,
   type Charts,
@@ -11,6 +11,7 @@ import {
 } from "@looptone/core";
 import { Hono } from "hono";
 import type { Catalog } from "./catalog";
+import type { Database } from "./sqlite";
 
 const SETTING = "taste";
 const SUGGESTED_ARTISTS = 24;

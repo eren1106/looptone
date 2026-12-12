@@ -1,6 +1,6 @@
 // Suggestions and radios. The owner's signals come from the plays and feedback tables, candidates
 // from YouTube Music, and core ranks them.
-import type { Database } from "bun:sqlite";
+
 import {
   buildTaste,
   type Candidate,
@@ -20,6 +20,7 @@ import {
 import { Hono } from "hono";
 import type { Catalog } from "./catalog";
 import type { Library } from "./library";
+import type { Database } from "./sqlite";
 
 const SUGGESTIONS = 20;
 const RADIO_SIZE = 25;

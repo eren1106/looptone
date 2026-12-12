@@ -1,7 +1,7 @@
 // Songs in the user's own music folders. A scan walks each folder, reads the tags of every audio
 // file with music-metadata, and keeps the database in step with the folders: new files are added,
 // changed files are read again, and files that are gone are dropped.
-import type { Database } from "bun:sqlite";
+
 import { createHash } from "node:crypto";
 import { readdir, stat } from "node:fs/promises";
 import { basename, extname, join, resolve } from "node:path";
@@ -17,6 +17,7 @@ import {
 import { type IAudioMetadata, parseFile } from "music-metadata";
 import { transaction } from "./db";
 import type { Library } from "./library";
+import type { Database } from "./sqlite";
 
 /** The audio files a scan picks up. */
 export const AUDIO_EXTENSIONS: ReadonlySet<string> = new Set([

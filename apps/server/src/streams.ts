@@ -1,3 +1,4 @@
+import { spawn } from "node:child_process";
 import type { StreamUrl, VideoId } from "@looptone/core";
 import type { Innertube } from "youtubei.js";
 
@@ -23,14 +24,19 @@ export function runYtDlp(args: string[], options: YtDlpOptions = {}): Promise<Yt
 /** runYtDlp without its --no-update, for the one call that updates yt-dlp. */
 export async function execYtDlp(args: string[], options: YtDlpOptions = {}): Promise<YtDlpResult> {
   const bin = process.env.LOOPTONE_YTDLP ?? "yt-dlp";
-  const proc = Bun.spawn([bin, ...args], { stdout: "pipe", stderr: "pipe" });
+  const proc = spawn(bin, args, { stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
   const stop = () => proc.kill();
   options.signal?.addEventListener("abort", stop, { once: true });
   try {
+    // "error" comes when yt-dlp could not start at all, such as when it is not installed.
+    const exited = new Promise<number>((resolve, reject) => {
+      proc.once("error", reject);
+      proc.once("close", (code) => resolve(code ?? 1));
+    });
     const [out, err, code] = await Promise.all([
       readLines(proc.stdout, options.onLine),
-      new Response(proc.stderr).text(),
-      proc.exited,
+      readLines(proc.stderr),
+      exited,
     ]);
     return { out, err, code };
   } finally {
@@ -39,22 +45,23 @@ export async function execYtDlp(args: string[], options: YtDlpOptions = {}): Pro
 }
 
 /** All the text of `stream`, handing each line to `onLine` as soon as it ends. */
-export async function readLines(
-  stream: ReadableStream<Uint8Array>,
+async function readLines(
+  stream: AsyncIterable<Uint8Array>,
   onLine?: (line: string) => void,
 ): Promise<string> {
-  if (!onLine) return new Response(stream).text();
   const decoder = new TextDecoder();
   let all = "";
   let rest = "";
   for await (const chunk of stream) {
     const text = decoder.decode(chunk, { stream: true });
     all += text;
+    if (!onLine) continue;
     const lines = (rest + text).split(/\r?\n|\r/);
     rest = lines.pop() ?? "";
     for (const line of lines) onLine(line);
   }
-  if (rest) onLine(rest);
+  all += decoder.decode();
+  if (onLine && rest) onLine(rest);
   return all;
 }
 

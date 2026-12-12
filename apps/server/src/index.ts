@@ -1,4 +1,5 @@
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 // The app's one version number lives in the desktop app's config. It is read at build time, so the
 // compiled server carries it too.
 import desktop from "../../desktop/src-tauri/tauri.conf.json" with { type: "json" };
@@ -60,10 +61,22 @@ app.route(
   ),
 );
 // The UI build. Run `bun run --filter @looptone/ui build` first; in development Vite serves the UI.
-const uiDir = process.env.LOOPTONE_UI_DIR ?? join(import.meta.dir, "../../ui/dist");
+const uiDir =
+  process.env.LOOPTONE_UI_DIR ?? fileURLToPath(new URL("../../ui/dist", import.meta.url));
 serveUi(app, uiDir);
 
-// Local only: the server never listens on other network interfaces.
-const server = Bun.serve({ hostname: "127.0.0.1", port, fetch: app.fetch, idleTimeout: 0 });
-console.log(`Looptone server on http://${server.hostname}:${server.port}`);
+// Local only: the server never listens on other network interfaces. Never time a connection out:
+// a stream stays open as long as a song plays. Bun on desktop; Node in the Android app.
+const hostname = "127.0.0.1";
+if (process.versions.bun) {
+  Bun.serve({ hostname, port, fetch: app.fetch, idleTimeout: 0 });
+} else {
+  const { serve } = await import("@hono/node-server");
+  await new Promise<void>((resolve) =>
+    serve({ hostname, port, fetch: app.fetch, serverOptions: { requestTimeout: 0 } }, () =>
+      resolve(),
+    ),
+  );
+}
+console.log(`Looptone server on http://${hostname}:${port}`);
 console.log(`Library: ${databasePath}`);

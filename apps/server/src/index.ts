@@ -37,6 +37,7 @@ const app = createApp({
   library,
   downloads,
   local,
+  token: process.env.LOOPTONE_TOKEN,
 });
 app.route("/api", lyricsRoutes(lyrics));
 const karaoke = createKaraoke({ dir: join(dataDir(), "karaoke") });

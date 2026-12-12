@@ -21,10 +21,25 @@ export function runYtDlp(args: string[], options: YtDlpOptions = {}): Promise<Yt
   return execYtDlp(["--no-update", ...args], options);
 }
 
+/**
+ * The program to start for yt-dlp and its arguments: LOOPTONE_YTDLP, else the yt-dlp on the PATH.
+ * LOOPTONE_YTDLP_PREFIX, a JSON list, goes before `args`. The Android app needs it: there yt-dlp
+ * is a script that the bundled Python runs, with the bundled QuickJS as its JavaScript engine.
+ */
+export function ytDlpCommand(
+  args: string[],
+  env: Record<string, string | undefined> = process.env,
+): [string, string[]] {
+  const prefix: unknown = env.LOOPTONE_YTDLP_PREFIX ? JSON.parse(env.LOOPTONE_YTDLP_PREFIX) : [];
+  if (!Array.isArray(prefix) || !prefix.every((a) => typeof a === "string"))
+    throw new Error("LOOPTONE_YTDLP_PREFIX must be a JSON list of strings");
+  return [env.LOOPTONE_YTDLP ?? "yt-dlp", [...prefix, ...args]];
+}
+
 /** runYtDlp without its --no-update, for the one call that updates yt-dlp. */
 export async function execYtDlp(args: string[], options: YtDlpOptions = {}): Promise<YtDlpResult> {
-  const bin = process.env.LOOPTONE_YTDLP ?? "yt-dlp";
-  const proc = spawn(bin, args, { stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
+  const [bin, all] = ytDlpCommand(args);
+  const proc = spawn(bin, all, { stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
   const stop = () => proc.kill();
   options.signal?.addEventListener("abort", stop, { once: true });
   try {

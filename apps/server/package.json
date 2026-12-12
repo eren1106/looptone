@@ -7,6 +7,7 @@
     "dev": "cd ../.. && bun --watch apps/server/src/index.ts",
     "compile": "bun build --compile --minify src/index.ts --outfile dist/looptone-server",
     "build:node": "bun build --target=node --minify src/index.ts --outfile dist/node/server.mjs",
+    "smoke:node": "bun run scripts/node-smoke.ts",
     "typecheck": "tsc --noEmit -p ."
   },
   "dependencies": {

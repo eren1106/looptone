@@ -1,23 +1,19 @@
 import { useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
+import { inDesktopApp } from "../platform";
 import { obey, usePlayback } from "../player/playback";
 import type { Notify, Player } from "../player/usePlayer";
 import { MiniPlayer } from "./MiniPlayer";
 
-// Neither is in TypeScript's DOM types yet.
+// Not in TypeScript's DOM types yet.
 declare global {
   interface Window {
-    /** Present inside the Looptone desktop app. */
-    __TAURI_INTERNALS__?: { invoke: (command: string, args?: object) => Promise<unknown> };
     /** Chromium's Document Picture-in-Picture: a small always-on-top window the page draws into. */
     documentPictureInPicture?: {
       requestWindow: (options?: { width?: number; height?: number }) => Promise<Window>;
     };
   }
 }
-
-/** Inside the desktop app, the mini player is a window of its own that the app opens. */
-export const inDesktopApp = "__TAURI_INTERNALS__" in window;
 
 /** What the player bar's mini player button needs. */
 export type MiniPlayerControl = {
@@ -42,7 +38,7 @@ export function useMiniPlayer(notify: Notify): {
   useEffect(() => () => pip?.close(), [pip]);
 
   const toggle = useCallback(() => {
-    if (window.__TAURI_INTERNALS__) {
+    if (inDesktopApp && window.__TAURI_INTERNALS__) {
       window.__TAURI_INTERNALS__
         .invoke("open_mini_player")
         .catch(() => notify("Couldn't open the mini player.", "error"));

@@ -11,6 +11,10 @@ android {
     sourceSets["main"].assets.srcDir(looptone.resolve("build/assets"))
     // nodejs-mobile's libnode.so, one folder per ABI.
     sourceSets["main"].jniLibs.srcDir(looptone.resolve("build/libnode/bin"))
+    // PlaybackService and its permissions. The main manifest is Tauri's, so ours comes in through
+    // the build types, whose manifests Android merges into it.
+    for (type in listOf("debug", "release"))
+        sourceSets[type].manifest.srcFile(looptone.resolve("src/main/AndroidManifest.xml"))
 
     // liblooptone_node.so, which starts Node.
     externalNativeBuild {
@@ -52,4 +56,6 @@ android {
 dependencies {
     // Python, yt-dlp and QuickJS for Android.
     implementation("io.github.junkfood02.youtubedl-android:library:0.18.1")
+    // The media notification and lock screen controls (PlaybackService).
+    implementation("androidx.media:media:1.7.0")
 }

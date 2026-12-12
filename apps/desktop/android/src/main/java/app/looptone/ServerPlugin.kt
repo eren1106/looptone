@@ -2,6 +2,7 @@
 package app.looptone
 
 import android.app.Activity
+import android.webkit.WebView
 import app.tauri.annotation.Command
 import app.tauri.annotation.InvokeArg
 import app.tauri.annotation.TauriPlugin
@@ -16,6 +17,12 @@ class StartArgs {
 
 @TauriPlugin
 class ServerPlugin(private val activity: Activity) : Plugin(activity) {
+    /** The webview exists, before its first page: let the pages reach the media controls. */
+    override fun load(webView: WebView) {
+        super.load(webView)
+        MediaBridge.attach(webView)
+    }
+
     /** Start the server; answers with its secret key and the path of its log. */
     @Command
     fun startServer(invoke: Invoke) {

@@ -1,0 +1,61 @@
+# Build the Android app's APK (apps/desktop/android, scripts/tauri.ts android). Runs on every push
+# to the android branch, from "Run workflow" on the Actions tab, and from release.yml on tags.
+# Download the APK from the run's page.
+#
+# With the ANDROID_KEYSTORE_BASE64 and ANDROID_KEYSTORE_PASSWORD secrets set, it builds a release
+# signed with that key, so each new APK installs over the last one and keeps its library. Without
+# them it builds a debug APK, signed with a new key every run: uninstall the old app first.
+name: android
+on:
+  push:
+    branches: [android]
+  workflow_dispatch:
+  workflow_call:
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/desktop/src-tauri -> target
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+      - uses: actions/cache@v4
+        with:
+          path: apps/desktop/android/build/nodejs-mobile.zip
+          key: nodejs-mobile-v22.24.0-android
+      - run: bun install --frozen-lockfile
+      # The runner comes with the Android SDK and several NDKs.
+      - name: Use the newest NDK
+        run: |
+          echo "NDK_HOME=$ANDROID_NDK_LATEST_HOME" >> "$GITHUB_ENV"
+          echo "Android SDK: $ANDROID_HOME, NDK: $ANDROID_NDK_LATEST_HOME"
+      - name: Signing key
+        id: sign
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/looptone.p12"
+            echo "LOOPTONE_KEYSTORE=$RUNNER_TEMP/looptone.p12" >> "$GITHUB_ENV"
+            echo "LOOPTONE_KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
+            echo "flags=" >> "$GITHUB_OUTPUT"
+          else
+            echo "No signing key in the secrets: building a debug APK."
+            echo "flags=--debug" >> "$GITHUB_OUTPUT"
+          fi
+      - run: bun run android:build ${{ steps.sign.outputs.flags }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: looptone-android
+          path: apps/desktop/src-tauri/gen/android/app/build/outputs/apk/**/*.apk
+          if-no-files-found: error

@@ -14,7 +14,8 @@
     "typecheck": "bun run --filter '*' typecheck",
     "test": "bun test packages apps",
     "desktop:dev": "bun run --cwd apps/desktop dev",
-    "desktop:build": "bun run --cwd apps/desktop build"
+    "desktop:build": "bun run --cwd apps/desktop build",
+    "android:build": "bun run --cwd apps/desktop android"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.10",

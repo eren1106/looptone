@@ -12,3 +12,6 @@ apps/desktop/src-tauri/binaries/
 # Android test apps: Gradle build output
 spikes/android/**/build/
 spikes/android/**/.gradle/
+# Android app: the server and UI builds, nodejs-mobile and the Gradle output made by scripts/tauri.ts
+apps/desktop/android/build/
+apps/desktop/android/.cxx/

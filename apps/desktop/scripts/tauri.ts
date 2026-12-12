@@ -1,13 +1,30 @@
-// Build what the desktop app ships, then run the Tauri CLI: `bun run scripts/tauri.ts dev|build`.
-// The server exe and the UI build are rebuilt every time. yt-dlp and deno are optional: placed in
-// src-tauri/binaries/ (see README.md) they ship next to the app; without them the server uses the
-// ones on the PATH.
-import { copyFileSync, existsSync, mkdirSync } from "node:fs";
+// Build what the app ships, then run the Tauri CLI.
+//
+// Desktop: `bun run scripts/tauri.ts dev|build`. The server exe and the UI build are rebuilt every
+// time. yt-dlp and deno are optional: placed in src-tauri/binaries/ (see README.md) they ship next
+// to the app; without them the server uses the ones on the PATH.
+//
+// Android: `bun run scripts/tauri.ts android [tauri android build args]`. Builds the server for
+// Node and the UI, fetches nodejs-mobile, makes src-tauri/gen/android, adds Looptone's part
+// (android/app.gradle.kts) and builds an APK for arm64 phones. Needs the Android SDK, NDK and a
+// JDK (README.md).
+import {
+  appendFileSync,
+  copyFileSync,
+  cpSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  statSync,
+} from "node:fs";
 import { join } from "node:path";
 
 const [mode, ...tauriArgs] = process.argv.slice(2);
-if (mode !== "dev" && mode !== "build") {
-  console.error("usage: bun run scripts/tauri.ts dev|build [tauri args]");
+if (mode !== "dev" && mode !== "build" && mode !== "android") {
+  console.error("usage: bun run scripts/tauri.ts dev|build|android [tauri args]");
   process.exit(1);
 }
 
@@ -15,31 +32,142 @@ const desktopDir = join(import.meta.dir, "..");
 const root = join(desktopDir, "../..");
 const binaries = join(desktopDir, "src-tauri/binaries");
 const exe = process.platform === "win32" ? ".exe" : "";
+// `bun x tauri` loses the quotes around arguments on Windows, so run the CLI's script directly.
+const tauri = Bun.resolveSync("@tauri-apps/cli/tauri.js", desktopDir);
 
 function run(cmd: string[], cwd = root): void {
   const { exitCode } = Bun.spawnSync(cmd, { cwd, stdio: ["inherit", "inherit", "inherit"] });
   if (exitCode !== 0) process.exit(exitCode);
 }
 
-// Tauri finds a sidecar by its name plus the target triple, e.g. deno-x86_64-pc-windows-msvc.exe.
-const triple = Bun.spawnSync(["rustc", "--print", "host-tuple"]).stdout.toString().trim();
-if (!triple) throw new Error("rustc --print host-tuple printed nothing; is Rust 1.84+ installed?");
+function buildDesktop(mode: "dev" | "build"): void {
+  // Tauri finds a sidecar by its name plus the target triple, e.g. deno-x86_64-pc-windows-msvc.exe.
+  const triple = Bun.spawnSync(["rustc", "--print", "host-tuple"]).stdout.toString().trim();
+  if (!triple)
+    throw new Error("rustc --print host-tuple printed nothing; is Rust 1.84+ installed?");
 
-run(["bun", "run", "--filter", "@looptone/server", "compile"]);
-run(["bun", "run", "--filter", "@looptone/ui", "build"]);
-mkdirSync(binaries, { recursive: true });
-copyFileSync(
-  join(root, "apps/server/dist", `looptone-server${exe}`),
-  join(binaries, `looptone-server-${triple}${exe}`),
-);
+  run(["bun", "run", "--filter", "@looptone/server", "compile"]);
+  run(["bun", "run", "--filter", "@looptone/ui", "build"]);
+  mkdirSync(binaries, { recursive: true });
+  copyFileSync(
+    join(root, "apps/server/dist", `looptone-server${exe}`),
+    join(binaries, `looptone-server-${triple}${exe}`),
+  );
 
-const externalBin: string[] = [];
-for (const name of ["looptone-server", "yt-dlp", "deno"]) {
-  if (existsSync(join(binaries, `${name}-${triple}${exe}`))) externalBin.push(`binaries/${name}`);
-  else console.log(`${name}-${triple}${exe} is not in src-tauri/binaries: the app uses the PATH`);
+  const externalBin: string[] = [];
+  for (const name of ["looptone-server", "yt-dlp", "deno"]) {
+    if (existsSync(join(binaries, `${name}-${triple}${exe}`))) externalBin.push(`binaries/${name}`);
+    else console.log(`${name}-${triple}${exe} is not in src-tauri/binaries: the app uses the PATH`);
+  }
+
+  const config = JSON.stringify({ bundle: { externalBin } });
+  run(["bun", tauri, mode, "--config", config, ...tauriArgs], desktopDir);
 }
 
-// `bun x tauri` loses the quotes around arguments on Windows, so run the CLI's script directly.
-const tauri = Bun.resolveSync("@tauri-apps/cli/tauri.js", desktopDir);
-const config = JSON.stringify({ bundle: { externalBin } });
-run(["bun", tauri, mode, "--config", config, ...tauriArgs], desktopDir);
+/**
+ * nodejs-mobile, Node for phones. The official project stopped at Node 18; this fork builds Node
+ * 22, which the server needs (node:sqlite, music-metadata). Pinned to one release and checked
+ * against its checksum: never whatever is newest.
+ */
+const NODEJS_MOBILE = {
+  url: "https://github.com/RockinChaos/nodejs-mobile/releases/download/v22.24.0/nodejs-mobile-v22.24.0-android.zip",
+  sha256: "135a73618a6ed1eb27d96aa5973796870e9755f5d2bb07e54f4c6f837a7b643f",
+};
+
+function buildAndroid(): void {
+  const android = join(desktopDir, "android");
+  const build = join(android, "build");
+
+  // The server and the UI, as assets that NodeServer.kt unpacks on the phone.
+  run(["bun", "run", "--filter", "@looptone/server", "build:node"]);
+  run(["bun", "run", "--filter", "@looptone/ui", "build"]);
+  const assets = join(build, "assets/looptone");
+  rmSync(assets, { recursive: true, force: true });
+  mkdirSync(assets, { recursive: true });
+  copyFileSync(join(root, "apps/server/dist/node/server.mjs"), join(assets, "server.mjs"));
+  cpSync(join(root, "apps/ui/dist"), join(assets, "ui"), { recursive: true });
+
+  fetchNodejsMobile(build);
+
+  // The desktop app's sidecar and resources are no use on a phone, and Tauri would look for them.
+  const config = JSON.stringify({ bundle: { externalBin: [], resources: [] } });
+  const gen = join(desktopDir, "src-tauri/gen/android");
+  if (!existsSync(gen))
+    run(
+      ["bun", tauri, "android", "init", "--ci", "--skip-targets-install", "--config", config],
+      desktopDir,
+    );
+  const gradle = join(gen, "app/build.gradle.kts");
+  const ours = readFileSync(join(android, "app.gradle.kts"), "utf8");
+  if (!readFileSync(gradle, "utf8").includes("---- Looptone:")) appendFileSync(gradle, ours);
+
+  run(
+    [
+      "bun",
+      tauri,
+      "android",
+      "build",
+      "--apk",
+      "--target",
+      "aarch64",
+      "--ci",
+      "--config",
+      config,
+      ...tauriArgs,
+    ],
+    desktopDir,
+  );
+}
+
+/** Download nodejs-mobile once, check it, and unpack it into `build/libnode`. */
+function fetchNodejsMobile(build: string): void {
+  const dir = join(build, "libnode");
+  if (existsSync(join(dir, "bin/arm64-v8a/libnode.so"))) return;
+  const zip = join(build, "nodejs-mobile.zip");
+  if (!existsSync(zip) || sha256(zip) !== NODEJS_MOBILE.sha256) {
+    console.log(`Downloading ${NODEJS_MOBILE.url}`);
+    run(["curl", "-fL", "--retry", "3", "-o", zip, NODEJS_MOBILE.url]);
+  }
+  const got = sha256(zip);
+  if (got !== NODEJS_MOBILE.sha256) {
+    rmSync(zip);
+    throw new Error(`nodejs-mobile has checksum ${got}, not the pinned ${NODEJS_MOBILE.sha256}`);
+  }
+  const unpacked = join(build, "nodejs-mobile");
+  rmSync(unpacked, { recursive: true, force: true });
+  mkdirSync(unpacked, { recursive: true });
+  if (process.platform === "win32") run(["tar", "-xf", zip, "-C", unpacked]);
+  else run(["unzip", "-q", zip, "-d", unpacked]);
+  // The release may wrap everything in one folder: find the one that holds bin/ and include/.
+  const home = findDir(
+    unpacked,
+    (d) => existsSync(join(d, "bin")) && existsSync(join(d, "include")),
+  );
+  if (!home) throw new Error(`no bin/ and include/ in ${zip}: ${readdirSync(unpacked).join(", ")}`);
+  rmSync(dir, { recursive: true, force: true });
+  renameSync(home, dir);
+  rmSync(unpacked, { recursive: true, force: true });
+  if (!existsSync(join(dir, "bin/arm64-v8a/libnode.so")))
+    throw new Error(
+      `no bin/arm64-v8a/libnode.so in ${zip}: ${readdirSync(join(dir, "bin")).join(", ")}`,
+    );
+}
+
+function sha256(path: string): string {
+  return new Bun.CryptoHasher("sha256").update(readFileSync(path)).digest("hex");
+}
+
+function findDir(dir: string, ok: (dir: string) => boolean): string | null {
+  if (ok(dir)) return dir;
+  for (const name of readdirSync(dir)) {
+    const child = join(dir, name);
+    if (!statSync(child).isDirectory()) continue;
+    const found = findDir(child, ok);
+    if (found) return found;
+  }
+  return null;
+}
+
+// Last, once every constant above is set.
+if (mode === "android") buildAndroid();
+else buildDesktop(mode);

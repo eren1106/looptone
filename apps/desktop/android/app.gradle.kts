@@ -5,9 +5,9 @@
 val looptone = rootProject.file("../../../android")
 
 android {
-    // ServerPlugin and NodeServer.
+    // ServerPlugin, NodeService, PlaybackService and MediaBridge.
     sourceSets["main"].java.srcDir(looptone.resolve("src/main/java"))
-    // The server's Node build and the UI build, which NodeServer unpacks on first launch.
+    // The server's Node build and the UI build, which NodeService unpacks on first launch.
     sourceSets["main"].assets.srcDir(looptone.resolve("build/assets"))
     // nodejs-mobile's libnode.so, one folder per ABI.
     sourceSets["main"].jniLibs.srcDir(looptone.resolve("build/libnode/bin"))

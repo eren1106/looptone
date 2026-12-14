@@ -152,7 +152,7 @@ fn start_server(app: &AppHandle, port: u16) -> Result<Url, String> {
     // Node is still listening there. If another app holds the port, Node's log says so.
     let started = mobile::start(app, port)?;
     // The log is read only on failure, once Node has had its chance to print.
-    wait_for_server(port, "", || None)
+    wait_for_server(port, "", || mobile::stopped(app))
         .map_err(|e| format!("{e}{}", mobile::log_tail(&started.log)))?;
     let mut page = app.state::<Server>().url.clone();
     page.query_pairs_mut().append_pair("token", &started.token);

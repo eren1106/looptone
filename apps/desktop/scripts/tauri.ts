@@ -78,7 +78,7 @@ function buildAndroid(): void {
   const android = join(desktopDir, "android");
   const build = join(android, "build");
 
-  // The server and the UI, as assets that NodeServer.kt unpacks on the phone.
+  // The server and the UI, as assets that NodeService.kt unpacks on the phone.
   run(["bun", "run", "--filter", "@looptone/server", "build:node"]);
   run(["bun", "run", "--filter", "@looptone/ui", "build"]);
   const assets = join(build, "assets/looptone");

@@ -1,5 +1,5 @@
 // Start Node (nodejs-mobile's libnode.so) with the given arguments. It returns only when Node
-// exits, so ServerPlugin calls it on a thread of its own, once per process: Node can't be started
+// exits, so NodeService calls it on a thread of its own, once per process: Node can't be started
 // twice in one process.
 #include <jni.h>
 
@@ -10,7 +10,7 @@
 #include "node.h"
 
 extern "C" JNIEXPORT jint JNICALL
-Java_app_looptone_NodeServer_startNode(JNIEnv* env, jobject /* this */, jobjectArray arguments) {
+Java_app_looptone_NodeService_startNode(JNIEnv* env, jobject /* this */, jobjectArray arguments) {
   const jsize count = env->GetArrayLength(arguments);
 
   std::vector<std::string> args;

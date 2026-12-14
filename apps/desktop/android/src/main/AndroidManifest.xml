@@ -9,6 +9,11 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <application>
+        <!-- The server, in a process of its own: Node ends its process when it exits. -->
+        <service
+            android:name="app.looptone.NodeService"
+            android:exported="false"
+            android:process=":node" />
         <service
             android:name="app.looptone.PlaybackService"
             android:exported="false"

@@ -1,6 +1,7 @@
-// Android: the server runs on Node inside the app. The Kotlin side (apps/desktop/android/,
-// ServerPlugin) unpacks the server and yt-dlp, starts Node with the server, and answers with the
-// secret key the server was started with (apps/server/src/token.ts).
+// Android: the server runs on Node, in a process of the app's own. The Kotlin side
+// (apps/desktop/android/, ServerPlugin and NodeService) unpacks the server and yt-dlp, starts Node
+// with the server, and answers with the secret key the server was started with
+// (apps/server/src/token.ts).
 
 use serde::{Deserialize, Serialize};
 use tauri::plugin::{Builder, PluginHandle, TauriPlugin};
@@ -40,6 +41,21 @@ pub fn start(app: &AppHandle, port: u16) -> Result<Started, String> {
         .0
         .run_mobile_plugin("startServer", StartArgs { port })
         .map_err(|e| format!("Looptone can't start its server: {e}"))
+}
+
+#[derive(Deserialize)]
+struct Stopped {
+    stopped: bool,
+}
+
+/// Why the server stopped, once its process has ended.
+pub fn stopped(app: &AppHandle) -> Option<String> {
+    let answer: Stopped = app
+        .state::<ServerPlugin>()
+        .0
+        .run_mobile_plugin("serverStopped", ())
+        .ok()?;
+    answer.stopped.then(|| "its process ended".to_string())
 }
 
 /// The last lines of the server's log, for the error page.

@@ -103,6 +103,8 @@ class NodeService : Service() {
             "PYTHONHOME" to python.absolutePath,
             "HOME" to python.absolutePath,
             "TMPDIR" to cacheDir.absolutePath,
+            // This Node has no Intl to ask for the time zone (apps/server/src/noIntl.ts).
+            "TZ" to java.util.TimeZone.getDefault().id,
             "PATH" to (System.getenv("PATH") ?: "") + ":" + libs.absolutePath,
         )
     }

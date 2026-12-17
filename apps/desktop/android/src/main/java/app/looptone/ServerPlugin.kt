@@ -3,6 +3,7 @@
 package app.looptone
 
 import android.app.Activity
+import android.app.ActivityManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -79,19 +80,53 @@ class ServerPlugin(private val activity: Activity) : Plugin(activity) {
 
     /**
      * Notices the server's process ending. Then it lets go of the service, or Android would start
-     * it again and again while it keeps failing.
+     * it again and again while it keeps failing, and adds what the process wrote to Android's log
+     * to the server's log: Node writes its fatal errors there, not to the log file.
      */
     private fun connection(context: Context) = object : ServiceConnection {
-        override fun onServiceConnected(name: ComponentName, service: IBinder) {}
+        private var pid: Int? = null
+        private var ending = false
+
+        override fun onServiceConnected(name: ComponentName, service: IBinder) {
+            pid = context.getSystemService(ActivityManager::class.java).runningAppProcesses
+                ?.firstOrNull { it.processName == "${context.packageName}:node" }?.pid
+        }
 
         override fun onServiceDisconnected(name: ComponentName) = ended()
 
         override fun onBindingDied(name: ComponentName) = ended()
 
         private fun ended() {
-            if (stopped) return
-            stopped = true
+            if (ending) return
+            ending = true
             context.unbindService(this)
+            // Reading the log takes a moment: not on the main thread. The Rust side reads the
+            // server's log once `stopped` is set, so it is set last.
+            Thread {
+                copyAndroidLog(context, pid)
+                stopped = true
+            }.start()
+        }
+    }
+
+    /** Add what the server's process wrote to Android's log to the end of the server's log. */
+    private fun copyAndroidLog(context: Context, pid: Int?) {
+        try {
+            // An app may read its own lines of Android's log. Without the process's id, Node's
+            // own lines will do.
+            val filter = if (pid != null) listOf("--pid=$pid") else listOf("-s", "nodejs:*")
+            val process = ProcessBuilder(listOf("logcat", "-d", "-v", "raw") + filter)
+                .redirectErrorStream(true)
+                .start()
+            val lines = process.inputStream.bufferedReader().readLines()
+                .filterNot { it.startsWith("--------- beginning of") }
+                .takeLast(200)
+            NodeService.logFile(context).appendText(
+                "\n--- What the server's process wrote to Android's log ---\n" +
+                    lines.joinToString("\n") + "\n",
+            )
+        } catch (e: Exception) {
+            // Without it, the error page shows the log file alone.
         }
     }
 

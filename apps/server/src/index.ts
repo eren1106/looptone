@@ -1,3 +1,4 @@
+import "./noIntl";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 // The app's one version number lives in the desktop app's config. It is read at build time, so the

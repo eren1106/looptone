@@ -136,7 +136,9 @@ function fetchNodejsMobile(build: string): void {
   const unpacked = join(build, "nodejs-mobile");
   rmSync(unpacked, { recursive: true, force: true });
   mkdirSync(unpacked, { recursive: true });
-  if (process.platform === "win32") run(["tar", "-xf", zip, "-C", unpacked]);
+  // Windows' own tar reads zips; Git Bash's tar, first on its PATH, takes "C:" for a remote host.
+  const windowsTar = join(process.env.SystemRoot ?? "C:\\Windows", "System32", "tar.exe");
+  if (process.platform === "win32") run([windowsTar, "-xf", zip, "-C", unpacked]);
   else run(["unzip", "-q", zip, "-d", unpacked]);
   // The release may wrap everything in one folder: find the one that holds bin/ and include/.
   const home = findDir(

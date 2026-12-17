@@ -9,7 +9,8 @@
       "!design",
       "!**/*.md",
       "!**/src-tauri/target",
-      "!**/src-tauri/gen"
+      "!**/src-tauri/gen",
+      "!apps/desktop/android/build"
     ]
   },
   "formatter": { "indentStyle": "space", "lineWidth": 100 },

@@ -81,6 +81,7 @@ class NodeService : Service() {
         val root = File(filesDir, "looptone")
         // youtubedl-android unpacks Python and copies its yt-dlp on first use.
         YoutubeDL.getInstance().init(this)
+        updateYtDlp()
         val libs = File(applicationInfo.nativeLibraryDir)
         val ytDlpHome = File(noBackupFilesDir, "youtubedl-android")
         val python = File(ytDlpHome, "packages/python/usr")
@@ -107,6 +108,30 @@ class NodeService : Service() {
             "TZ" to java.util.TimeZone.getDefault().id,
             "PATH" to (System.getenv("PATH") ?: "") + ":" + libs.absolutePath,
         )
+    }
+
+    /**
+     * YouTube changes how it streams often, and an old yt-dlp gets links that YouTube cuts off
+     * after the first part of a song. So the app's yt-dlp is updated before the server starts: at
+     * most once a day, and again after the app itself is updated, which can bring back the older
+     * yt-dlp it ships with. When the update fails, as offline, the yt-dlp there is stays.
+     */
+    private fun updateYtDlp() {
+        val prefs = getSharedPreferences("looptone", MODE_PRIVATE)
+        val installed = packageManager.getPackageInfo(packageName, 0).lastUpdateTime
+        val checked = prefs.getLong("ytDlpChecked", 0)
+        val fresh = System.currentTimeMillis() - checked < 24 * 60 * 60 * 1000
+        if (fresh && prefs.getLong("ytDlpCheckedInstall", 0) == installed) return
+        try {
+            val status = YoutubeDL.getInstance().updateYoutubeDL(this)
+            System.err.println("yt-dlp update: $status")
+            prefs.edit()
+                .putLong("ytDlpChecked", System.currentTimeMillis())
+                .putLong("ytDlpCheckedInstall", installed)
+                .apply()
+        } catch (e: Exception) {
+            System.err.println("yt-dlp update failed, keeping the one there is: $e")
+        }
     }
 
     /**

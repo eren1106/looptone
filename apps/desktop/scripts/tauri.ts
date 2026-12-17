@@ -20,6 +20,7 @@ import {
   rmSync,
   statSync,
 } from "node:fs";
+import { homedir } from "node:os";
 import { join } from "node:path";
 
 const [mode, ...tauriArgs] = process.argv.slice(2);
@@ -36,7 +37,12 @@ const exe = process.platform === "win32" ? ".exe" : "";
 const tauri = Bun.resolveSync("@tauri-apps/cli/tauri.js", desktopDir);
 
 function run(cmd: string[], cwd = root): void {
-  const { exitCode } = Bun.spawnSync(cmd, { cwd, stdio: ["inherit", "inherit", "inherit"] });
+  // The environment as it is now, with what this script set (Bun's default is the one it started with).
+  const { exitCode } = Bun.spawnSync(cmd, {
+    cwd,
+    env: process.env,
+    stdio: ["inherit", "inherit", "inherit"],
+  });
   if (exitCode !== 0) process.exit(exitCode);
 }
 
@@ -75,6 +81,11 @@ const NODEJS_MOBILE = {
 };
 
 function buildAndroid(): void {
+  // On Windows the NDK runs its linker through .cmd wrappers, which break on a path with a space
+  // in it, and Rust links in its output folder. So that folder moves out of a project path with a
+  // space in it.
+  if (process.platform === "win32" && root.includes(" "))
+    process.env.CARGO_TARGET_DIR ??= join(homedir(), ".cache", "looptone", "android-target");
   const android = join(desktopDir, "android");
   const build = join(android, "build");
 

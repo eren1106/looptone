@@ -5,7 +5,9 @@
 #[cfg(mobile)]
 mod mobile;
 
-use std::net::{SocketAddr, TcpListener, TcpStream};
+#[cfg(desktop)]
+use std::net::TcpListener;
+use std::net::{SocketAddr, TcpStream};
 use std::thread;
 use std::time::{Duration, Instant};
 

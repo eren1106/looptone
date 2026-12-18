@@ -140,202 +140,25 @@ a {
   gap: 12px;
 }
 
-/* The app picture */
+/* The app picture: the README's screenshots, a window with a phone in front of it */
 
 .stage {
   position: relative;
   max-width: 1120px;
   margin-top: clamp(40px, 6vw, 72px);
   padding-bottom: clamp(48px, 7vw, 96px);
-  text-align: left;
 }
 
-.shot {
-  font-size: 13px;
-  background: var(--bg);
-  border: 1px solid var(--line);
-  border-radius: 16px;
-  overflow: hidden;
+.stage img {
+  display: block;
+  width: 100%;
+  height: auto;
 }
 
 .shot-desktop {
+  border: 1px solid var(--line);
+  border-radius: 16px;
   box-shadow: 0 40px 80px -30px rgb(0 0 0 / 70%);
-}
-
-.shot b {
-  font-weight: 700;
-}
-
-.shot small {
-  display: block;
-  font-size: 12px;
-  color: var(--text-3);
-}
-
-.shot-win {
-  display: grid;
-  grid-template-columns: 200px minmax(0, 1fr) 220px;
-  gap: 8px;
-  height: clamp(380px, 46vw, 540px);
-  padding: 8px;
-}
-
-.shot-win > div {
-  padding: 18px;
-  background: var(--panel);
-  border-radius: 10px;
-  overflow: hidden;
-}
-
-.shot-side .logo {
-  margin-bottom: 18px;
-  font-size: 18px;
-}
-
-.shot-nav {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 8px 0;
-  font-weight: 600;
-  font-size: 14px;
-  color: var(--text-2);
-}
-
-.shot-nav.on {
-  color: var(--text);
-}
-
-.shot-side hr {
-  margin: 12px 0;
-  border: 0;
-  border-top: 1px solid var(--line);
-}
-
-.shot-list {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin: 10px 0;
-  white-space: nowrap;
-}
-
-.shot-list.on {
-  color: var(--pink);
-}
-
-.shot-liked {
-  display: grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  border-radius: 6px;
-  background: var(--hover);
-}
-
-.shot-liked,
-.shot-liked-icon {
-  color: var(--red);
-}
-
-.shot-search {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  max-width: 380px;
-  padding: 10px 16px;
-  border-radius: 999px;
-  background: var(--surface);
-  color: var(--text-3);
-}
-
-.shot-home h3 {
-  margin: 20px 0 14px;
-  font-size: 28px;
-  font-weight: 800;
-}
-
-.shot-home h4 {
-  margin: 22px 0 12px;
-  font-size: 18px;
-  font-weight: 800;
-}
-
-.shot-resume {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  padding: 14px;
-  border-radius: 10px;
-  background: var(--surface);
-}
-
-.shot-resume b {
-  display: block;
-  font-size: 18px;
-}
-
-.shot-resume small {
-  color: var(--text-2);
-}
-
-.shot-progress {
-  display: block;
-  height: 4px;
-  margin-top: 8px;
-  border-radius: 2px;
-  background: var(--line);
-}
-
-.shot-progress i {
-  display: block;
-  width: 34%;
-  height: 100%;
-  border-radius: 2px;
-  background: var(--text);
-}
-
-.shot-queue small {
-  margin: 14px 0 8px;
-  font-weight: 600;
-  color: var(--text-2);
-}
-
-.shot-transport {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) minmax(0, 1fr);
-  align-items: center;
-  gap: 16px;
-  padding: 6px 18px 14px;
-}
-
-.shot-controls {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  color: var(--text-2);
-}
-
-.shot-controls > div {
-  display: flex;
-  align-items: center;
-  gap: 22px;
-}
-
-.shot-controls .shot-progress {
-  align-self: stretch;
-  margin: 0;
-}
-
-.shot-play {
-  display: grid;
-  place-items: center;
-  width: 38px;
-  height: 38px;
-  border-radius: 50%;
-  background: var(--text);
-  color: var(--on-text);
 }
 
 .shot-phone {
@@ -343,99 +166,24 @@ a {
   right: clamp(-48px, -3vw, -8px);
   bottom: 0;
   width: clamp(150px, 21vw, 240px);
-  aspect-ratio: 9 / 19;
-  padding: 8px;
+  padding: 7px;
   border: 1px solid var(--outline);
   border-radius: 32px;
   background: #0b0909;
   box-shadow: 0 30px 60px -20px rgb(0 0 0 / 80%);
 }
 
-.shot-lyrics {
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-  padding: clamp(14px, 2vw, 22px);
-  border: 0;
-  border-radius: 24px;
-  background: var(--surface);
-  font-size: clamp(10px, 1.1vw, 13px);
+.shot-phone img {
+  border-radius: 25px;
 }
 
-.shot-title {
-  margin-top: clamp(8px, 1.6vw, 18px);
-  font-size: clamp(17px, 2.1vw, 24px);
-  font-weight: 800;
-  line-height: 1.1;
-}
-
-.shot-icons {
-  display: flex;
-  gap: 14px;
-  margin: 10px 0 4px;
-  color: var(--text-2);
-}
-
-.shot-lines {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  justify-content: center;
-  gap: 0.7em;
-  overflow: hidden;
-  font-size: clamp(11px, 1.35vw, 15px);
-  font-weight: 800;
-  line-height: 1.2;
-  color: var(--text-3);
-}
-
-.shot-lines .on {
-  font-size: 1.15em;
-  color: var(--text);
-}
-
-.shot-lyrics .shot-controls > div {
-  gap: clamp(8px, 1vw, 14px);
-}
-
-.shot-lyrics .shot-controls .ic {
-  width: 16px;
-  height: 16px;
-}
-
-@media (max-width: 900px) {
-  .shot-win {
-    grid-template-columns: 180px minmax(0, 1fr);
-  }
-
-  .shot-queue {
-    display: none;
-  }
-
-  .shot-phone {
-    width: 200px;
-  }
-
-  .shot-lyrics {
-    padding: 16px;
-  }
-
-  .shot-title {
-    font-size: 19px;
-  }
-
-  .shot-lines {
-    font-size: 12px;
-  }
-}
-
-/* On a phone the visitor sees the phone layout alone: the window would be too small to read. */
+/* On a phone the visitor sees the phone screenshot alone: the window would be too small to read. */
 @media (max-width: 600px) {
   .stage {
     padding-bottom: 56px;
   }
 
-  .shot-desktop {
+  .stage .shot-desktop {
     display: none;
   }
 
@@ -443,31 +191,7 @@ a {
     position: relative;
     right: auto;
     width: min(280px, 78vw);
-    aspect-ratio: 9 / 16;
     margin-inline: auto;
-  }
-
-  .shot-lyrics {
-    padding: 22px;
-    font-size: 13px;
-  }
-
-  .shot-title {
-    margin-top: 16px;
-    font-size: 26px;
-  }
-
-  .shot-lines {
-    font-size: 17px;
-  }
-
-  .shot-lyrics .shot-controls > div {
-    gap: 16px;
-  }
-
-  .shot-lyrics .shot-controls .ic {
-    width: 20px;
-    height: 20px;
   }
 }
 

@@ -1,6 +1,7 @@
 ---
 import "@looptone/ui/styles.css";
 import "../site.css";
+import { Image } from "astro:assets";
 import {
   DownloadIcon,
   FolderIcon,
@@ -13,7 +14,8 @@ import {
   StatsIcon,
 } from "@looptone/ui/components/Icons";
 import favicon from "@looptone/ui/favicon.svg?url";
-import { AppPreview } from "../components/AppPreview";
+import homeDesktop from "../../../../docs/screenshots/home-desktop.png";
+import playlistMobile from "../../../../docs/screenshots/playlist-mobile.png";
 import { PlatformIcon } from "../components/PlatformIcon";
 import { PLATFORMS, REPO, SOURCE_STEPS } from "../platforms";
 
@@ -115,7 +117,26 @@ const WAVE = Array.from({ length: 40 }, (_, i) => [
         <a class="btn btn-line" href="#download">Other platforms</a>
       </div>
       <p class="fine" id="get-note">Free and open source</p>
-      <AppPreview />
+      <div class="stage">
+        <Image
+          class="shot-desktop"
+          src={homeDesktop}
+          widths={[800, 1280, 1680, 2160]}
+          sizes="(max-width: 1240px) 90vw, 1120px"
+          alt="Looptone's Home on a computer, with the queue open"
+          loading="eager"
+          fetchpriority="high"
+        />
+        <div class="shot-phone">
+          <Image
+            src={playlistMobile}
+            widths={[320, 560, 840]}
+            sizes="(max-width: 600px) 78vw, 240px"
+            alt="A playlist in Looptone on a phone"
+            loading="eager"
+          />
+        </div>
+      </div>
     </header>
 
     <section class="band" id="features">
@@ -176,7 +197,7 @@ const WAVE = Array.from({ length: 40 }, (_, i) => [
           ))
         }
       </div>
-      <p class="fine">Songs, artists, lyrics and numbers in the pictures are mock data.</p>
+      <p class="fine">The heatmap and streak in the stats card are sample numbers.</p>
     </section>
 
     <section class="band own">

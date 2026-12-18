@@ -1,0 +1,5 @@
+{
+  "default": "../../../../ui/public/favicon.svg",
+  "android_bg": "background.svg",
+  "android_fg": "foreground.svg"
+}

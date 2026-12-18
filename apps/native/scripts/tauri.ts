@@ -111,6 +111,10 @@ function buildAndroid(): void {
       ["bun", tauri, "android", "init", "--ci", "--skip-targets-install", "--config", config],
       appDir,
     );
+  // Looptone's app icon (src-tauri/icons/android) in place of the Tauri icon init puts there.
+  cpSync(join(appDir, "src-tauri/icons/android"), join(gen, "app/src/main/res"), {
+    recursive: true,
+  });
   const gradle = join(gen, "app/build.gradle.kts");
   if (!readFileSync(gradle, "utf8").includes("useLegacyPackaging"))
     appendFileSync(

@@ -62,6 +62,9 @@ build). It needs the Android SDK, the NDK (`NDK_HOME`) and a JDK.
   its own, runs yt-dlp through youtubedl-android, and keeps playing with the screen off.
 - `src-tauri/gen/android`: Tauri's Android project. The build script makes it on each machine,
   since it holds that machine's paths, so it is not in git.
+- Icon: `src-tauri/icons/android`, made from `src-tauri/icons/android-source` with
+  `bun x tauri icon src-tauri/icons/android-source/icon.json -o <temp folder>`, copying its
+  `android` folder over. The build script puts it into Tauri's Android project.
 - Signing: Gradle's `android.injected.signing.*` properties name the key, as
   `.github/workflows/android.yml` does. Without them the APK is unsigned (release) or signed with
   a debug key.

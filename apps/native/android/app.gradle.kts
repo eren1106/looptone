@@ -1,7 +1,7 @@
 
-// ---- Looptone: apps/desktop/android/app.gradle.kts, added by scripts/tauri.ts ----
+// ---- Looptone: apps/native/android/app.gradle.kts, added by scripts/tauri.ts ----
 // `tauri android init` makes src-tauri/gen/android anew on every build, so what Looptone adds to
-// the Android app lives in apps/desktop/android/ and comes in from here.
+// the Android app lives in apps/native/android/ and comes in from here.
 val looptone = rootProject.file("../../../android")
 
 android {

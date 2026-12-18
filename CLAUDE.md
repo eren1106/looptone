@@ -1,7 +1,7 @@
 # Looptone
 
 Self-hosted music player. Bun workspace: `packages/core` (pure logic), `apps/server` (Bun, Hono,
-bun:sqlite), `apps/ui` (React, Vite), `apps/desktop` (Tauri around the server).
+bun:sqlite), `apps/ui` (React, Vite), `apps/native` (Tauri around the server: the Windows, Mac and Android apps).
 
 ## Commands
 - `bun dev`: the server (restarts on save) and Vite together, on ports 4517 and 5173.

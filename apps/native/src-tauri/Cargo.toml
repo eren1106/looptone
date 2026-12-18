@@ -1,7 +1,7 @@
 [package]
 name = "looptone"
 version = "0.1.0"
-description = "Looptone desktop app"
+description = "Looptone app for Windows, Mac and Android"
 edition = "2021"
 
 # A library as well as a program: Android loads the app as a library (lib.rs, `run`).

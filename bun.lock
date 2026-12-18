@@ -9,8 +9,8 @@
         "typescript": "^7.0.2",
       },
     },
-    "apps/desktop": {
-      "name": "@looptone/desktop",
+    "apps/native": {
+      "name": "@looptone/native",
       "devDependencies": {
         "@tauri-apps/cli": "^2.13.0",
       },
@@ -127,7 +127,7 @@
 
     "@looptone/core": ["@looptone/core@workspace:packages/core"],
 
-    "@looptone/desktop": ["@looptone/desktop@workspace:apps/desktop"],
+    "@looptone/native": ["@looptone/native@workspace:apps/native"],
 
     "@looptone/server": ["@looptone/server@workspace:apps/server"],
 

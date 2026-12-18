@@ -73,9 +73,9 @@ Then open <http://127.0.0.1:4517>. The server only listens on your own computer.
 bun desktop:build
 ```
 
-The installer lands in `apps/desktop/src-tauri/target/release/bundle/nsis/`. To ship yt-dlp and
+The installer lands in `apps/native/src-tauri/target/release/bundle/nsis/`. To ship yt-dlp and
 Deno inside the app, so it runs without them on the PATH, put them in
-`apps/desktop/src-tauri/binaries/` first, named with your Rust target, for example
+`apps/native/src-tauri/binaries/` first, named with your Rust target, for example
 `yt-dlp-x86_64-pc-windows-msvc.exe` and `deno-x86_64-pc-windows-msvc.exe`.
 
 ### Settings
@@ -126,7 +126,7 @@ The code is in four parts:
 - **UI** (`apps/ui`): the whole app, written in React. It only talks to the server.
 - **Server** (`apps/server`): Bun and Hono. It listens on `127.0.0.1` only, so nothing else on
   your network can reach it. It keeps your library in SQLite and serves the UI.
-- **Desktop app** (`apps/desktop`): a Tauri window that starts the server and opens the UI.
+- **Apps** (`apps/native`): one Tauri project for the Windows, Mac and Android apps. Each starts the server and opens the UI.
 - **Shared logic** (`packages/core`): types, the queue, recommendation scoring, lyrics parsing and
   the vocal remover's audio maths, used by both the UI and the server.
 
@@ -177,7 +177,7 @@ exactly, so the result matches the Python tool.
 ## Development
 
 The repo is a Bun workspace: `packages/core` (shared logic), `apps/server` (Bun, Hono, SQLite),
-`apps/ui` (React, Vite) and `apps/desktop` (Tauri).
+`apps/ui` (React, Vite) and `apps/native` (Tauri).
 
 ```sh
 bun dev            # server and UI together; open http://localhost:5173

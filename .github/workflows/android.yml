@@ -1,4 +1,4 @@
-# Build the Android app's APK (apps/desktop/android, scripts/tauri.ts android). Runs on every push
+# Build the Android app's APK (apps/native/android, scripts/tauri.ts android). Runs on every push
 # to the android branch, from "Run workflow" on the Actions tab, and from release.yml on tags.
 # Download the APK from the run's page.
 #
@@ -22,7 +22,7 @@ jobs:
           targets: aarch64-linux-android
       - uses: Swatinem/rust-cache@v2
         with:
-          workspaces: apps/desktop/src-tauri -> target
+          workspaces: apps/native/src-tauri -> target
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -30,7 +30,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - uses: actions/cache@v4
         with:
-          path: apps/desktop/android/build/nodejs-mobile.zip
+          path: apps/native/android/build/nodejs-mobile.zip
           key: nodejs-mobile-v22.24.0-android
       - run: bun install --frozen-lockfile
       # The runner comes with the Android SDK and several NDKs.
@@ -68,5 +68,5 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: looptone-android
-          path: apps/desktop/src-tauri/gen/android/app/build/outputs/apk/**/*.apk
+          path: apps/native/src-tauri/gen/android/app/build/outputs/apk/**/*.apk
           if-no-files-found: error

@@ -1,5 +1,5 @@
 // Android: the server runs on Node, in a process of the app's own. The Kotlin side
-// (apps/desktop/android/, ServerPlugin and NodeService) unpacks the server and yt-dlp, starts Node
+// (apps/native/android/, ServerPlugin and NodeService) unpacks the server and yt-dlp, starts Node
 // with the server, and answers with the secret key the server was started with
 // (apps/server/src/token.ts).
 

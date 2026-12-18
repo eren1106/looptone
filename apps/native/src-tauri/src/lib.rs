@@ -1,6 +1,6 @@
 // The Looptone app: a window that shows the UI of a Looptone server it runs itself. On desktop the
 // server is a separate program (a Tauri sidecar). On Android, which can't run one, the server runs
-// on Node inside the app: see mobile.rs and apps/desktop/android/.
+// on Node inside the app: see mobile.rs and apps/native/android/.
 
 #[cfg(mobile)]
 mod mobile;

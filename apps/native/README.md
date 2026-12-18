@@ -1,6 +1,6 @@
-# Looptone desktop
+# Looptone apps
 
-A Tauri 2 shell around the Looptone server. On start the app runs the server
+One Tauri 2 project builds the Windows, Mac and Android apps. On desktop the app runs the server
 (`looptone-server.exe`, compiled with `bun build --compile`) on
 `127.0.0.1:4517`, waits until it answers, then loads the UI from it. The page
 and `/stream` share one origin, so Web Audio works (Phase 0, spike 2). Quitting

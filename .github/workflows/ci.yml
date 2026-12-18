@@ -14,3 +14,5 @@ jobs:
       - run: bun run typecheck
       - run: bun run test
       - run: bun run --filter @looptone/ui build
+      # The site builds from the app's components, so a change to them can break it.
+      - run: bun run --filter @looptone/site build

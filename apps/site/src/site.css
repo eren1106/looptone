@@ -36,24 +36,24 @@ a {
   text-decoration: none;
 }
 
-.btn.main {
+.btn-pink {
   background: var(--pink);
   color: #000000;
 }
 
-.btn.main:hover {
+.btn-pink:hover {
   filter: brightness(1.08);
 }
 
-.btn.line {
+.btn-line {
   border: 1px solid var(--outline);
 }
 
-.btn.line:hover {
+.btn-line:hover {
   background: var(--hover);
 }
 
-.btn.small {
+.btn-small {
   min-height: 40px;
   padding: 0 18px;
   font-size: 15px;
@@ -117,6 +117,7 @@ a {
 }
 
 .hero h1 {
+  text-wrap: balance;
   max-width: 14ch;
   font-size: clamp(38px, 6.4vw, 72px);
   font-weight: 800;
@@ -125,6 +126,7 @@ a {
 }
 
 .sub {
+  text-wrap: balance;
   max-width: 42ch;
   margin: 20px auto 32px;
   font-size: clamp(17px, 2vw, 20px);
@@ -336,22 +338,9 @@ a {
   color: var(--on-text);
 }
 
-.shot-extra {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 16px;
-  color: var(--text-2);
-}
-
-.shot-extra .shot-progress {
-  width: 90px;
-  margin: 0;
-}
-
 .shot-phone {
   position: absolute;
-  right: -8px;
+  right: clamp(-48px, -3vw, -8px);
   bottom: 0;
   width: clamp(150px, 21vw, 240px);
   aspect-ratio: 9 / 19;
@@ -422,31 +411,63 @@ a {
   .shot-queue {
     display: none;
   }
+
+  .shot-phone {
+    width: 200px;
+  }
+
+  .shot-lyrics {
+    padding: 16px;
+  }
+
+  .shot-title {
+    font-size: 19px;
+  }
+
+  .shot-lines {
+    font-size: 12px;
+  }
 }
 
+/* On a phone the visitor sees the phone layout alone: the window would be too small to read. */
 @media (max-width: 600px) {
-  .shot-win {
-    grid-template-columns: minmax(0, 1fr);
-    height: 340px;
+  .stage {
+    padding-bottom: 56px;
   }
 
-  .shot-side,
-  .shot-extra,
-  .shot-transport .shot-controls .shot-progress {
-    display: none;
-  }
-
-  .shot-transport {
-    grid-template-columns: minmax(0, 1fr) auto;
-  }
-
-  .shot-resume .pink-play {
+  .shot-desktop {
     display: none;
   }
 
   .shot-phone {
-    width: 128px;
-    right: -6px;
+    position: relative;
+    right: auto;
+    width: min(280px, 78vw);
+    aspect-ratio: 9 / 16;
+    margin-inline: auto;
+  }
+
+  .shot-lyrics {
+    padding: 22px;
+    font-size: 13px;
+  }
+
+  .shot-title {
+    margin-top: 16px;
+    font-size: 26px;
+  }
+
+  .shot-lines {
+    font-size: 17px;
+  }
+
+  .shot-lyrics .shot-controls > div {
+    gap: 16px;
+  }
+
+  .shot-lyrics .shot-controls .ic {
+    width: 20px;
+    height: 20px;
   }
 }
 
@@ -472,10 +493,16 @@ a {
   color: var(--text-2);
 }
 
-.feats {
+.feats,
+.feats-wide {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 16px;
+}
+
+.feats-wide {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-bottom: 16px;
 }
 
 .feat {
@@ -508,7 +535,6 @@ a {
 
 .feat.wide {
   display: grid;
-  grid-column: span 2;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   align-items: center;
   gap: 24px;
@@ -545,7 +571,7 @@ a {
   --bar: var(--text-3);
 }
 
-.switch {
+.singer {
   display: flex;
   align-items: center;
   gap: 12px;
@@ -553,7 +579,7 @@ a {
   font-weight: 700;
 }
 
-.switch b {
+.singer b {
   position: relative;
   flex: none;
   width: 48px;
@@ -563,7 +589,7 @@ a {
   transition: background 0.2s;
 }
 
-.switch b::after {
+.singer b::after {
   content: "";
   position: absolute;
   top: 3px;
@@ -575,11 +601,11 @@ a {
   transition: transform 0.2s;
 }
 
-.switch[aria-pressed="true"] b {
+.singer[aria-pressed="true"] b {
   background: var(--pink);
 }
 
-.switch[aria-pressed="true"] b::after {
+.singer[aria-pressed="true"] b::after {
   transform: translateX(20px);
 }
 
@@ -629,6 +655,10 @@ a {
   .feats {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+
+  .feats-wide {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 @media (max-width: 640px) {
@@ -637,7 +667,6 @@ a {
   }
 
   .feat.wide {
-    grid-column: auto;
     grid-template-columns: minmax(0, 1fr);
   }
 }
@@ -718,15 +747,21 @@ a {
   font-weight: 700;
 }
 
+.plat h3 .tag,
 .plat.yours h3::after {
-  content: "Your system";
+  display: inline-block;
   margin-left: 10px;
   padding: 3px 10px;
   border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  vertical-align: 3px;
+}
+
+.plat.yours h3::after {
+  content: "Your system";
   background: var(--pink);
   color: #000000;
-  font-size: 12px;
-  vertical-align: 3px;
 }
 
 .plat p {
@@ -736,25 +771,20 @@ a {
   color: var(--text-2);
 }
 
-.tag {
-  align-self: flex-start;
-  margin-top: 10px;
-  padding: 3px 10px;
-  border-radius: 999px;
+.plat h3 .tag {
   background: var(--surface);
   color: var(--text-2);
-  font-size: 12px;
-  font-weight: 700;
 }
 
 .plat pre {
   margin: 0 0 12px;
   padding: 12px 14px;
-  overflow-x: auto;
   border-radius: 10px;
   background: var(--surface);
   font-size: 12px;
   line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 @media (max-width: 1000px) {
@@ -775,8 +805,24 @@ a {
   padding-top: 0;
 }
 
-.faq > * {
-  max-width: 820px;
+.faq-in {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  align-items: start;
+  gap: 24px clamp(24px, 5vw, 80px);
+}
+
+.faq-in h2 {
+  font-size: clamp(32px, 4.4vw, 52px);
+  font-weight: 800;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+}
+
+@media (max-width: 760px) {
+  .faq-in {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 details {
@@ -841,14 +887,20 @@ details[open] summary::after {
   color: var(--text);
 }
 
+@media (max-width: 600px) {
+  .foot .logo {
+    flex-basis: 100%;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
   }
 
   .wave i,
-  .switch b,
-  .switch b::after,
+  .singer b,
+  .singer b::after,
   summary::after {
     transition: none;
   }

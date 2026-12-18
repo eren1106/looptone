@@ -98,21 +98,21 @@ const WAVE = Array.from({ length: 40 }, (_, i) => [
         <a href="#faq">FAQ</a>
       </div>
       <a class="gh" href={REPO}>GitHub</a>
-      <a class="btn main small" href="#download">Download</a>
+      <a class="btn btn-pink btn-small" href="#download">Download</a>
     </nav>
 
     <header class="band hero" id="top">
       <h1>Your music, on your own computer.</h1>
       <p class="sub">
         Stream any song, save the ones you love for offline, and sing along with the singer turned
-        off. No account, no sign-in.
+        off. No account, no sign&#8209;in.
       </p>
       <div class="cta">
-        <a class="btn main" id="get" href="#download">
+        <a class="btn btn-pink" id="get" href="#download">
           <DownloadIcon size={20} />
           <span>Download Looptone</span>
         </a>
-        <a class="btn line" href="#download">Other platforms</a>
+        <a class="btn btn-line" href="#download">Other platforms</a>
       </div>
       <p class="fine" id="get-note">Free and open source</p>
       <AppPreview />
@@ -126,7 +126,7 @@ const WAVE = Array.from({ length: 40 }, (_, i) => [
           things the big apps don't do.
         </p>
       </div>
-      <div class="feats">
+      <div class="feats-wide">
         <div class="feat wide">
           <div>
             <span class="feat-icon"><KaraokeIcon /></span>
@@ -142,7 +142,7 @@ const WAVE = Array.from({ length: 40 }, (_, i) => [
                 <i data-music={music} data-voice={voice} style={`height:${music + voice}%`} />
               ))}
             </div>
-            <button type="button" class="switch" id="singer" aria-pressed="true">
+            <button type="button" class="singer" id="singer" aria-pressed="true">
               <b></b><span>Singer on</span>
             </button>
           </div>
@@ -164,6 +164,8 @@ const WAVE = Array.from({ length: 40 }, (_, i) => [
             </div>
           </div>
         </div>
+      </div>
+      <div class="feats">
         {
           FEATURES.map(([Icon, title, text]) => (
             <div class="feat">
@@ -197,15 +199,15 @@ const WAVE = Array.from({ length: 40 }, (_, i) => [
           PLATFORMS.map((p) => (
             <div class="plat" data-platform={p.id}>
               <PlatformIcon id={p.id} size={36} />
-              {!p.ready && <span class="tag">Coming soon</span>}
-              <h3>{p.name}</h3>
+              <h3>
+                {p.name}
+                {!p.ready && <span class="tag">Coming soon</span>}
+              </h3>
               <p>{p.note}</p>
               {p.id === "source" && (
-                <pre>
-                  <code>{SOURCE_STEPS}</code>
-                </pre>
+<pre set:text={SOURCE_STEPS} />
               )}
-              <a class={`btn ${p.ready && p.id !== "source" ? "main" : "line"}`} href={p.href}>
+              <a class={`btn ${p.ready && p.id !== "source" ? "btn-pink" : "btn-line"}`} href={p.href}>
                 {p.action}
               </a>
             </div>
@@ -215,15 +217,19 @@ const WAVE = Array.from({ length: 40 }, (_, i) => [
     </section>
 
     <section class="band faq" id="faq">
-      <div class="head"><h2>Questions</h2></div>
-      {
-        FAQ.map(([question, answer]) => (
-          <details>
-            <summary>{question}</summary>
-            <p>{answer}</p>
-          </details>
-        ))
-      }
+      <div class="faq-in">
+        <h2>Questions</h2>
+        <div>
+          {
+            FAQ.map(([question, answer]) => (
+              <details>
+                <summary>{question}</summary>
+                <p>{answer}</p>
+              </details>
+            ))
+          }
+        </div>
+      </div>
     </section>
 
     <footer class="band foot">

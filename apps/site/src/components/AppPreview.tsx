@@ -11,13 +11,11 @@ import {
   NextIcon,
   PauseIcon,
   PreviousIcon,
-  QueueIcon,
   RepeatIcon,
   SearchIcon,
   SettingsIcon,
   ShuffleIcon,
   StatsIcon,
-  VolumeIcon,
 } from "@looptone/ui/components/Icons";
 import { PlayButton } from "@looptone/ui/components/PlayButton";
 import { TrackTile } from "@looptone/ui/components/TrackTile";
@@ -165,15 +163,8 @@ function Desktop() {
             <HeartIcon filled size={18} />
           </span>
         </div>
+        {/* The phone covers the right end of the window, so the bar stops at its controls. */}
         <Controls />
-        <div className="shot-extra">
-          <KaraokeIcon />
-          <QueueIcon />
-          <VolumeIcon muted={false} />
-          <span className="shot-progress">
-            <i style={{ width: "70%" }} />
-          </span>
-        </div>
       </div>
     </div>
   );

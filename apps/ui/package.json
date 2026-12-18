@@ -2,6 +2,11 @@
   "name": "@looptone/ui",
   "private": true,
   "type": "module",
+  "exports": {
+    "./components/*": "./src/components/*.tsx",
+    "./styles.css": "./src/styles.css",
+    "./favicon.svg": "./public/favicon.svg"
+  },
   "scripts": {
     "dev": "bunx --bun vite",
     "build": "vite build",

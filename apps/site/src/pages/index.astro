@@ -1,0 +1,269 @@
+---
+import "@looptone/ui/styles.css";
+import "../site.css";
+import {
+  DownloadIcon,
+  FolderIcon,
+  HomeIcon,
+  KaraokeIcon,
+  Logo,
+  NoteIcon,
+  SearchIcon,
+  SoundIcon,
+  StatsIcon,
+} from "@looptone/ui/components/Icons";
+import favicon from "@looptone/ui/favicon.svg?url";
+import { AppPreview } from "../components/AppPreview";
+import { PlatformIcon } from "../components/PlatformIcon";
+import { PLATFORMS, REPO, SOURCE_STEPS } from "../platforms";
+
+const FEATURES = [
+  [
+    SearchIcon,
+    "Search anything",
+    "Find any song, or paste a playlist link to bring the whole list in.",
+  ],
+  [
+    HomeIcon,
+    "A Home that knows you",
+    "What you played lately, your artists, new releases, and what's popular in the languages you pick.",
+  ],
+  [
+    DownloadIcon,
+    "Downloads for offline",
+    "Save songs with their lyrics, for a flight or a bad connection.",
+  ],
+  [NoteIcon, "Synced lyrics", "Lyrics that follow the song, with its video beside them."],
+  [SoundIcon, "Sound your way", "Crossfade, an equalizer, volume levelling and a sleep timer."],
+  [
+    FolderIcon,
+    "Your own files",
+    "Add your music folder and those songs play from disk, next to everything else.",
+  ],
+] as const;
+
+const FAQ = [
+  [
+    "Is it free?",
+    "Yes. Looptone is free and open source under the AGPL-3.0 licence. There are no ads and nothing to pay for.",
+  ],
+  [
+    "Do I need an account?",
+    "No. There is no sign-up and no sign-in. Your likes, playlists, downloads and listening history are saved on your own computer.",
+  ],
+  [
+    "When is the Mac app coming?",
+    "The Mac app is built for Apple silicon (M1 and later) and is being tested. It will be on the releases page once it has run on a real Mac.",
+  ],
+  [
+    "What does karaoke need?",
+    "A graphics card the app can use through WebGPU. The desktop app has it. In a browser, use Chrome or Edge 113 or newer.",
+  ],
+  [
+    "Is there a Linux or iPhone app?",
+    "Not yet. On Linux, run Looptone from source and open it in your browser. The Android app is in the works.",
+  ],
+];
+
+// A stand-in listening history for the stats card: 18 weeks of days, each 0 to 3.
+const HEAT = Array.from({ length: 126 }, (_, i) => {
+  const v = (((i * 37) % 11) + (i % 7 > 4 ? 3 : 0)) % 10;
+  return v < 3 ? 0 : v < 6 ? 1 : v < 8 ? 2 : 3;
+});
+const WAVE = Array.from({ length: 40 }, (_, i) => [
+  30 + 28 * Math.abs(Math.sin(i * 0.7)),
+  20 + 20 * Math.abs(Math.sin(i * 1.9)),
+]);
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <title>Looptone · Your music, on your own computer</title>
+    <meta
+      name="description"
+      content="Looptone is a free, open source music player. Stream any song, save the ones you love for offline, and sing along with the singer turned off. No account."
+    />
+    <link rel="icon" type="image/svg+xml" href={favicon} />
+  </head>
+  <body>
+    <nav class="top">
+      <a class="home-link" href="#top" aria-label="Looptone home"><Logo /></a>
+      <div class="top-links">
+        <a href="#features">Features</a>
+        <a href="#download">Download</a>
+        <a href="#faq">FAQ</a>
+      </div>
+      <a class="gh" href={REPO}>GitHub</a>
+      <a class="btn main small" href="#download">Download</a>
+    </nav>
+
+    <header class="band hero" id="top">
+      <h1>Your music, on your own computer.</h1>
+      <p class="sub">
+        Stream any song, save the ones you love for offline, and sing along with the singer turned
+        off. No account, no sign-in.
+      </p>
+      <div class="cta">
+        <a class="btn main" id="get" href="#download">
+          <DownloadIcon size={20} />
+          <span>Download Looptone</span>
+        </a>
+        <a class="btn line" href="#download">Other platforms</a>
+      </div>
+      <p class="fine" id="get-note">Free and open source</p>
+      <AppPreview />
+    </header>
+
+    <section class="band" id="features">
+      <div class="head">
+        <h2>Everything you play, kept close</h2>
+        <p>
+          A full music app: search, a Home that learns what you like, lyrics, downloads, and a few
+          things the big apps don't do.
+        </p>
+      </div>
+      <div class="feats">
+        <div class="feat wide">
+          <div>
+            <span class="feat-icon"><KaraokeIcon /></span>
+            <h3>Karaoke on any song</h3>
+            <p>
+              Turn the singer off and keep the music. The voice is removed on your own graphics
+              card, and each song is kept so it plays straight away next time.
+            </p>
+          </div>
+          <div class="kara">
+            <div class="wave" id="wave">
+              {WAVE.map(([music, voice]) => (
+                <i data-music={music} data-voice={voice} style={`height:${music + voice}%`} />
+              ))}
+            </div>
+            <button type="button" class="switch" id="singer" aria-pressed="true">
+              <b></b><span>Singer on</span>
+            </button>
+          </div>
+        </div>
+        <div class="feat wide">
+          <div>
+            <span class="feat-icon"><StatsIcon /></span>
+            <h3>See how you listen</h3>
+            <p>
+              A heatmap of every day you played music, your streak, your top songs and artists, and
+              liked songs you haven't played in a while.
+            </p>
+          </div>
+          <div>
+            <div class="heat">{HEAT.map((level) => <i data-level={level} />)}</div>
+            <div class="streak">
+              <div><b class="streak-num">12</b><span>day streak</span></div>
+              <div><b class="streak-num">86</b><span>days this half year</span></div>
+            </div>
+          </div>
+        </div>
+        {
+          FEATURES.map(([Icon, title, text]) => (
+            <div class="feat">
+              <span class="feat-icon"><Icon /></span>
+              <h3>{title}</h3>
+              <p>{text}</p>
+            </div>
+          ))
+        }
+      </div>
+      <p class="fine">Songs, artists, lyrics and numbers in the pictures are mock data.</p>
+    </section>
+
+    <section class="band own">
+      <h2>No account. Your library lives on your computer.</h2>
+      <ul>
+        <li>Nothing to sign up for and nothing to sign in to.</li>
+        <li>Likes, playlists and downloads are saved on your own computer.</li>
+        <li>Downloaded and local songs play from disk, with no internet.</li>
+        <li>Open source under the AGPL-3.0 licence.</li>
+      </ul>
+    </section>
+
+    <section class="band" id="download">
+      <div class="head">
+        <h2>Download Looptone</h2>
+        <p>Free on every platform. Installers come straight from GitHub Releases.</p>
+      </div>
+      <div class="plats">
+        {
+          PLATFORMS.map((p) => (
+            <div class="plat" data-platform={p.id}>
+              <PlatformIcon id={p.id} size={36} />
+              {!p.ready && <span class="tag">Coming soon</span>}
+              <h3>{p.name}</h3>
+              <p>{p.note}</p>
+              {p.id === "source" && (
+                <pre>
+                  <code>{SOURCE_STEPS}</code>
+                </pre>
+              )}
+              <a class={`btn ${p.ready && p.id !== "source" ? "main" : "line"}`} href={p.href}>
+                {p.action}
+              </a>
+            </div>
+          ))
+        }
+      </div>
+    </section>
+
+    <section class="band faq" id="faq">
+      <div class="head"><h2>Questions</h2></div>
+      {
+        FAQ.map(([question, answer]) => (
+          <details>
+            <summary>{question}</summary>
+            <p>{answer}</p>
+          </details>
+        ))
+      }
+    </section>
+
+    <footer class="band foot">
+      <Logo />
+      <span>AGPL-3.0</span>
+      <a href={REPO}>GitHub</a>
+      <a href={`${REPO}/releases`}>Releases</a>
+    </footer>
+
+    <script>
+      import { detectPlatform, PLATFORMS } from "../platforms";
+
+      // Point the hero button at the visitor's own build, and mark its card.
+      const mine = PLATFORMS.find((p) => p.id === detectPlatform(navigator.userAgent));
+      const get = document.getElementById("get");
+      const note = document.getElementById("get-note");
+      if (mine && get && note) {
+        document.querySelector(`[data-platform="${mine.id}"]`)?.classList.add("yours");
+        if (mine.ready && mine.id !== "source") {
+          get.setAttribute("href", mine.href);
+          const label = get.querySelector("span");
+          if (label) label.textContent = `Download for ${mine.name}`;
+        } else if (!mine.ready) {
+          note.textContent = `${mine.name} is coming soon · Free and open source`;
+        }
+      }
+
+      // The karaoke card's switch: turning the singer off leaves only the music in the wave.
+      const singer = document.getElementById("singer");
+      singer?.addEventListener("click", () => {
+        const on = singer.getAttribute("aria-pressed") !== "true";
+        singer.setAttribute("aria-pressed", String(on));
+        const label = singer.querySelector("span");
+        if (label) label.textContent = on ? "Singer on" : "Singer off";
+        for (const bar of document.querySelectorAll<HTMLElement>("#wave i")) {
+          const music = Number(bar.dataset.music);
+          bar.style.height = `${on ? music + Number(bar.dataset.voice) : music}%`;
+        }
+        document.getElementById("wave")?.toggleAttribute("data-quiet", !on);
+      });
+    </script>
+  </body>
+</html>

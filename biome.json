@@ -10,7 +10,9 @@
       "!**/*.md",
       "!**/src-tauri/target",
       "!**/src-tauri/gen",
-      "!apps/native/android/build"
+      "!apps/native/plugin/android/prebuilt",
+      "!apps/native/plugin/android/build",
+      "!apps/native/plugin/android/.cxx"
     ]
   },
   "formatter": { "indentStyle": "space", "lineWidth": 100 },

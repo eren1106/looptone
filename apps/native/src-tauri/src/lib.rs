@@ -1,9 +1,9 @@
 // The Looptone app: a window that shows the UI of a Looptone server it runs itself. On desktop the
 // server is a separate program (a Tauri sidecar). On Android, which can't run one, the server runs
-// on Node inside the app: see mobile.rs and apps/native/android/.
+// on Node inside the app: see the plugin in apps/native/plugin.
 
 #[cfg(mobile)]
-mod mobile;
+use tauri_plugin_looptone as mobile;
 
 #[cfg(desktop)]
 use std::net::TcpListener;
@@ -146,7 +146,7 @@ fn wait_for_server(
     }
 }
 
-/// Start the server inside the app (mobile.rs) and wait until it answers. Returns the page to show:
+/// Start the server inside the app (the plugin) and wait until it answers. Returns the page to show:
 /// the server's address with the secret key it was started with. The error is a message for the user.
 #[cfg(mobile)]
 fn start_server(app: &AppHandle, port: u16) -> Result<Url, String> {

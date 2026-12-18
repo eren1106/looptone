@@ -1,4 +1,4 @@
-# Build the Android app's APK (apps/native/android, scripts/tauri.ts android). Runs on every push
+# Build the Android app's APK (apps/native/plugin, scripts/tauri.ts android). Runs on every push
 # to the android branch, from "Run workflow" on the Actions tab, and from release.yml on tags.
 # Download the APK from the run's page.
 #
@@ -30,7 +30,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - uses: actions/cache@v4
         with:
-          path: apps/native/android/build/nodejs-mobile.zip
+          path: apps/native/plugin/android/prebuilt/nodejs-mobile.zip
           key: nodejs-mobile-v22.24.0-android
       - run: bun install --frozen-lockfile
       # The runner comes with the Android SDK and several NDKs.
@@ -46,8 +46,17 @@ jobs:
         run: |
           if [ -n "$KEYSTORE_BASE64" ]; then
             echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/looptone.p12"
-            echo "LOOPTONE_KEYSTORE=$RUNNER_TEMP/looptone.p12" >> "$GITHUB_ENV"
-            echo "LOOPTONE_KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
+            # The Android build signs with the key these Gradle properties name, the way Android
+            # Studio's "Generate Signed APK" does. They live outside the project, so no key or
+            # password is ever in the repository.
+            props="${GRADLE_USER_HOME:-$HOME/.gradle}/gradle.properties"
+            mkdir -p "$(dirname "$props")"
+            {
+              echo "android.injected.signing.store.file=$RUNNER_TEMP/looptone.p12"
+              echo "android.injected.signing.store.password=$KEYSTORE_PASSWORD"
+              echo "android.injected.signing.key.alias=looptone"
+              echo "android.injected.signing.key.password=$KEYSTORE_PASSWORD"
+            } >> "$props"
             echo "flags=" >> "$GITHUB_OUTPUT"
           else
             echo "No signing key in the secrets: building a debug APK."

@@ -52,6 +52,20 @@ Then build again. The build script adds each one it finds to
 `LOOPTONE_YTDLP`, with the app's folder first on the PATH so yt-dlp finds
 deno. The folder is ignored by git.
 
+## Android
+
+`bun android:build` builds an APK for arm64 phones (`bun android:build --debug` for a debug
+build). It needs the Android SDK, the NDK (`NDK_HOME`) and a JDK.
+
+- `plugin/`: the Android half of the app, as a Tauri plugin, which Tauri adds to the build by
+  itself. Its Kotlin (`plugin/android`) starts the server on Node (nodejs-mobile) in a process of
+  its own, runs yt-dlp through youtubedl-android, and keeps playing with the screen off.
+- `src-tauri/gen/android`: Tauri's Android project. The build script makes it on each machine,
+  since it holds that machine's paths, so it is not in git.
+- Signing: Gradle's `android.injected.signing.*` properties name the key, as
+  `.github/workflows/android.yml` does. Without them the APK is unsigned (release) or signed with
+  a debug key.
+
 ## Details
 
 - Port: 4517 every launch, because the UI keeps its settings in

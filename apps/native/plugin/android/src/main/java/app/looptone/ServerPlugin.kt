@@ -1,4 +1,4 @@
-// The Tauri plugin the Rust side (src-tauri/src/mobile.rs) calls to start the server, which runs
+// The Tauri plugin the Rust side (plugin/src/lib.rs) calls to start the server, which runs
 // in a process of its own (NodeService), and to learn whether it stopped.
 package app.looptone
 

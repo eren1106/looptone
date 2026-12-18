@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Merged into the app's manifest that `tauri android init` makes (app.gradle.kts). -->
+<!-- Android merges this into the app's manifest. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <!-- PlaybackService: playing with the screen off, with the media notification. -->
@@ -8,7 +8,8 @@
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
-    <application>
+    <!-- Plain http to the server inside the app only (res/xml/network_security_config.xml). -->
+    <application android:networkSecurityConfig="@xml/network_security_config">
         <!-- The server, in a process of its own: Node ends its process when it exits. -->
         <service
             android:name="app.looptone.NodeService"

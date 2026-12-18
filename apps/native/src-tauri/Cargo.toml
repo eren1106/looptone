@@ -24,3 +24,7 @@ windows-sys = { version = "0.59", features = [
   "Win32_System_JobObjects",
   "Win32_System_Threading",
 ] }
+
+# The Android half of the app (../plugin).
+[target.'cfg(target_os = "android")'.dependencies]
+tauri-plugin-looptone = { path = "../plugin" }

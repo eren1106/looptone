@@ -5,9 +5,9 @@
 // to the app; without them the server uses the ones on the PATH.
 //
 // Android: `bun run scripts/tauri.ts android [tauri android build args]`. Builds the server for
-// Node and the UI, fetches nodejs-mobile, makes src-tauri/gen/android, adds Looptone's part
-// (android/app.gradle.kts) and builds an APK for arm64 phones. Needs the Android SDK, NDK and a
-// JDK (README.md).
+// Node and the UI, fetches nodejs-mobile, puts them where the plugin's Android library takes them
+// from (plugin/android/prebuilt), makes src-tauri/gen/android and builds an APK for arm64 phones.
+// Needs the Android SDK, NDK and a JDK (README.md).
 import {
   appendFileSync,
   copyFileSync,
@@ -29,12 +29,12 @@ if (mode !== "dev" && mode !== "build" && mode !== "android") {
   process.exit(1);
 }
 
-const desktopDir = join(import.meta.dir, "..");
-const root = join(desktopDir, "../..");
-const binaries = join(desktopDir, "src-tauri/binaries");
+const appDir = join(import.meta.dir, "..");
+const root = join(appDir, "../..");
+const binaries = join(appDir, "src-tauri/binaries");
 const exe = process.platform === "win32" ? ".exe" : "";
 // `bun x tauri` loses the quotes around arguments on Windows, so run the CLI's script directly.
-const tauri = Bun.resolveSync("@tauri-apps/cli/tauri.js", desktopDir);
+const tauri = Bun.resolveSync("@tauri-apps/cli/tauri.js", appDir);
 
 function run(cmd: string[], cwd = root): void {
   // The environment as it is now, with what this script set (Bun's default is the one it started with).
@@ -67,7 +67,7 @@ function buildDesktop(mode: "dev" | "build"): void {
   }
 
   const config = JSON.stringify({ bundle: { externalBin } });
-  run(["bun", tauri, mode, "--config", config, ...tauriArgs], desktopDir);
+  run(["bun", tauri, mode, "--config", config, ...tauriArgs], appDir);
 }
 
 /**
@@ -86,31 +86,37 @@ function buildAndroid(): void {
   // space in it.
   if (process.platform === "win32" && root.includes(" "))
     process.env.CARGO_TARGET_DIR ??= join(homedir(), ".cache", "looptone", "android-target");
-  const android = join(desktopDir, "android");
-  const build = join(android, "build");
+  const prebuilt = join(appDir, "plugin/android/prebuilt");
 
   // The server and the UI, as assets that NodeService.kt unpacks on the phone.
   run(["bun", "run", "--filter", "@looptone/server", "build:node"]);
   run(["bun", "run", "--filter", "@looptone/ui", "build"]);
-  const assets = join(build, "assets/looptone");
+  const assets = join(prebuilt, "assets/looptone");
   rmSync(assets, { recursive: true, force: true });
   mkdirSync(assets, { recursive: true });
   copyFileSync(join(root, "apps/server/dist/node/server.mjs"), join(assets, "server.mjs"));
   cpSync(join(root, "apps/ui/dist"), join(assets, "ui"), { recursive: true });
 
-  fetchNodejsMobile(build);
+  fetchNodejsMobile(prebuilt);
 
   // The desktop app's sidecar and resources are no use on a phone, and Tauri would look for them.
   const config = JSON.stringify({ bundle: { externalBin: [], resources: [] } });
-  const gen = join(desktopDir, "src-tauri/gen/android");
+  // Tauri's Android project is made on each machine (it holds this machine's paths). Looptone's
+  // Android code is a plugin Tauri adds by itself (plugin/), except one app setting a plugin can't
+  // make: youtubedl-android runs Python and QuickJS as programs from the native library folder,
+  // so the app's libraries must be unpacked on install.
+  const gen = join(appDir, "src-tauri/gen/android");
   if (!existsSync(gen))
     run(
       ["bun", tauri, "android", "init", "--ci", "--skip-targets-install", "--config", config],
-      desktopDir,
+      appDir,
     );
   const gradle = join(gen, "app/build.gradle.kts");
-  const ours = readFileSync(join(android, "app.gradle.kts"), "utf8");
-  if (!readFileSync(gradle, "utf8").includes("---- Looptone:")) appendFileSync(gradle, ours);
+  if (!readFileSync(gradle, "utf8").includes("useLegacyPackaging"))
+    appendFileSync(
+      gradle,
+      "\n// Added by Looptone's scripts/tauri.ts.\nandroid { packaging { jniLibs { useLegacyPackaging = true } } }\n",
+    );
 
   run(
     [
@@ -126,15 +132,15 @@ function buildAndroid(): void {
       config,
       ...tauriArgs,
     ],
-    desktopDir,
+    appDir,
   );
 }
 
-/** Download nodejs-mobile once, check it, and unpack it into `build/libnode`. */
-function fetchNodejsMobile(build: string): void {
-  const dir = join(build, "libnode");
+/** Download nodejs-mobile once, check it, and unpack it into `prebuilt/libnode`. */
+function fetchNodejsMobile(prebuilt: string): void {
+  const dir = join(prebuilt, "libnode");
   if (existsSync(join(dir, "bin/arm64-v8a/libnode.so"))) return;
-  const zip = join(build, "nodejs-mobile.zip");
+  const zip = join(prebuilt, "nodejs-mobile.zip");
   if (!existsSync(zip) || sha256(zip) !== NODEJS_MOBILE.sha256) {
     console.log(`Downloading ${NODEJS_MOBILE.url}`);
     run(["curl", "-fL", "--retry", "3", "-o", zip, NODEJS_MOBILE.url]);
@@ -144,7 +150,7 @@ function fetchNodejsMobile(build: string): void {
     rmSync(zip);
     throw new Error(`nodejs-mobile has checksum ${got}, not the pinned ${NODEJS_MOBILE.sha256}`);
   }
-  const unpacked = join(build, "nodejs-mobile");
+  const unpacked = join(prebuilt, "nodejs-mobile");
   rmSync(unpacked, { recursive: true, force: true });
   mkdirSync(unpacked, { recursive: true });
   // Windows' own tar reads zips; Git Bash's tar, first on its PATH, takes "C:" for a remote host.

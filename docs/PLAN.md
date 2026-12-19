@@ -64,7 +64,7 @@ looptone/
   packages/core/   types, queue logic, recommendation scoring, source ranking (pure, unit-tested)
   apps/server/     Bun + Hono: catalog, stream proxy, lyrics, library API, SQLite
   apps/ui/         React + Vite
-  apps/desktop/    Tauri 2 shell; sidecars: server binary, yt-dlp, deno
+  apps/native/    Tauri 2 shell; sidecars: server binary, yt-dlp, deno
 ```
 
 `packages/core` has no input or output of its own. Everything that touches

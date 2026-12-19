@@ -4,6 +4,8 @@
 //
 // The folder: `models` holds the model, `songs` the finished instrumentals, and `.work` whatever
 // is still arriving, so that a half file is never served or mistaken for a whole one.
+
+import { createHash } from "node:crypto";
 import {
   existsSync,
   mkdirSync,
@@ -29,7 +31,7 @@ import {
   type TrackId,
 } from "@looptone/core";
 import { type Context, Hono } from "hono";
-import { serveFile } from "./files";
+import { fileWriter, serveFile } from "./files";
 
 const WORK = ".work";
 /** The page saves instrumentals as Ogg Opus. */
@@ -104,13 +106,13 @@ export function createKaraoke({
       if (!response.ok || !response.body)
         throw new Error(`The download failed: the server answered ${response.status}.`);
       const total = Number(response.headers.get("content-length")) || 0;
-      const hash = new Bun.CryptoHasher("sha256");
-      const writer = Bun.file(into).writer();
+      const hash = createHash("sha256");
+      const writer = fileWriter(into);
       let got = 0;
       try {
         for await (const chunk of response.body) {
           hash.update(chunk);
-          writer.write(chunk);
+          await writer.write(chunk);
           got += chunk.byteLength;
           if (total) current.percent = Math.min(99, Math.floor((got / total) * 100));
         }
@@ -208,7 +210,7 @@ export function createKaraoke({
       track: Track | null = null,
     ): Promise<string | null> {
       const into = workFile(nameOf(id));
-      const writer = Bun.file(into).writer();
+      const writer = fileWriter(into);
       let size = 0;
       let start = new Uint8Array(0);
       let failure: string | null = null;
@@ -221,7 +223,7 @@ export function createKaraoke({
               break;
             }
             if (start.length < 4) start = Uint8Array.from([...start, ...chunk.subarray(0, 4)]);
-            writer.write(chunk);
+            await writer.write(chunk);
           }
         } finally {
           await writer.end();

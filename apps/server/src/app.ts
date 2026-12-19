@@ -18,6 +18,7 @@ import type { Library } from "./library";
 import { libraryRoutes } from "./libraryRoutes";
 import type { LocalFiles } from "./local";
 import type { StreamKind, Streams } from "./streams";
+import { requireToken } from "./token";
 
 export type Deps = {
   catalog: Catalog;
@@ -26,6 +27,8 @@ export type Deps = {
   downloads: Downloads;
   local: LocalFiles;
   fetch?: typeof fetch;
+  /** The secret key every request must carry (token.ts). Unset on desktop. */
+  token?: string | undefined;
 };
 
 /** Response headers the browser needs to play and seek. */
@@ -51,6 +54,8 @@ const linkFailure = (c: Context, problem: LinkProblem) =>
 export function createApp(deps: Deps) {
   const { catalog, streams, library, downloads, local, fetch: fetchFn = fetch } = deps;
   const app = new Hono();
+  // First, so that it guards every route, those added after createApp included.
+  app.use(requireToken(deps.token));
 
   app.onError((e, c) => {
     console.error(e);

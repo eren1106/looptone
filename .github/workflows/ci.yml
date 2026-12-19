@@ -14,3 +14,9 @@ jobs:
       - run: bun run typecheck
       - run: bun run test
       - run: bun run --filter @looptone/ui build
+      # The Android app runs the server on Node: check that the Node build still starts and works.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: bun run --cwd apps/server build:node
+      - run: bun run --cwd apps/server smoke:node

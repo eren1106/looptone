@@ -1,6 +1,6 @@
 // The library on disk: liked songs, playlists and plays. Inputs are already parsed; this file trusts
 // its types. Every write that touches more than one row runs in one transaction.
-import type { Database } from "bun:sqlite";
+
 import {
   type HistoryPage,
   inRange,
@@ -18,6 +18,7 @@ import {
   type TrackKind,
 } from "@looptone/core";
 import { transaction } from "./db";
+import type { Database } from "./sqlite";
 
 /** The result of a playlist edit. "conflict" means the playlist is not in the state the edit assumed. */
 export type Edit =

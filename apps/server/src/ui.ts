@@ -1,5 +1,6 @@
 import { resolve, sep } from "node:path";
 import type { Hono } from "hono";
+import { staticFile } from "./files";
 
 /**
  * Serve the UI build from `dir` on every path that is not an API or stream route. Unknown paths
@@ -14,9 +15,9 @@ export function serveUi(app: Hono, dir: string): void {
       return c.notFound();
     const file = resolve(root, `.${path}`);
     if (file.startsWith(root + sep)) {
-      const asset = Bun.file(file);
-      if (await asset.exists()) return new Response(asset);
+      const asset = await staticFile(file);
+      if (asset) return asset;
     }
-    return new Response(Bun.file(resolve(root, "index.html")));
+    return (await staticFile(resolve(root, "index.html"))) ?? c.notFound();
   });
 }

@@ -1,0 +1,12 @@
+# The Android half of the app: Kotlin that starts the server on Node in a process of its own,
+# plays in the background and shows the media controls (android/). Tauri adds a plugin's Android
+# project to the app's build by itself, through `links` and build.rs.
+[package]
+name = "tauri-plugin-looptone"
+version = "0.1.0"
+edition = "2021"
+links = "tauri-plugin-looptone"
+
+[dependencies]
+tauri = { version = "2", features = [] }
+serde = { version = "1", features = ["derive"] }

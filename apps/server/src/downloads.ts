@@ -4,7 +4,7 @@
 // A row in `downloads` is a song the user asked for. It gets its file name only once the whole file
 // is in the downloads folder, so a half file is never served. The queue lives in the database: after
 // a restart, a song that was queued or half downloaded starts again from the beginning.
-import type { Database } from "bun:sqlite";
+
 import { existsSync, mkdirSync, readdirSync, renameSync, rmSync, statSync } from "node:fs";
 import { extname, join } from "node:path";
 import {
@@ -17,6 +17,7 @@ import {
 } from "@looptone/core";
 import { transaction } from "./db";
 import type { Library } from "./library";
+import type { Database } from "./sqlite";
 import { runYtDlp, type YtDlp } from "./streams";
 
 export const MAX_ACTIVE = 2;

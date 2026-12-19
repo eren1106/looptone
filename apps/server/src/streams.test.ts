@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import type { VideoId } from "@looptone/core";
-import { createStreams, EXPIRY_MARGIN_MS, expiresAt } from "./streams";
+import { createStreams, EXPIRY_MARGIN_MS, expiresAt, ytDlpCommand } from "./streams";
 
 const id = "jNQXAC9IVRw" as VideoId;
 const url = (expireSec: number, n = 1) =>
@@ -48,4 +48,17 @@ test("drop forgets a URL", async () => {
   await streams.get(id);
   streams.drop(id);
   expect((await streams.get(id)).url).toBe(url(9e9, 2));
+});
+
+test("yt-dlp is the one on the PATH, or LOOPTONE_YTDLP after its prefix", () => {
+  expect(ytDlpCommand(["-g", "x"], {})).toEqual(["yt-dlp", ["-g", "x"]]);
+  const android = {
+    LOOPTONE_YTDLP: "/lib/libpython.so",
+    LOOPTONE_YTDLP_PREFIX: JSON.stringify(["/files/yt-dlp", "--js-runtimes", "quickjs:/lib/qjs"]),
+  };
+  expect(ytDlpCommand(["-g", "x"], android)).toEqual([
+    "/lib/libpython.so",
+    ["/files/yt-dlp", "--js-runtimes", "quickjs:/lib/qjs", "-g", "x"],
+  ]);
+  expect(() => ytDlpCommand([], { LOOPTONE_YTDLP_PREFIX: '{"a":1}' })).toThrow();
 });

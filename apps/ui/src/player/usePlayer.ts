@@ -20,6 +20,7 @@ import {
   youtubeUnreachable,
 } from "../api";
 import { loadVolume, saveResume, saveVolume } from "../storage";
+import { listenToAndroid, showOnAndroid } from "./androidMedia";
 import { getKaraoke, setKaraokeOn } from "./karaokeStore";
 import { finished, heard, type Listen, newListenId, seeked, startListen, toReport } from "./listen";
 import { Output } from "./output";
@@ -340,4 +341,23 @@ function useMediaSession(
       for (const name of events) audio.removeEventListener(name, sync);
     };
   }, [audio, dispatch, playAudio]);
+
+  // The Android app's notification and lock screen, which the Media Session doesn't reach.
+  useEffect(() => {
+    const show = () => showOnAndroid(track, !audio.paused);
+    show();
+    audio.addEventListener("play", show);
+    audio.addEventListener("pause", show);
+    const stop = listenToAndroid((action) => {
+      if (action === "play") playAudio();
+      else if (action === "pause") audio.pause();
+      else if (action === "next") dispatch({ type: "next" });
+      else dispatch({ type: "previous", positionMs: audio.currentTime * 1000 });
+    });
+    return () => {
+      audio.removeEventListener("play", show);
+      audio.removeEventListener("pause", show);
+      stop();
+    };
+  }, [audio, track, dispatch, playAudio]);
 }

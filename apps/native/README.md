@@ -35,6 +35,20 @@ before it opens (System Settings → Privacy & Security → Open Anyway).
 For UI work, `bun run --filter @looptone/ui dev` in a browser is faster: the
 desktop app shows the UI build, not Vite.
 
+## Releasing
+
+The version is `"version"` in `src-tauri/tauri.conf.json`. It is the one version of
+every app (the installer, the Mac app, the APK, and the server's `/api/about`), and nothing
+raises it but you.
+
+1. Raise `"version"`, for example to `0.2.0`, and commit it.
+2. Push a tag with the same number: `git tag v0.2.0` then `git push origin v0.2.0`. The
+   release workflow builds from the tag and doesn't check that it matches the file.
+3. Publish the draft release on GitHub once its files look right.
+
+Android won't install an APK over one with a higher version, so a release never goes back
+down. The same version again is fine.
+
 ## yt-dlp and deno
 
 The server needs yt-dlp, and yt-dlp needs deno for YouTube. Without bundled

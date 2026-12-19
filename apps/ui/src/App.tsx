@@ -30,8 +30,6 @@ import { type FocusRequest, SearchScreen } from "./screens/Search";
 import { SettingsScreen } from "./screens/Settings";
 import { StatsScreen } from "./screens/Stats";
 import { FirstTaste, TasteScreen } from "./screens/Taste";
-import { Welcome } from "./screens/Welcome";
-import { hasStarted, markStarted } from "./storage";
 
 const HOME: Route = { name: "home" };
 
@@ -64,17 +62,6 @@ export function App() {
   const [lyricsOpen, setLyricsOpen] = useState(false);
   const showNowPlaying = lyricsOpen && playingId !== null;
   const closeNowPlaying = useCallback(() => setLyricsOpen(false), []);
-
-  /** A song has played on this device, ever. Until then the first-launch screen shows. */
-  const [started, setStarted] = useState(hasStarted);
-  /** The user typed on the first-launch screen and moved on to Search, this visit only. */
-  const [typed, setTyped] = useState(false);
-  useEffect(() => {
-    if (started || !playingId) return;
-    markStarted();
-    setStarted(true);
-  }, [started, playingId]);
-  const showWelcome = !started && !typed && !playingId;
 
   /**
    * The screen comes from the URL, and the browser's history is the app's: its Back and Forward
@@ -157,12 +144,11 @@ export function App() {
     const onKey = (e: KeyboardEvent) => {
       if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== "k") return;
       e.preventDefault();
-      if (showWelcome) document.getElementById("welcome-search")?.focus();
-      else openSearch(true);
+      openSearch(true);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [openSearch, showWelcome]);
+  }, [openSearch]);
 
   const play = (tracks: readonly Track[], start: number) => player.play(tracks, start);
 
@@ -253,22 +239,6 @@ export function App() {
     return (
       <>
         <FirstTaste notify={notify} />
-        <Toast message={toast} onDismiss={dismissToast} />
-      </>
-    );
-
-  if (showWelcome)
-    return (
-      <>
-        <Welcome
-          onPlay={play}
-          onType={(text) => {
-            setTyped(true);
-            setQuery(text);
-            go({ name: "search" }, 0, text);
-            setSearchFocus({ selectAll: false });
-          }}
-        />
         <Toast message={toast} onDismiss={dismissToast} />
       </>
     );

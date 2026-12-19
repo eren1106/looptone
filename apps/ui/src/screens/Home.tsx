@@ -66,7 +66,6 @@ export function HomeScreen({ player, nowPlaying, onPlay, onNavigate, onOpenSearc
                 key={track.id}
                 track={track}
                 nowPlaying={nowPlaying}
-                variant="home"
                 onPlay={() => onPlay(recent.data, i)}
               />
             ))}
@@ -110,7 +109,6 @@ export function HomeScreen({ player, nowPlaying, onPlay, onNavigate, onOpenSearc
                 key={track.id}
                 track={track}
                 nowPlaying={nowPlaying}
-                variant="home"
                 onPlay={() => onPlay(charts.data.trending, i)}
               />
             ))}

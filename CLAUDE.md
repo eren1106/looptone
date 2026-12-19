@@ -10,6 +10,8 @@ bun:sqlite), `apps/ui` (React, Vite), `apps/native` (Tauri around the server: th
 - `bun run --cwd apps/ui build`: the server serves `apps/ui/dist`, so rebuild before checking a
   UI change through the server.
 - `bun desktop:build`: the Windows installer.
+- `bun run --cwd apps/site dev`: the landing site (Astro, port 4321). It renders the app's own
+  components and `styles.css` from `@looptone/ui` to static HTML.
 
 ## Running it safely
 - The owner's own server runs on port 4517 with their real library (`%APPDATA%\Looptone`), and

@@ -1,6 +1,6 @@
-# Push a tag like v0.2.0 to build the Windows installer and the Mac app and attach them to a draft
-# GitHub Release. Publish the draft by hand once it looks right. "Run workflow" on the Actions tab
-# builds both without a release: download them from the run's page.
+# Push a tag like v0.2.0 to build the Windows installer, the Mac app and the Android APK and attach
+# them to a draft GitHub Release. Publish the draft by hand once it looks right. "Run workflow" on
+# the Actions tab builds them without a release: download them from the run's page.
 name: release
 on:
   push:
@@ -53,8 +53,14 @@ jobs:
           path: ${{ matrix.files }}
           if-no-files-found: error
 
+  # The APK keeps its version in its name (Looptone-0.2.0.apk); the landing site finds it in the
+  # newest release through GitHub's API.
+  android:
+    uses: ./.github/workflows/android.yml
+    secrets: inherit
+
   release:
-    needs: build
+    needs: [build, android]
     if: startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-latest
     permissions:
@@ -64,6 +70,12 @@ jobs:
         with:
           path: artifacts
           merge-multiple: true
+      # The same file names every release, so the landing site can link to
+      # releases/latest/download/<name> and the click starts the download.
+      - name: Give the installers fixed names
+        run: |
+          mv artifacts/*.exe artifacts/Looptone-Setup.exe
+          mv artifacts/*.dmg artifacts/Looptone.dmg
       - uses: softprops/action-gh-release@v2
         with:
           draft: true

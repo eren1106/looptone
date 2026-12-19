@@ -55,7 +55,9 @@ deno. The folder is ignored by git.
 ## Android
 
 `bun android:build` builds an APK for arm64 phones (`bun android:build --debug` for a debug
-build). It needs the Android SDK, the NDK (`NDK_HOME`) and a JDK.
+build). It needs the Android SDK, the NDK (`NDK_HOME`) and a JDK. The APK is
+`Looptone-<version>.apk` (`-debug`, or `-unsigned` without a signing key), in
+`src-tauri/gen/android/app/build/outputs/apk/universal/`, under `release` or `debug`.
 
 - `plugin/`: the Android half of the app, as a Tauri plugin, which Tauri adds to the build by
   itself. Its Kotlin (`plugin/android`) starts the server on Node (nodejs-mobile) in a process of

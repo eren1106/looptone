@@ -64,6 +64,12 @@ jobs:
         with:
           path: artifacts
           merge-multiple: true
+      # The same file names every release, so the landing site can link to
+      # releases/latest/download/<name> and the click starts the download.
+      - name: Give the installers fixed names
+        run: |
+          mv artifacts/*.exe artifacts/Looptone-Setup.exe
+          mv artifacts/*.dmg artifacts/Looptone.dmg
       - uses: softprops/action-gh-release@v2
         with:
           draft: true

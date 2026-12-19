@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { detectPlatform } from "./platforms";
+import { detectPlatform, PLATFORMS } from "./platforms";
 
 test("detectPlatform names the build for each kind of computer and phone", () => {
   const agents: [string, ReturnType<typeof detectPlatform>][] = [
@@ -12,4 +12,15 @@ test("detectPlatform names the build for each kind of computer and phone", () =>
     ["curl/8.0", null],
   ];
   for (const [agent, platform] of agents) expect(detectPlatform(agent)).toBe(platform);
+});
+
+test("each direct download names a file the release workflow uploads", async () => {
+  const workflow = await Bun.file(
+    `${import.meta.dir}/../../../.github/workflows/release.yml`,
+  ).text();
+  const files = PLATFORMS.flatMap(
+    (p) => p.href.match(/\/releases\/latest\/download\/(.+)$/)?.[1] ?? [],
+  );
+  expect(files).toContain("Looptone-Setup.exe");
+  for (const file of files) expect(workflow).toContain(`artifacts/${file}`);
 });

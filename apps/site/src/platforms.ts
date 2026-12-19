@@ -1,5 +1,7 @@
 export const REPO = "https://github.com/eren1106/looptone";
 const RELEASES = `${REPO}/releases`;
+/** A file in the newest published release. The release workflow gives each installer this fixed name. */
+const latestDownload = (file: string) => `${RELEASES}/latest/download/${file}`;
 
 export type PlatformId = "windows" | "mac" | "android" | "source";
 
@@ -19,7 +21,7 @@ export const PLATFORMS: Platform[] = [
     name: "Windows",
     note: "Windows 10 and 11. One installer, with yt-dlp inside.",
     ready: true,
-    href: `${RELEASES}/latest`,
+    href: latestDownload("Looptone-Setup.exe"),
     action: "Download .exe",
   },
   {

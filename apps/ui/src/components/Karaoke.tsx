@@ -1,5 +1,6 @@
 import { KARAOKE_MODEL_MB, type KaraokeSong, karaokeReady, type Track } from "@looptone/core";
 import { useEffect } from "react";
+import { inAndroidApp } from "../platform";
 import {
   downloadKaraokeModel,
   type KaraokeState,
@@ -20,6 +21,11 @@ import "./karaoke.css";
  * sets it up: nothing is downloaded before the owner asks.
  */
 export function KaraokeButton({ track }: { track: Track | null }) {
+  if (inAndroidApp) return null;
+  return <KaraokeControl track={track} />;
+}
+
+function KaraokeControl({ track }: { track: Track | null }) {
   const karaokeState = useKaraoke();
   const { setup, songs, unsupported } = karaokeState;
   const karaoke = track !== null && karaokeState.on === track.id;

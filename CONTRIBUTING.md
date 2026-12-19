@@ -30,7 +30,7 @@ LOOPTONE_PORT=4518 LOOPTONE_DATA_DIR=/tmp/looptone-test bun run --cwd apps/serve
 ```
 
 The repo is a Bun workspace: `packages/core` (logic shared by the UI and the server),
-`apps/server`, `apps/ui` and `apps/desktop`. The [system design](README.md#system-design) shows
+`apps/server`, `apps/ui` and `apps/native`. The [system design](README.md#system-design) shows
 how they fit together.
 
 ## Before you open a pull request

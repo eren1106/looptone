@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { detectPlatform, PLATFORMS } from "./platforms";
+import { detectPlatform, findAsset, PLATFORMS } from "./platforms";
 
 test("detectPlatform names the build for each kind of computer and phone", () => {
   const agents: [string, ReturnType<typeof detectPlatform>][] = [
@@ -23,4 +23,29 @@ test("each direct download names a file the release workflow uploads", async () 
   );
   expect(files).toContain("Looptone-Setup.exe");
   for (const file of files) expect(workflow).toContain(`artifacts/${file}`);
+});
+
+test("findAsset picks the signed APK from the newest release", () => {
+  const apk = PLATFORMS.find((p) => p.id === "android")?.asset;
+  if (!apk) throw new Error("the Android card has no asset pattern");
+  const file = (name: string) => ({ name, browser_download_url: `https://example.com/${name}` });
+  const release = {
+    assets: [
+      file("Looptone-Setup.exe"),
+      file("Looptone-0.2.0-debug.apk"),
+      file("Looptone-0.2.0.apk"),
+    ],
+  };
+  expect(findAsset(release, apk)).toBe("https://example.com/Looptone-0.2.0.apk");
+  // A debug or unsigned APK installs badly over the real app, so the button keeps the releases page.
+  expect(findAsset({ assets: [file("Looptone-0.2.0-unsigned.apk")] }, apk)).toBeNull();
+  expect(findAsset({}, apk)).toBeNull();
+});
+
+test("the release workflow builds the APK the Android button looks for", async () => {
+  const workflow = await Bun.file(
+    `${import.meta.dir}/../../../.github/workflows/release.yml`,
+  ).text();
+  expect(workflow).toContain("uses: ./.github/workflows/android.yml");
+  expect(workflow).toMatch(/needs: \[build, android\]/);
 });

@@ -65,7 +65,7 @@ const FAQ = [
   ],
   [
     "Is there a Linux or iPhone app?",
-    "Not yet. On Linux, run Looptone from source and open it in your browser. The Android app is in the works.",
+    "Not yet. On Linux, run Looptone from source and open it in your browser.",
   ],
 ];
 
@@ -321,7 +321,11 @@ const WAVE = Array.from(
               {p.id === "source" && (
 <pre set:text={SOURCE_STEPS} />
               )}
-              <a class={`btn ${p.ready && p.id !== "source" ? "btn-pink" : "btn-line"}`} href={p.href}>
+              <a
+                class={`btn ${p.ready && p.id !== "source" ? "btn-pink" : "btn-line"}`}
+                href={p.href}
+                data-download={p.id}
+              >
                 {p.action}
               </a>
             </div>
@@ -355,7 +359,7 @@ const WAVE = Array.from(
 
     <script>
       import { countUp, lyrics, reveal, spotlight, tilt, waves } from "../motion";
-      import { detectPlatform, PLATFORMS } from "../platforms";
+      import { detectPlatform, findAsset, LATEST_RELEASE_API, PLATFORMS } from "../platforms";
 
       const canvas = document.getElementById("waves");
       if (canvas instanceof HTMLCanvasElement) waves(canvas, document.getElementById("cta"));
@@ -376,11 +380,31 @@ const WAVE = Array.from(
         document.querySelector(`[data-platform="${mine.id}"]`)?.classList.add("yours");
         if (mine.ready && mine.id !== "source") {
           get.setAttribute("href", mine.href);
+          get.dataset.download = mine.id;
           const label = get.querySelector("span");
           if (label) label.textContent = `Download for ${mine.name}`;
         } else if (!mine.ready) {
           note.textContent = `${mine.name} is coming soon · Free and open source`;
         }
+      }
+
+      // A file whose name has the version in it (the APK) is found in the newest release. Until that
+      // answers, or if it fails, its buttons open the releases page.
+      const lookups = PLATFORMS.filter((p) => p.asset);
+      if (lookups.length) {
+        fetch(LATEST_RELEASE_API)
+          .then((r) => (r.ok ? r.json() : null))
+          .then((release) => {
+            if (!release) return;
+            for (const p of lookups) {
+              const url = p.asset && findAsset(release, p.asset);
+              if (!url) continue;
+              for (const link of document.querySelectorAll(`[data-download="${p.id}"]`)) {
+                link.setAttribute("href", url);
+              }
+            }
+          })
+          .catch(() => {});
       }
     </script>
   </body>

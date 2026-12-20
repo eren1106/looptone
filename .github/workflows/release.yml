@@ -79,6 +79,9 @@ jobs:
           mv artifacts/*.dmg artifacts/Looptone.dmg
           # The APK keeps its folders (universal/release/) from the upload: bring it up beside them.
           find artifacts -mindepth 2 -name '*.apk' -exec mv {} artifacts/ \;
+          # Until the repo has a signing key the APK is a debug build: drop "-debug" so the landing
+          # site's download button still finds it.
+          for f in artifacts/*-debug.apk; do if [ -e "$f" ]; then mv "$f" "${f%-debug.apk}.apk"; fi; done
       - uses: softprops/action-gh-release@v2
         with:
           draft: true

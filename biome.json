@@ -6,7 +6,6 @@
       "!**/node_modules",
       "!**/dist",
       "!**/.astro",
-      "!spikes",
       "!design",
       "!**/*.md",
       "!**/src-tauri/target",

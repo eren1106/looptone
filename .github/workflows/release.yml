@@ -43,7 +43,8 @@ jobs:
             "https://github.com/yt-dlp/yt-dlp/releases/latest/download/${{ matrix.ytdlp }}"
           curl -fsSL -o deno.zip \
             "https://github.com/denoland/deno/releases/latest/download/deno-$triple.zip"
-          unzip -o deno.zip -d deno
+          # The Windows runner's bash has no unzip, but it has 7-Zip.
+          if [ "$RUNNER_OS" = Windows ]; then 7z x -y -odeno deno.zip; else unzip -o deno.zip -d deno; fi
           mv "deno/deno$ext" "$bin/deno-$triple$ext"
           chmod +x "$bin"/*
       - run: bun desktop:build --bundles ${{ matrix.bundles }}

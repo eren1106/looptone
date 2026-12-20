@@ -32,9 +32,9 @@ export const PLATFORMS: Platform[] = [
     id: "mac",
     name: "macOS",
     note: "For Macs with Apple silicon (M1 and later).",
-    ready: false,
-    href: RELEASES,
-    action: "Watch releases",
+    ready: true,
+    href: latestDownload("Looptone.dmg"),
+    action: "Download .dmg",
   },
   {
     id: "android",

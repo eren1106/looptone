@@ -77,6 +77,8 @@ jobs:
         run: |
           mv artifacts/*.exe artifacts/Looptone-Setup.exe
           mv artifacts/*.dmg artifacts/Looptone.dmg
+          # The APK keeps its folders (universal/release/) from the upload: bring it up beside them.
+          find artifacts -mindepth 2 -name '*.apk' -exec mv {} artifacts/ \;
       - uses: softprops/action-gh-release@v2
         with:
           draft: true

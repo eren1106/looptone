@@ -103,6 +103,12 @@ a {
   color: var(--text);
 }
 
+.with-icon {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
 @media (max-width: 720px) {
   .top-links {
     display: none;

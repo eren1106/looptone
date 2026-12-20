@@ -18,6 +18,7 @@ import favicon from "@looptone/ui/favicon.svg?url";
 import homeDesktop from "../../../../docs/screenshots/home-desktop.png";
 import homeMobile from "../../../../docs/screenshots/home-mobile.png";
 import playlistMobile from "../../../../docs/screenshots/playlist-mobile.png";
+import { GitHubIcon } from "../components/GitHubIcon";
 import { PlatformIcon } from "../components/PlatformIcon";
 import { PLATFORMS, REPO, SOURCE_STEPS } from "../platforms";
 
@@ -131,7 +132,7 @@ const WAVE = Array.from(
         <a href="#download">Download</a>
         <a href="#faq">FAQ</a>
       </div>
-      <a class="gh" href={REPO}>GitHub</a>
+      <a class="gh with-icon" href={REPO}><GitHubIcon />GitHub</a>
       <a class="btn btn-pink btn-small" href="#download">Download</a>
     </nav>
 
@@ -353,7 +354,7 @@ const WAVE = Array.from(
     <footer class="band foot">
       <Logo />
       <span>AGPL-3.0</span>
-      <a href={REPO}>GitHub</a>
+      <a class="with-icon" href={REPO}><GitHubIcon size={16} />GitHub</a>
       <a href={`${REPO}/releases`}>Releases</a>
     </footer>
 

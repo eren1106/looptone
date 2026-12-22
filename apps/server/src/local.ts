@@ -126,8 +126,9 @@ export function createLocalFiles({ db, library, now = Date.now }: Options) {
 
   async function runScan(): Promise<void> {
     const folders = readSetting<string[]>(FOLDERS_KEY, []);
-    const known = new Map(q.files.all().map((row) => [row.path, row]));
-    const seen = new Set<string>();
+    // By id, not by path: Windows gives a file renamed only in letter case a new path, not a new id.
+    const known = new Map(q.files.all().map((row) => [row.track_id, row]));
+    const seen = new Set<LocalId>();
     const unreadable: string[] = [];
     let added = 0;
     scanning = { found: 0 };
@@ -138,20 +139,22 @@ export function createLocalFiles({ db, library, now = Date.now }: Options) {
       } catch {
         // A drive that is not plugged in: keep its songs until it can be read again.
         unreadable.push(folder);
-        for (const row of known.values()) if (row.folder === folder) seen.add(row.path);
+        for (const row of known.values()) if (row.folder === folder) seen.add(row.track_id);
         continue;
       }
       for (const name of names) {
         if (!AUDIO_EXTENSIONS.has(extname(name).toLowerCase())) continue;
         const path = join(folder, name);
-        const info = await stat(path).catch(() => null);
-        if (!info?.isFile() || seen.has(path)) continue;
-        seen.add(path);
-        scanning.found++;
-        const old = known.get(path);
-        const modifiedAt = Math.round(info.mtimeMs);
-        if (old && old.bytes === info.size && old.modified_at === modifiedAt) continue;
         const id = localId(path);
+        if (seen.has(id)) continue;
+        const info = await stat(path).catch(() => null);
+        if (!info?.isFile()) continue;
+        seen.add(id);
+        scanning.found++;
+        const old = known.get(id);
+        const modifiedAt = Math.round(info.mtimeMs);
+        const same = old?.path === path && old.bytes === info.size;
+        if (same && old.modified_at === modifiedAt) continue;
         const track = await readTrack(path, id, modifiedAt);
         transaction(db, () => {
           library.saveTracks([track]);
@@ -170,7 +173,7 @@ export function createLocalFiles({ db, library, now = Date.now }: Options) {
     let removed = 0;
     transaction(db, () => {
       for (const row of known.values())
-        if (!seen.has(row.path)) {
+        if (!seen.has(row.track_id)) {
           q.dropFile.run({ trackId: row.track_id });
           removed++;
         }

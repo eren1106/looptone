@@ -1,5 +1,6 @@
 // Serve a song file on this computer the way the audio element needs it: with its content type and
 // byte ranges, so that it can start at once and seek.
+import { once } from "node:events";
 import { createReadStream, createWriteStream, openSync } from "node:fs";
 import { stat } from "node:fs/promises";
 import { extname } from "node:path";
@@ -131,11 +132,7 @@ export function fileWriter(path: string) {
   return {
     async write(chunk: Uint8Array): Promise<void> {
       if (failure) throw failure;
-      if (out.write(chunk)) return;
-      await new Promise<void>((resolve, reject) => {
-        out.once("drain", resolve);
-        out.once("error", reject);
-      });
+      if (!out.write(chunk)) await once(out, "drain");
     },
     async end(): Promise<void> {
       out.end();

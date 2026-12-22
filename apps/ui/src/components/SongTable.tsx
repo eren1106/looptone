@@ -16,6 +16,7 @@ import { type CurrentSong, isPlaying } from "../player/nowPlaying";
 import { AddToPlaylist } from "./AddToPlaylist";
 import { Cover } from "./Cover";
 import { DownloadButton, DownloadItem } from "./DownloadButton";
+import { useDrawnRows } from "./drawnRows";
 import { GripIcon, PauseIcon, PlayIcon, RemoveIcon } from "./Icons";
 import { LikeButton } from "./LikeButton";
 
@@ -38,6 +39,9 @@ type Props = {
   compact?: boolean;
 };
 
+/** A row's height, .song-row in styles.css. */
+const ROW_HEIGHT = 56;
+
 type Drag = { from: number; over: number | null; after: boolean };
 
 /** A playlist's songs: number, title, when added, length, and the row's tools. */
@@ -54,8 +58,8 @@ export function SongTable(props: Props) {
   const query = props.query?.trim() ?? "";
   const [drag, setDrag] = useState<Drag | null>(null);
   const [announcement, setAnnouncement] = useState("");
-  /** The song whose grip gets focus back once a keyboard move has re-rendered the rows. */
-  const [focusId, setFocusId] = useState<TrackId | null>(null);
+  /** The song a keyboard move just moved: its grip gets focus back once the rows are drawn again. */
+  const [moved, setMoved] = useState<{ id: TrackId } | null>(null);
   const list = useRef<HTMLOListElement>(null);
   const keysHint = useId();
   const now = Date.now();
@@ -64,12 +68,16 @@ export function SongTable(props: Props) {
     .map((row, index) => ({ row, index }))
     .filter(({ row }) => query === "" || matchesSong(row.track, query));
 
+  const pieces = useDrawnRows(list, shown.length, ROW_HEIGHT, [
+    drag?.from ?? -1,
+    moved ? shown.findIndex(({ row }) => row.track.id === moved.id) : -1,
+  ]);
+
   useEffect(() => {
-    if (!focusId) return;
-    const grip = list.current?.querySelector<HTMLElement>(`[data-grip="${focusId}"]`);
+    if (!moved) return;
+    const grip = list.current?.querySelector<HTMLElement>(`[data-grip="${moved.id}"]`);
     if (grip && document.activeElement !== grip) grip.focus();
-    setFocusId(null);
-  }, [focusId]);
+  }, [moved]);
 
   const move = (from: number, to: number) => {
     const track = rows[from]?.track;
@@ -88,7 +96,7 @@ export function SongTable(props: Props) {
     if (to === undefined) return;
     e.preventDefault();
     move(index, to);
-    setFocusId(id);
+    setMoved({ id });
   };
 
   const onDragOver = (e: DragEvent<HTMLLIElement>, index: number) => {
@@ -125,7 +133,16 @@ export function SongTable(props: Props) {
         </div>
       )}
       <ol ref={list} className="song-list">
-        {shown.map(({ row, index }) => {
+        {pieces.map((piece) => {
+          if ("gap" in piece)
+            return (
+              <li
+                key={`gap ${piece.before}`}
+                aria-hidden="true"
+                style={{ height: piece.gap * ROW_HEIGHT }}
+              />
+            );
+          const { row, index } = shown[piece.row] as (typeof shown)[number];
           const { track } = row;
           const active = nowPlaying?.id === track.id;
           const playing = isPlaying(nowPlaying, track.id);
@@ -134,6 +151,9 @@ export function SongTable(props: Props) {
             <li
               key={track.id}
               className={`song-grid song-row${drag?.from === index ? " dragging" : ""}${dropLine(index)}`}
+              data-row={piece.row}
+              aria-setsize={shown.length}
+              aria-posinset={piece.row + 1}
               draggable={movable}
               {...guessOnRest(track)}
               onDragStart={(e) => {

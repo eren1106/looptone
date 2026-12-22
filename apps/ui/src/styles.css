@@ -591,6 +591,21 @@ p {
   background: var(--surface);
 }
 
+/* One height for every row: a long queue draws only those near the screen (drawnRows.tsx). */
+.queue-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.queue-rows > * {
+  flex: none;
+}
+
+.queue-rows > .qrow {
+  height: 60px;
+}
+
 .qrow-main {
   flex: 1;
   min-width: 0;
@@ -1889,6 +1904,7 @@ p {
 }
 
 .song-row {
+  /* SongTable's ROW_HEIGHT: a long table draws only the rows near the screen. */
   height: 56px;
   border-radius: 6px;
   cursor: pointer;

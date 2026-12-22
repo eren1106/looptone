@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import * as fc from "fast-check";
 import { artwork, entryCount, fromFlatPlaylist, toAlbum, toPlaylist, toTrack } from "./map";
 
 test("a song maps to an official-audio track with its artists, album and length", () => {
@@ -163,4 +164,29 @@ test("yt-dlp's flat playlist maps to videos, and deleted or private entries coun
     unavailable: 3,
   });
   expect(fromFlatPlaylist(null)).toEqual({ name: "", tracks: [], unavailable: 0 });
+});
+
+test("a song's artist shows whether or not YouTube links one, whatever stands around the name", () => {
+  const word = fc.constantFrom("Mock", "Artist", "模擬", "Song", "모의", "& the", "Video");
+  const name = fc.array(word, { minLength: 2, maxLength: 4 }).map((words) => words.join(" "));
+  fc.assert(
+    fc.property(
+      name,
+      fc.constantFrom(null, "Song", "Video", "Episode"),
+      fc.array(fc.constantFrom("Mock Album", "3:05", "21M plays"), { maxLength: 3 }),
+      fc.boolean(),
+      (artist, kind, rest, linked) => {
+        const parts = [...(kind ? [kind] : []), artist, ...rest];
+        const runs = parts.flatMap((text, i) => (i ? [{ text: " • " }, { text }] : [{ text }]));
+        const track = toTrack({
+          id: "kAw9xGI8vgk",
+          item_type: "song",
+          title: "Mock Song",
+          artists: linked ? [{ name: artist, channel_id: "UC1" }] : [],
+          flex_columns: [{}, { title: { runs } }],
+        });
+        expect(track?.artists).toEqual([{ id: linked ? "UC1" : "", name: artist }]);
+      },
+    ),
+  );
 });

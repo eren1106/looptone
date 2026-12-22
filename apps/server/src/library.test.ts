@@ -271,6 +271,20 @@ describe("playlists", () => {
     expect(library.playlists().map((p) => p.name)).toEqual(["Third", "Second", "First"]);
   });
 
+  test("playlists list newest first, however close together they were made", () => {
+    fc.assert(
+      fc.property(fc.array(fc.constantFrom(0, 0, 1, 1000), { maxLength: 12 }), (waits) => {
+        const { library, clock } = memory();
+        const names = waits.map((ms, n) => {
+          clock.tick(ms);
+          return library.createPlaylist({ name: `Mock List ${n}` }).name;
+        });
+        expect(library.playlists().map((p) => p.name)).toEqual(names.reverse());
+      }),
+      { numRuns: 30 },
+    );
+  });
+
   test("creating with songs leaves out repeats and stores when each went in", () => {
     const { library } = memory();
     const playlist = library.createPlaylist({ name: "Mix", tracks: [song(1), song(1), song(2)] });

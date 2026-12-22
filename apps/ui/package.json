@@ -10,6 +10,7 @@
   "scripts": {
     "dev": "bunx --bun vite",
     "build": "vite build",
+    "checks": "bun checks/run.ts",
     "typecheck": "tsc --noEmit -p ."
   },
   "dependencies": {

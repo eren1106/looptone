@@ -143,7 +143,9 @@ The code is in four parts:
 
 Looptone streams with **progressive download over HTTP range requests**, like any web audio player.
 
-1. yt-dlp asks YouTube for the song's direct audio address.
+1. The server asks YouTube for the song's direct audio address, which takes about a tenth of a
+   second. If YouTube gives none, [yt-dlp](https://github.com/yt-dlp/yt-dlp) finds one in a few
+   seconds.
 2. The server keeps that address until just before YouTube expires it.
 3. The player asks the server for the audio a piece at a time, and the server passes each request
    on to YouTube.

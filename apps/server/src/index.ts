@@ -7,6 +7,7 @@ import tauriConfig from "../../native/src-tauri/tauri.conf.json" with { type: "j
 import { createApp } from "./app";
 import { innertube, youtubeMusic } from "./catalog";
 import { dataDir, openDatabase } from "./db";
+import { createDirect } from "./direct";
 import { createDownloads } from "./downloads";
 import { createKaraoke, karaokeRoutes } from "./karaoke";
 import { createLibrary } from "./library";
@@ -32,9 +33,15 @@ const downloads = createDownloads({
   onSaved: (id) => void lyrics.get(id),
 });
 const local = createLocalFiles({ db, library });
+const direct = createDirect({
+  visitor: async () => (await innertube()).session.context.client.visitorData ?? "",
+});
+const measured = youtubeLoudness(innertube);
 const app = createApp({
   catalog: youtubeMusic,
-  streams: createStreams([ytDlp], Date.now, youtubeLoudness(innertube)),
+  streams: createStreams([direct.resolve, ytDlp], Date.now, (id) =>
+    direct.loudness(id).catch(() => measured(id)),
+  ),
   library,
   downloads,
   local,

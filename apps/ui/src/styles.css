@@ -223,7 +223,9 @@ p {
 }
 
 .queue {
-  flex: 0 0 320px;
+  /* In a narrow window it gives some of its width to the main area, which shrinks along with it. */
+  flex: 0 1 320px;
+  min-width: 240px;
   padding: 16px 8px;
   display: flex;
   flex-direction: column;
@@ -2576,7 +2578,7 @@ p {
 
 .import-meta {
   flex: 1;
-  min-width: 260px;
+  min-width: min(260px, 100%);
   container-type: inline-size;
   display: flex;
   flex-direction: column;

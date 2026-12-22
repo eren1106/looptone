@@ -18,6 +18,7 @@ import {
   type TrackKind,
 } from "@looptone/core";
 import { transaction } from "./db";
+import { createPlayLog } from "./plays";
 import type { Database } from "./sqlite";
 
 /** The result of a playlist edit. "conflict" means the playlist is not in the state the edit assumed. */
@@ -45,6 +46,9 @@ type PlaylistRow = {
   created_at: number;
   updated_at: number;
 };
+
+/** The artist a song is filed under: the first one it credits. `artworkUrl` is the song's cover. */
+export type Lead = { id: string; name: string; artworkUrl: string };
 
 /** A playlist slot: which song, and when it went in. */
 type Entry = { trackId: TrackId; addedAt: number };
@@ -93,6 +97,14 @@ export function createLibrary(db: Database, now: () => number = Date.now) {
     >(
       `SELECT track_id, artist_id, name FROM track_artists
        WHERE track_id IN (SELECT value FROM json_each($ids)) ORDER BY track_id, position`,
+    ),
+    leads: db.prepare<
+      { track_id: TrackId; artist_id: string | null; name: string; artwork_url: string },
+      { ids: string }
+    >(
+      `SELECT ta.track_id, ta.artist_id, ta.name, t.artwork_url
+       FROM track_artists ta JOIN tracks t ON t.track_id = ta.track_id
+       WHERE ta.position = 0 AND ta.track_id IN (SELECT value FROM json_each($ids))`,
     ),
 
     likes: db.prepare<{ track_id: TrackId; at: number }, []>(
@@ -178,7 +190,12 @@ export function createLibrary(db: Database, now: () => number = Date.now) {
     ),
   };
 
+  const plays = createPlayLog(db);
+  /** Each song's lead artist, once asked for. Null for a song that credits none. */
+  const leads = new Map<TrackId, Lead | null>();
+
   function saveTrack(track: Track): void {
+    leads.delete(track.id);
     if (track.album) q.upsertAlbum.run({ id: track.album.id, name: track.album.name });
     q.upsertTrack.run({
       trackId: track.id,
@@ -229,6 +246,20 @@ export function createLibrary(db: Database, now: () => number = Date.now) {
     const found = tracksById(ids);
     return ids.flatMap((id) => found.get(id) ?? []);
   };
+
+  /** The lead artist of each song that credits one. */
+  function leadsOf(ids: Iterable<TrackId>): ReadonlyMap<TrackId, Lead | null> {
+    const missing = [...ids].filter((id) => !leads.has(id));
+    if (missing.length === 0) return leads;
+    for (const id of missing) leads.set(id, null);
+    for (const r of q.leads.all({ ids: JSON.stringify(missing) }))
+      leads.set(r.track_id, {
+        id: r.artist_id ?? "",
+        name: r.name,
+        artworkUrl: r.artwork_url,
+      });
+    return leads;
+  }
 
   function summarize(
     row: PlaylistRow,
@@ -339,6 +370,11 @@ export function createLibrary(db: Database, now: () => number = Date.now) {
 
     /** The stored songs for `ids`, in the same order. Unknown ids are left out. */
     tracks: orderedTracks,
+
+    leads: leadsOf,
+
+    /** Every listen, for the Stats page and for suggestions. */
+    plays,
 
     likes(): SavedTrack[] {
       const rows = q.likes.all();
@@ -466,6 +502,7 @@ export function createLibrary(db: Database, now: () => number = Date.now) {
           ended: report.ended ? 1 : 0,
         });
       });
+      plays.saved(id);
     },
 
     /**
@@ -508,6 +545,7 @@ export function createLibrary(db: Database, now: () => number = Date.now) {
 
     /** Release the prepared statements. The library is unusable afterwards. */
     close(): void {
+      plays.close();
       for (const statement of Object.values(q)) statement.finalize();
     },
   };

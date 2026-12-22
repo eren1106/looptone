@@ -80,11 +80,12 @@ function byHand() {
         running.push({ id: videoId, end });
       }),
   ]);
+  const settle = () => new Promise<void>((resolve) => setImmediate(resolve));
   const finish = async (at: number, ok: boolean) => {
     running.splice(at % running.length, 1)[0]?.end(ok);
-    await new Promise<void>((resolve) => setImmediate(resolve));
+    await settle();
   };
-  return { streams, running, asked, finish };
+  return { streams, running, asked, finish, settle };
 }
 const video = (n: number) => `video_${String(n).padStart(5, "0")}` as VideoId;
 
@@ -103,7 +104,7 @@ test("guesses run a few at a time, end with the latest, and fail in silence", as
   );
   await fc.assert(
     fc.asyncProperty(fc.array(step, { maxLength: 30 }), async (steps) => {
-      const { streams, running, asked, finish } = byHand();
+      const { streams, running, asked, finish, settle } = byHand();
       let latest: VideoId | null = null;
       for (const s of steps) {
         if ("guess" in s) {
@@ -113,6 +114,8 @@ test("guesses run a few at a time, end with the latest, and fail in silence", as
         expect(running.length).toBeLessThanOrEqual(MAX_GUESSING);
       }
       const before = asked.length;
+      // A guess behind songs already found starts a moment later.
+      await settle();
       while (running.length > 0) await finish(0, true);
       // What was still waiting is all that was left to do, and the latest guess was looked up.
       expect(asked.length - before).toBeLessThanOrEqual(MAX_GUESSES);

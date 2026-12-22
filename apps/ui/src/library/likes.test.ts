@@ -118,6 +118,12 @@ test("a like made while the library loads stays on screen", async () => {
   await settle();
   app.handle(0, true); // The server reads the library, still without the like.
   const liking = app.press(1);
+  await settle();
+  // The like is saved and answered first. Then the library comes in, still without it.
+  app.handle(0, true);
+  app.answer(1);
+  await settle();
+  app.answer(0);
   await app.finish(true);
   await Promise.all([loading, liking]);
   expect(app.screen()).toEqual([song(1).id]);
@@ -127,7 +133,7 @@ test("whatever is pressed, late or refused, the hearts end up as the server has 
   const step = fc.oneof(
     {
       weight: 3,
-      arbitrary: fc.record({ do: fc.constant("press"), at: fc.nat(2), ok: fc.boolean() }),
+      arbitrary: fc.record({ do: fc.constant("press"), at: fc.nat(1), ok: fc.boolean() }),
     },
     {
       weight: 4,
@@ -138,22 +144,28 @@ test("whatever is pressed, late or refused, the hearts end up as the server has 
       arbitrary: fc.record({ do: fc.constant("answer"), at: fc.nat(3), ok: fc.boolean() }),
     },
   );
-  const liked = fc.uniqueArray(fc.nat(2));
+  const liked = fc.uniqueArray(fc.nat(1));
   await fc.assert(
-    fc.asyncProperty(liked, fc.array(step, { maxLength: 25 }), async (atFirst, steps) => {
-      const app = setup(atFirst);
-      const all: Promise<unknown>[] = [app.load()];
-      await settle();
-      for (const s of steps) {
-        if (s.do === "press") all.push(app.press(s.at));
-        else if (s.do === "handle") app.handle(s.at, s.ok);
-        else app.answer(s.at);
+    fc.asyncProperty(
+      liked,
+      fc.array(step, { maxLength: 25 }),
+      fc.boolean(),
+      async (atFirst, steps, back) => {
+        const app = setup(atFirst);
+        const all: Promise<unknown>[] = [app.load()];
         await settle();
-      }
-      await app.finish(true);
-      await Promise.all(all);
-      expect(app.screen()).toEqual(app.stored());
-    }),
-    { numRuns: 400 },
+        for (const s of steps) {
+          if (s.do === "press") all.push(app.press(s.at));
+          else if (s.do === "handle") app.handle(s.at, s.ok);
+          else app.answer(s.at);
+          await settle();
+        }
+        // What is still on its way goes through, or the server never comes back.
+        await app.finish(back);
+        await Promise.all(all);
+        expect(app.screen()).toEqual(app.stored());
+      },
+    ),
+    { numRuns: 1500 },
   );
 });

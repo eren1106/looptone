@@ -1,8 +1,10 @@
-import { expect, spyOn, test } from "bun:test";
+import { afterEach, expect, spyOn, test } from "bun:test";
 import { type LrclibRecord, parseLrc, type Track, type VideoId } from "@looptone/core";
 import * as fc from "fast-check";
 import { createLyrics, LRCLIB_SEARCH_URL, RECHECK_MS, SYNC_TOLERANCE_S } from "./lyrics";
-import { memoryLibrary } from "./testing";
+import { memoryLibrary, removeTemps } from "./testing";
+
+afterEach(removeTemps);
 
 const ID = "video_00001" as VideoId;
 const song = (seconds: number): Track => ({

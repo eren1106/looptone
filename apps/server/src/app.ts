@@ -109,14 +109,21 @@ export function createApp(deps: Deps) {
     return c.json(await catalog.upNext(id));
   });
 
-  /** Get stream URLs for the next songs ahead of time. Answers at once. Downloaded songs need none. */
+  /**
+   * Get stream URLs ahead of time: for the next songs in the queue, or with `guess`, for songs the
+   * user may play. Answers at once. Downloaded songs need none.
+   */
   app.post("/api/prefetch", async (c) => {
-    const body = await c.req.json<{ ids?: unknown }>().catch(() => ({ ids: undefined }));
-    const ids = (Array.isArray(body.ids) ? body.ids : [])
+    const body = await c.req.json<{ ids?: unknown; guess?: unknown }>().catch(() => null);
+    const ids = (Array.isArray(body?.ids) ? body.ids : [])
       .flatMap((v) => (typeof v === "string" ? (parseVideoId(v) ?? []) : []))
       .filter((id) => !downloads.file(id))
       .slice(0, MAX_PREFETCH);
     for (const id of ids) {
+      if (body?.guess === true) {
+        streams.guess(id);
+        continue;
+      }
       streams.get(id).catch((e) => console.warn(`prefetch ${id}:`, e.message));
       streams.loudness(id);
     }

@@ -1,5 +1,6 @@
 import type { Track } from "@looptone/core";
 import { artistNames, formatDuration } from "../format";
+import { guessOnRest } from "../player/guess";
 import { type CurrentSong, isPlaying } from "../player/nowPlaying";
 import { AddToPlaylist } from "./AddToPlaylist";
 import { Cover } from "./Cover";
@@ -32,7 +33,11 @@ export function TrackList(props: Props) {
         const active = nowPlaying?.id === track.id;
         const playing = isPlaying(nowPlaying, track.id);
         return (
-          <li key={track.id} className={`track-item${highlightFirst && i === 0 ? " target" : ""}`}>
+          <li
+            key={track.id}
+            className={`track-item${highlightFirst && i === 0 ? " target" : ""}`}
+            {...guessOnRest(track)}
+          >
             <button
               type="button"
               className="track-row"

@@ -1,5 +1,6 @@
 import type { Track } from "@looptone/core";
 import { isQueued } from "../library/order";
+import { useGuess } from "../player/guess";
 import { usePaused } from "../player/nowPlaying";
 import type { Player } from "../player/usePlayer";
 import { ShuffleIcon } from "./Icons";
@@ -25,6 +26,7 @@ export function ListPlayButton({ player, tracks, name, loop = false }: Props) {
     tracks,
   );
   const playing = queued && !paused;
+  useGuess(queued ? null : tracks[0]);
   return (
     <PlayButton
       label={playing ? `Pause ${name}` : `Play ${name}`}

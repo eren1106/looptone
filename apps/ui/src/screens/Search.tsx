@@ -17,6 +17,7 @@ import { PlayButton } from "../components/PlayButton";
 import { searchFailure } from "../components/Status";
 import { TrackList } from "../components/TrackList";
 import { artistNames } from "../format";
+import { useGuess } from "../player/guess";
 import { type CurrentSong, isPlaying } from "../player/nowPlaying";
 import type { PlayerAction } from "../player/player";
 import type { Notify } from "../player/usePlayer";
@@ -273,6 +274,7 @@ function TopResult({
   playing: boolean;
   onPlay: () => void;
 }) {
+  useGuess(track);
   return (
     <section className="section results-best" aria-labelledby="top-heading">
       <h2 id="top-heading" className="section-title">

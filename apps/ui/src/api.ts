@@ -195,12 +195,15 @@ export async function putKaraokeSong(
   return res.json() as Promise<KaraokeSetup>;
 }
 
-/** Ask the server to get stream URLs ahead of time. Fire and forget. */
-export function prefetch(ids: readonly VideoId[]): void {
+/**
+ * Ask the server to get stream URLs ahead of time: for the queue's next songs, or as a `guess` at
+ * what the user will play. Fire and forget.
+ */
+export function prefetch(ids: readonly VideoId[], guess = false): void {
   fetch("/api/prefetch", {
     method: "POST",
     headers: JSON_HEADERS,
-    body: JSON.stringify({ ids }),
+    body: JSON.stringify({ ids, guess }),
   }).catch(() => {});
 }
 

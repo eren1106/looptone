@@ -1,6 +1,7 @@
 import { current } from "@looptone/core";
 import { useQuery } from "@tanstack/react-query";
 import { artistNames, formatDuration, formatTime } from "../format";
+import { useGuess } from "../player/guess";
 import { useAudioState } from "../player/useAudioState";
 import type { Player } from "../player/usePlayer";
 import { queries } from "../queries";
@@ -25,6 +26,7 @@ export function ResumeCard({ player }: { player: Player }) {
   const local = loadResume();
   const saved = local && (!server || local.playedAt >= server.playedAt) ? local : server;
   const track = live ?? saved?.track;
+  useGuess(live ? null : track);
   if (!track) return null;
 
   const durationMs = (live && now.durationMs) || track.durationMs;

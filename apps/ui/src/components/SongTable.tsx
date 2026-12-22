@@ -11,6 +11,7 @@ import {
 import { artistNames, formatAgo, formatDuration } from "../format";
 import { matchesSong } from "../library/find";
 import { dropIndex } from "../library/order";
+import { guessOnRest } from "../player/guess";
 import { type CurrentSong, isPlaying } from "../player/nowPlaying";
 import { AddToPlaylist } from "./AddToPlaylist";
 import { Cover } from "./Cover";
@@ -134,6 +135,7 @@ export function SongTable(props: Props) {
               key={track.id}
               className={`song-grid song-row${drag?.from === index ? " dragging" : ""}${dropLine(index)}`}
               draggable={movable}
+              {...guessOnRest(track)}
               onDragStart={(e) => {
                 if (!movable) return;
                 setDrag({ from: index, over: null, after: false });

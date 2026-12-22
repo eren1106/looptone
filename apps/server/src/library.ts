@@ -153,7 +153,10 @@ export function createLibrary(db: Database, now: () => number = Date.now) {
        FROM playlist_tracks pt JOIN tracks t ON t.track_id = pt.track_id
        ORDER BY pt.playlist_id, pt.position`,
     ),
-    clearEntries: db.prepare("DELETE FROM playlist_tracks WHERE playlist_id = $id"),
+    clearEntries: db.prepare(
+      `DELETE FROM playlist_tracks
+       WHERE playlist_id = $id AND position >= $from AND position < $to`,
+    ),
     insertEntry: db.prepare(
       `INSERT INTO playlist_tracks (playlist_id, position, track_id, added_at)
        VALUES ($id, $position, $trackId, $addedAt)`,
@@ -287,10 +290,17 @@ export function createLibrary(db: Database, now: () => number = Date.now) {
   const readEntries = (id: PlaylistId): Entry[] =>
     q.entries.all({ id }).map((r) => ({ trackId: r.track_id, addedAt: r.added_at }));
 
-  function writeEntries(id: PlaylistId, entries: readonly Entry[]): void {
-    q.clearEntries.run({ id });
-    for (const [position, e] of entries.entries())
-      q.insertEntry.run({ id, position, trackId: e.trackId, addedAt: e.addedAt });
+  /** Store `after` where `before` is stored, writing only the positions that differ. */
+  function writeEntries(id: PlaylistId, before: readonly Entry[], after: readonly Entry[]): void {
+    const same = (i: number) =>
+      before[i]?.trackId === after[i]?.trackId && before[i]?.addedAt === after[i]?.addedAt;
+    let from = 0;
+    let to = Math.max(before.length, after.length);
+    while (from < to && same(from)) from++;
+    while (to > from && same(to - 1)) to--;
+    q.clearEntries.run({ id, from, to });
+    for (const [i, e] of after.slice(from, to).entries())
+      q.insertEntry.run({ id, position: from + i, trackId: e.trackId, addedAt: e.addedAt });
     q.touchPlaylist.run({ id, at: now() });
   }
 
@@ -321,9 +331,10 @@ export function createLibrary(db: Database, now: () => number = Date.now) {
     transaction(db, (): Edit => {
       if (!q.playlist.get({ id })) return { ok: false, error: "not-found" };
       before?.();
-      const next = change(readEntries(id));
+      const entries = readEntries(id);
+      const next = change(entries);
       if (!next) return { ok: false, error: "conflict" };
-      writeEntries(id, next);
+      writeEntries(id, entries, next);
       return { ok: true, playlist: getPlaylist(id) as Playlist };
     });
 
@@ -354,6 +365,7 @@ export function createLibrary(db: Database, now: () => number = Date.now) {
       const entries = tracks.map((t) => ({ trackId: t.id, addedAt: at }));
       writeEntries(
         id,
+        [],
         insertNew([], entries, (e) => e.trackId),
       );
       return getPlaylist(id) as Playlist;

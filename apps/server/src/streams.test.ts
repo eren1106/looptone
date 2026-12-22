@@ -45,9 +45,19 @@ test("the second resolver runs when the first fails, and both errors are reporte
 test("drop forgets a URL", async () => {
   let calls = 0;
   const streams = createStreams([async () => url(9e9, ++calls)]);
-  await streams.get(id);
-  streams.drop(id);
+  streams.drop(id, (await streams.get(id)).url);
   expect((await streams.get(id)).url).toBe(url(9e9, 2));
+});
+
+test("however many requests one refused URL fails, it is made again once", async () => {
+  let calls = 0;
+  const streams = createStreams([async () => url(9e9, ++calls)]);
+  const refused = (await streams.get(id)).url;
+  for (let i = 0; i < 3; i++) {
+    streams.drop(id, refused);
+    expect((await streams.get(id)).url).toBe(url(9e9, 2));
+  }
+  expect(calls).toBe(2);
 });
 
 test("yt-dlp is the one on the PATH, or LOOPTONE_YTDLP after its prefix", () => {

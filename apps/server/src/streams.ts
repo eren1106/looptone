@@ -169,9 +169,13 @@ export function createStreams(
       pending.set(key, job);
       return job;
     },
-    /** Forget a URL that YouTube refused, so that the next get makes a new one. */
-    drop(videoId: VideoId, kind: StreamKind = "audio"): void {
-      cache.delete(`${kind}:${videoId}`);
+    /**
+     * Forget a URL that YouTube refused, so that the next get makes a new one. Only that URL: two
+     * requests can be refused at once, and the second must not throw away what the first just made.
+     */
+    drop(videoId: VideoId, url: string, kind: StreamKind = "audio"): void {
+      const key = `${kind}:${videoId}`;
+      if (cache.get(key)?.url === url) cache.delete(key);
     },
     /** Null when YouTube does not know or cannot be reached; a failure is asked again next time. */
     loudness(videoId: VideoId): Promise<number | null> {

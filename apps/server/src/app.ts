@@ -152,13 +152,13 @@ export function createApp(deps: Deps) {
   /** Pass a YouTube stream through with the browser's Range. A refused URL is made again once. */
   async function fromYoutube(c: Context, id: VideoId, kind: StreamKind): Promise<Response> {
     const range = c.req.header("range") ?? "bytes=0-";
-    const pull = async () =>
-      fetchFn((await streams.get(id, kind)).url, { headers: { range }, signal: c.req.raw.signal });
+    const pull = (url: string) => fetchFn(url, { headers: { range }, signal: c.req.raw.signal });
 
-    let upstream = await pull();
+    const { url } = await streams.get(id, kind);
+    let upstream = await pull(url);
     if (upstream.status === 403 || upstream.status === 410) {
-      streams.drop(id, kind);
-      upstream = await pull();
+      streams.drop(id, url, kind);
+      upstream = await pull((await streams.get(id, kind)).url);
     }
     if (!upstream.ok) return c.json({ error: `YouTube answered ${upstream.status}` }, 502);
 

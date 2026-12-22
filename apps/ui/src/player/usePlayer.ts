@@ -214,7 +214,7 @@ export function usePlayer(notify: Notify): Player {
     if (askedFor.current === seed) return;
     askedFor.current = seed;
     getSuggestions(seed).then(
-      (suggestions) => dispatch({ type: "suggestions", suggestions }),
+      (suggestions) => dispatch({ type: "suggestions", after: seed, suggestions }),
       // Autoplay is extra. When it fails, the queue ends as it would with autoplay off.
       () => {},
     );

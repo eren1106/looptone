@@ -2,7 +2,10 @@
 // a computer and 22 s on a phone. YouTube gives its Vision Pro client plain links that serve the
 // whole song, and the same answer carries the song's loudness. yt-dlp stays the backup, for the
 // songs and networks this doesn't work on.
+import { renameSync } from "node:fs";
+import { join } from "node:path";
 import type { VideoId } from "@looptone/core";
+import { fileWriter } from "./files";
 import {
   EXPIRY_MARGIN_MS,
   expiresAt,
@@ -81,6 +84,13 @@ export function pickFormat(formats: readonly Format[], kind: StreamKind): Format
 /** The network address a link was made for. YouTube serves it to no other. */
 const addressOf = (url: string): string | null => new URL(url).searchParams.get("ip");
 
+/** Save a song's sound in the folder `into`. Answers with the name of the file. */
+export type SaveSong = (
+  videoId: VideoId,
+  into: string,
+  options: { signal: AbortSignal; onPercent: (percent: number) => void },
+) => Promise<string>;
+
 type Options = {
   /** The visitor id of the YouTube session. YouTube answers no player request without one. */
   visitor: () => Promise<string>;
@@ -153,5 +163,38 @@ export function createDirect({ visitor, fetch: fetchFn = fetch, now = Date.now }
   const loudness: Loudness = async (videoId) =>
     pickFormat(await formats(videoId), "audio")?.loudnessDb ?? null;
 
-  return { resolve, loudness };
+  /**
+   * Save a song's sound in the folder `into`, as YouTube serves it. When YouTube stops partway, it is
+   * asked for the rest. Throws when the whole file can't be had.
+   */
+  const save: SaveSong = async (videoId, into, { signal, onPercent }) => {
+    const format = pickFormat(await formats(videoId), "audio");
+    const size = Number(format?.contentLength);
+    if (!format?.url || !(size > 0)) throw new Error("YouTube gave no direct link");
+    // Named like a half file of yt-dlp's until it is whole.
+    const partial = join(into, `${videoId}.part`);
+    const writer = fileWriter(partial);
+    let saved = 0;
+    try {
+      while (saved < size) {
+        const before = saved;
+        const headers = { range: `bytes=${saved}-` };
+        const res = await fetchFn(format.url, { headers, signal });
+        if (res.status !== 206 || !res.body) throw new Error(`YouTube answered ${res.status}`);
+        for await (const chunk of res.body) {
+          await writer.write(chunk);
+          saved += chunk.byteLength;
+          onPercent(Math.min(100, Math.floor((saved / size) * 100)));
+        }
+        if (saved === before) throw new Error("YouTube stopped sending the song");
+      }
+    } finally {
+      await writer.end();
+    }
+    const name = `${videoId}.${format.mimeType?.startsWith("audio/mp4") ? "m4a" : "webm"}`;
+    renameSync(partial, join(into, name));
+    return name;
+  };
+
+  return { resolve, loudness, save };
 }

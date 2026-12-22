@@ -1,5 +1,6 @@
-// YouTube songs saved on this computer for offline play. yt-dlp saves the audio as YouTube serves it
-// (`-f bestaudio`, no conversion, so no ffmpeg), at most MAX_ACTIVE songs at once.
+// YouTube songs saved on this computer for offline play, as YouTube serves them: no conversion, so
+// no ffmpeg. Each comes from its direct link (direct.ts), or through yt-dlp when that fails, at most
+// MAX_ACTIVE songs at once.
 //
 // A row in `downloads` is a song the user asked for. It gets its file name only once the whole file
 // is in the downloads folder, so a half file is never served. The queue lives in the database: after
@@ -16,6 +17,7 @@ import {
   videoIdOf,
 } from "@looptone/core";
 import { transaction } from "./db";
+import type { SaveSong } from "./direct";
 import type { Library } from "./library";
 import type { Database } from "./sqlite";
 import { runYtDlp, type YtDlp } from "./streams";
@@ -81,6 +83,8 @@ type Options = {
   library: Library;
   /** The downloads folder. Looptone owns it: files no row names are removed at startup. */
   dir: string;
+  /** Tried first. Without it, yt-dlp saves every song. */
+  saveDirect?: SaveSong;
   ytDlp?: YtDlp;
   now?: () => number;
   /** A song's file is in place: fetch what else it needs offline, such as its lyrics. */
@@ -91,6 +95,7 @@ export function createDownloads({
   db,
   library,
   dir,
+  saveDirect,
   ytDlp = runYtDlp,
   now = Date.now,
   onSaved,
@@ -137,44 +142,69 @@ export function createDownloads({
   for (const entry of readdirSync(dir, { withFileTypes: true }))
     if (entry.isFile() && !named.has(entry.name)) removeQuietly(join(dir, entry.name));
 
-  /** Run yt-dlp in a folder of its own, and move the finished file into the downloads folder. */
+  /** Save a song in a folder of its own, and move the finished file into the downloads folder. */
   async function fetchSong(id: VideoId, job: Job): Promise<string> {
     const work = join(dir, PARTIAL, `${id}-${crypto.randomUUID().slice(0, 8)}`);
     mkdirSync(work, { recursive: true });
     try {
-      const template = `${PROGRESS} %(progress.downloaded_bytes)s %(progress.total_bytes)s %(progress.total_bytes_estimate)s`;
-      const { code, err } = await ytDlp(
-        [
-          "--no-playlist",
-          "-f",
-          "bestaudio",
-          "--newline",
-          "--no-mtime",
-          "--progress-template",
-          `download:${template}`,
-          "-o",
-          join(work, `${id}.%(ext)s`),
-          `https://www.youtube.com/watch?v=${id}`,
-        ],
-        {
-          signal: job.stop.signal,
-          onLine: (line) => {
-            job.percent = progressOf(line) ?? job.percent;
-          },
-        },
-      );
-      if (job.stop.signal.aborted) throw new Cancelled();
-      if (code !== 0) throw new Error(failureReason(err));
-      const saved = readdirSync(work).find(
-        (f) => f.startsWith(`${id}.`) && !/\.(part|ytdl)$/.test(f),
-      );
-      if (!saved) throw new Error("yt-dlp finished without saving the song.");
+      const saved =
+        (await directly(id, work, job)) ??
+        (job.stop.signal.aborted ? null : await throughYtDlp(id, work, job));
+      if (!saved || job.stop.signal.aborted) throw new Cancelled();
       const name = `${id}${extname(saved).toLowerCase()}`;
       renameSync(join(work, saved), join(dir, name));
       return name;
     } finally {
       removeQuietly(work);
     }
+  }
+
+  /** Save a song from its direct link. Null when that fails: yt-dlp gets its turn. */
+  async function directly(id: VideoId, work: string, job: Job): Promise<string | null> {
+    if (!saveDirect) return null;
+    try {
+      return await saveDirect(id, work, {
+        signal: job.stop.signal,
+        onPercent: (percent) => {
+          job.percent = percent;
+        },
+      });
+    } catch (e) {
+      if (!job.stop.signal.aborted) console.warn(`download ${id}:`, (e as Error).message);
+      job.percent = 0;
+      return null;
+    }
+  }
+
+  async function throughYtDlp(id: VideoId, work: string, job: Job): Promise<string> {
+    const template = `${PROGRESS} %(progress.downloaded_bytes)s %(progress.total_bytes)s %(progress.total_bytes_estimate)s`;
+    const { code, err } = await ytDlp(
+      [
+        "--no-playlist",
+        "-f",
+        "bestaudio",
+        "--newline",
+        "--no-mtime",
+        "--progress-template",
+        `download:${template}`,
+        "-o",
+        join(work, `${id}.%(ext)s`),
+        `https://www.youtube.com/watch?v=${id}`,
+      ],
+      {
+        signal: job.stop.signal,
+        onLine: (line) => {
+          job.percent = progressOf(line) ?? job.percent;
+        },
+      },
+    );
+    if (job.stop.signal.aborted) throw new Cancelled();
+    if (code !== 0) throw new Error(failureReason(err));
+    const saved = readdirSync(work).find(
+      (f) => f.startsWith(`${id}.`) && !/\.(part|ytdl)$/.test(f),
+    );
+    if (!saved) throw new Error("yt-dlp finished without saving the song.");
+    return saved;
   }
 
   function start(id: VideoId): void {

@@ -22,9 +22,8 @@ bun:sqlite), `apps/ui` (React, Vite), `apps/native` (Tauri around the server: th
 
 ## Where songs come from
 - youtubei.js (`catalog.ts`) finds them: search, Home, charts, artist and album pages.
-- `direct.ts` asks YouTube for a song's audio link. yt-dlp is the backup: it finds the link when
-  YouTube gives none, and searches when youtubei.js fails. It also downloads. It must be on the
-  PATH, or set `LOOPTONE_YTDLP`.
+- `direct.ts` asks YouTube for a song's audio link, to play or download it. yt-dlp is the backup for
+  both, and searches when youtubei.js fails. It must be on the PATH, or set `LOOPTONE_YTDLP`.
 - Downloaded and local songs play from disk and never touch YouTube.
 
 ## Product rules

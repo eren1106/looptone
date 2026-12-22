@@ -151,8 +151,8 @@ Looptone streams with **progressive download over HTTP range requests**, like an
    on to YouTube.
 4. The next songs' addresses are fetched ahead, so they start without a wait.
 
-Downloads are saved by yt-dlp exactly as YouTube serves them, with no re-encoding. They and your
-own music play from disk and never touch YouTube.
+Downloads use the same address, and are saved exactly as YouTube serves them, with no re-encoding.
+They and your own music play from disk and never touch YouTube.
 
 ### Karaoke
 

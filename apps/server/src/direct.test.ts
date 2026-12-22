@@ -1,7 +1,12 @@
-import { expect, test } from "bun:test";
+import { afterEach, expect, test } from "bun:test";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import type { VideoId } from "@looptone/core";
 import { createDirect, type Format, pickFormat } from "./direct";
 import { createStreams } from "./streams";
+import { removeTemps, tempDir } from "./testing";
+
+afterEach(removeTemps);
 
 const id = "jNQXAC9IVRw" as VideoId;
 const link = (name: string, ip = "203.0.113.1") =>
@@ -107,4 +112,42 @@ test("a refused link goes to yt-dlp on the same network, and is made again on a 
   expect(await next()).toBe(link("3"));
   ip = "198.51.100.7";
   expect(await next()).toBe(link("4", ip));
+});
+
+/** A YouTube that serves `file` at most `atOnce` bytes per request, and refuses it from `cutAt` on. */
+function serving(file: string, atOnce: number, cutAt = Number.POSITIVE_INFINITY) {
+  const ranges: string[] = [];
+  const fakeFetch = (async (_: string, init: RequestInit) => {
+    if (init.method === "POST")
+      return Response.json(offers(sound(251, { contentLength: `${file.length}` })));
+    const range = new Headers(init.headers).get("range") ?? "";
+    ranges.push(range);
+    const from = Number(/^bytes=(\d+)-$/.exec(range)?.[1]);
+    if (from >= cutAt) return new Response(null, { status: 403 });
+    return new Response(file.slice(from, from + atOnce), { status: 206 });
+  }) as unknown as typeof fetch;
+  return { ranges, direct: createDirect({ visitor: async () => "", fetch: fakeFetch }) };
+}
+
+test("saving a song asks for the rest when YouTube stops partway", async () => {
+  const { ranges, direct } = serving("0123456789", 4);
+  const dir = tempDir();
+  const percents: number[] = [];
+  const name = await direct.save(id, dir, {
+    signal: new AbortController().signal,
+    onPercent: (p) => percents.push(p),
+  });
+  expect(name).toBe(`${id}.webm`);
+  expect(readFileSync(join(dir, name), "utf8")).toBe("0123456789");
+  expect(readdirSync(dir)).toEqual([name]);
+  expect(ranges).toEqual(["bytes=0-", "bytes=4-", "bytes=8-"]);
+  expect(percents).toEqual([40, 80, 100]);
+});
+
+test("a song that can't be saved whole is no saved song", async () => {
+  const { direct } = serving("0123456789", 4, 8);
+  const dir = tempDir();
+  const options = { signal: new AbortController().signal, onPercent: () => {} };
+  await expect(direct.save(id, dir, options)).rejects.toThrow("403");
+  expect(readdirSync(dir)).toEqual([`${id}.part`]);
 });

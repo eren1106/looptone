@@ -76,23 +76,28 @@ export function createLyrics({
 
   /**
    * LRCLIB's exact lookup wants the length within 2 s, and a music video often runs longer than the
-   * song. Search by title and artist, and take the closest length. Too far off, the timings would
-   * drift, so only the plain text is kept.
+   * song. Search by title and artist, and take the closest length that has words: one with timings
+   * that fit, if there is one. Too far off, the timings would drift, so only plain text is kept.
    */
   async function search(query: Record<string, string>): Promise<LrclibRecord | null> {
     const { track_name, artist_name } = query;
     if (!track_name || !artist_name) return null;
     const found = await call(LRCLIB_SEARCH_URL, { track_name, artist_name });
-    if (!Array.isArray(found) || found.length === 0) return null;
+    if (!Array.isArray(found)) return null;
     const seconds = Number(query.duration ?? 0);
-    const off = (r: { duration?: unknown }) =>
-      typeof r.duration === "number" && seconds > 0 ? Math.abs(r.duration - seconds) : Infinity;
-    const best = (found as (Partial<LrclibRecord> & { duration?: unknown })[]).reduce((a, b) =>
-      off(b) < off(a) ? b : a,
-    );
-    const record = toRecord(best);
-    if (off(best) > SYNC_TOLERANCE_S) record.syncedLyrics = null;
-    return record.instrumental || record.plainLyrics || record.syncedLyrics ? record : null;
+    const matches = (found as (Partial<LrclibRecord> & { duration?: unknown })[]).map((body) => {
+      const known = typeof body.duration === "number" && seconds > 0;
+      const off = known ? Math.abs((body.duration as number) - seconds) : Infinity;
+      const record = toRecord(body);
+      if (off > SYNC_TOLERANCE_S) record.syncedLyrics = null;
+      return { record, off };
+    });
+    const closest = (fits: (record: LrclibRecord) => unknown) =>
+      matches
+        .filter(({ record }) => fits(record))
+        .reduce<(typeof matches)[number] | null>((a, b) => (a && a.off <= b.off ? a : b), null)
+        ?.record ?? null;
+    return closest((r) => r.syncedLyrics) ?? closest((r) => r.plainLyrics || r.instrumental);
   }
 
   async function lookUp(id: TrackId, row: Row | null): Promise<Lyrics> {

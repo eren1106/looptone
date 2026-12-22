@@ -161,7 +161,13 @@ export function createLibrary(db: Database, now: () => number = Date.now) {
       { before: number; limit: number }
     >(
       `SELECT id, track_id, played_at, ms_listened, ended FROM plays
-       WHERE played_at < $before ORDER BY played_at DESC, id DESC LIMIT $limit`,
+       WHERE played_at < $before AND played_at >= coalesce(
+         (SELECT played_at FROM plays WHERE played_at < $before
+          ORDER BY played_at DESC LIMIT 1 OFFSET $limit - 1), 0)
+       ORDER BY played_at DESC, id DESC`,
+    ),
+    olderPlay: db.prepare<{ found: number }, { before: number }>(
+      "SELECT 1 AS found FROM plays WHERE played_at < $before LIMIT 1",
     ),
     recent: db.prepare<{ track_id: TrackId }, { limit: number }>(
       `SELECT track_id FROM plays GROUP BY track_id
@@ -462,10 +468,13 @@ export function createLibrary(db: Database, now: () => number = Date.now) {
       });
     },
 
-    /** Plays newest first, `limit` at a time, started before `before`. */
+    /**
+     * Plays newest first, `limit` at a time, started before `before`. Plays that started in the same
+     * millisecond stay on one page, over the limit if need be: the next page starts by time.
+     */
     history(limit: number, before: number = Number.MAX_SAFE_INTEGER): HistoryPage {
-      const rows = q.history.all({ before, limit: limit + 1 });
-      const page = rows.slice(0, limit);
+      const page = q.history.all({ before, limit });
+      const last = page.at(-1)?.played_at ?? 0;
       const found = tracksById(page.map((r) => r.track_id));
       return {
         entries: page.flatMap((r) => {
@@ -482,7 +491,7 @@ export function createLibrary(db: Database, now: () => number = Date.now) {
               ]
             : [];
         }),
-        next: rows.length > limit ? (page.at(-1)?.played_at ?? null) : null,
+        next: q.olderPlay.get({ before: last }) ? last : null,
       };
     },
 

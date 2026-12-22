@@ -49,6 +49,15 @@
   padding: 0;
 }
 
+/* The card fits its column. Else a long name stretches both, and the page scrolls sideways. */
+.stats-artists > li {
+  min-width: 0;
+}
+
+.stats-artists .card {
+  width: 100%;
+}
+
 .stats-artists .card:disabled {
   cursor: default;
 }

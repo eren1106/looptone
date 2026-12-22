@@ -143,7 +143,7 @@ function ImportReady({
           </div>
         )}
 
-        <div>
+        <div className="import-list">
           <ol className="import-rows">
             {tracks.slice(0, ROWS_SHOWN).map((track, i) => {
               const from = swappedFrom.get(track.id);

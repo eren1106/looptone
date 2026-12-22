@@ -35,6 +35,7 @@ import {
   putLike,
 } from "../api";
 import type { Notify } from "../player/usePlayer";
+import { createLikes } from "./likes";
 import {
   initialLibrary,
   type LibraryState,
@@ -46,6 +47,8 @@ import {
 import { createWrites } from "./writes";
 
 const OFFLINE = "Check that the Looptone server is running.";
+/** The line that new playlists wait in: they have no id yet. */
+const NEW_PLAYLIST = "playlist:new";
 
 /** How opening a playlist went. Its songs are in `state.details` once it is "ready". */
 export type PlaylistLoad = "ready" | "missing" | "error";
@@ -109,15 +112,25 @@ function useLibraryStore(notify: Notify): Library {
   /** The state as of the last render, for edits that need what was there before them. */
   const latest = useRef(state);
   latest.current = state;
+  const [writeLike] = useState(() =>
+    createLikes({
+      writes,
+      shown: (id) => latest.current.likes.find((l) => l.track.id === id) ?? null,
+      show: (trackId, saved) =>
+        dispatch(saved ? { type: "like", saved } : { type: "unlike", trackId }),
+    }),
+  );
 
   const [attempt, setAttempt] = useState(0);
   // biome-ignore lint/correctness/useExhaustiveDependencies: `attempt` is the retry
   useEffect(() => {
     let live = true;
-    Promise.all([getLikes(), getPlaylists()]).then(
-      ([likes, playlists]) => live && dispatch({ type: "loaded", likes, playlists }),
-      () => live && dispatch({ type: "failed" }),
-    );
+    writes
+      .readAll(() => Promise.all([getLikes(), getPlaylists()]))
+      .then(
+        ([likes, playlists]) => live && dispatch({ type: "loaded", likes, playlists }),
+        () => live && dispatch({ type: "failed" }),
+      );
     return () => {
       live = false;
     };
@@ -132,40 +145,28 @@ function useLibraryStore(notify: Notify): Library {
   const like = useCallback(
     (track: Track, likedAt?: number) => {
       const saved: SavedTrack = { track, addedAt: likedAt ?? Date.now() };
-      dispatch({ type: "like", saved });
-      writes
-        .run(`like:${track.id}`, () =>
-          putLike(likedAt === undefined ? { track } : { track, likedAt }),
-        )
-        .then((r) => {
-          if (!r.last) return;
-          if (r.ok) dispatch({ type: "like", saved: r.value });
-          else {
-            dispatch({ type: "unlike", trackId: track.id });
-            notify(`Couldn't add "${track.title}" to Liked songs. ${OFFLINE}`, "error");
-          }
-        });
+      const put = () => putLike(likedAt === undefined ? { track } : { track, likedAt });
+      writeLike(track.id, saved, put).then((ok) => {
+        if (ok === false)
+          notify(`Couldn't add "${track.title}" to Liked songs. ${OFFLINE}`, "error");
+      });
     },
-    [writes, notify],
+    [writeLike, notify],
   );
 
   const unlike = useCallback(
     (saved: SavedTrack) => {
       const { track } = saved;
-      dispatch({ type: "unlike", trackId: track.id });
       notify(`Removed "${track.title}" from Liked songs`, "info", {
         label: "Undo",
         run: () => like(track, saved.addedAt),
       });
-      writes
-        .run(`like:${track.id}`, () => deleteLike(track.id))
-        .then((r) => {
-          if (!r.last || r.ok) return;
-          dispatch({ type: "like", saved });
+      writeLike(track.id, null, () => deleteLike(track.id).then(() => null)).then((ok) => {
+        if (ok === false)
           notify(`Couldn't remove "${track.title}" from Liked songs. ${OFFLINE}`, "error");
-        });
+      });
     },
-    [writes, notify, like],
+    [writeLike, notify, like],
   );
 
   const toggleLike = useCallback(
@@ -203,7 +204,7 @@ function useLibraryStore(notify: Notify): Library {
         notify(`${failed} ${editFailure(r.error)}`, "error");
         if (!r.last) return;
         writes
-          .run(`playlist:${id}`, () => getPlaylist(id))
+          .read(`playlist:${id}`, () => getPlaylist(id))
           .then((again) => {
             if (!again.last) return;
             if (again.ok) show(id, again.value);
@@ -217,7 +218,7 @@ function useLibraryStore(notify: Notify): Library {
   const loadPlaylist = useCallback(
     async (id: PlaylistId): Promise<PlaylistLoad> => {
       // In line with the edits, so an older copy never replaces an edit still on its way.
-      const r = await writes.run(`playlist:${id}`, () => getPlaylist(id));
+      const r = await writes.read(`playlist:${id}`, () => getPlaylist(id));
       if (!r.ok) return "error";
       if (r.last) show(id, r.value);
       return r.value ? "ready" : "missing";
@@ -227,30 +228,22 @@ function useLibraryStore(notify: Notify): Library {
 
   const createPlaylist = useCallback(
     async (tracks: readonly Track[] = []): Promise<Playlist | null> => {
-      try {
-        const playlist = await postPlaylist({ tracks: [...tracks] });
-        dispatch({ type: "playlist", playlist });
-        return playlist;
-      } catch {
-        notify(`Couldn't make a new playlist. ${OFFLINE}`, "error");
-        return null;
-      }
+      const r = await writes.run(NEW_PLAYLIST, () => postPlaylist({ tracks: [...tracks] }));
+      if (r.ok) dispatch({ type: "playlist", playlist: r.value });
+      else notify(`Couldn't make a new playlist. ${OFFLINE}`, "error");
+      return r.ok ? r.value : null;
     },
-    [notify],
+    [writes, notify],
   );
 
   const importPlaylist = useCallback(
     async (request: ImportRequest): Promise<Playlist | null> => {
-      try {
-        const playlist = await postImport(request);
-        dispatch({ type: "playlist", playlist });
-        return playlist;
-      } catch {
-        notify(`Couldn't import "${request.name}". ${OFFLINE}`, "error");
-        return null;
-      }
+      const r = await writes.run(NEW_PLAYLIST, () => postImport(request));
+      if (r.ok) dispatch({ type: "playlist", playlist: r.value });
+      else notify(`Couldn't import "${request.name}". ${OFFLINE}`, "error");
+      return r.ok ? r.value : null;
     },
-    [notify],
+    [writes, notify],
   );
 
   const renamePlaylist = useCallback(

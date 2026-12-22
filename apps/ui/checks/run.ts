@@ -1,7 +1,9 @@
-// Look at every screen of the app in Orca's browser, at random window sizes, for the layout bugs
-// that have come up before. Needs Orca running:
+// Look at every screen of the app and at the landing site in Orca's browser, at random window
+// sizes, for the layout bugs that have come up before. Then use the app the ways that have broken:
+// see page.ts. Needs Orca running:
 //   bun run --cwd apps/ui checks [seed]
 import { mkdtempSync, rmSync } from "node:fs";
+import { cp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -11,6 +13,8 @@ import type { Found, Job, Report, Size } from "./page";
 const PORT = 4518;
 /** Random sizes per screen, besides the usual ones. */
 const LOOKS = 30;
+/** And for the landing site, one long page that takes longer to lay out. */
+const SITE_LOOKS = 8;
 const USUAL: Size[] = [
   { width: 320, height: 568 },
   { width: 390, height: 844 },
@@ -31,9 +35,9 @@ function random(): number {
   return ((t ^ (t >>> 14)) >>> 0) / 2 ** 32;
 }
 const between = (low: number, high: number) => Math.round(low + random() * (high - low));
-const sizes = (): Size[] => [
+const sizes = (random = LOOKS): Size[] => [
   ...USUAL,
-  ...Array.from({ length: LOOKS }, () => ({
+  ...Array.from({ length: random }, () => ({
     width: between(320, 1600),
     height: between(480, 1100),
   })),
@@ -48,15 +52,18 @@ async function orca<T>(...args: string[]): Promise<T> {
 
 const dir = mkdtempSync(join(tmpdir(), "looptone-checks-"));
 const uiDir = join(dir, "ui");
-const build = Bun.spawnSync(
-  ["bunx", "vite", "build", "--outDir", uiDir, "--emptyOutDir", "--logLevel", "warn"],
-  {
-    cwd: fileURLToPath(new URL("..", import.meta.url)),
-    stdout: "inherit",
-    stderr: "inherit",
-  },
-);
-if (!build.success) process.exit(1);
+/** Build a project of this repository into a folder of the checks' own. */
+async function build(project: string, ...command: string[]): Promise<void> {
+  const cwd = fileURLToPath(new URL(`../../${project}`, import.meta.url));
+  const proc = Bun.spawn(["bunx", ...command], { cwd, stdout: "pipe", stderr: "pipe" });
+  const said = await Promise.all([proc.stdout, proc.stderr].map((out) => new Response(out).text()));
+  if ((await proc.exited) !== 0) throw new Error(`Building ${project} failed:\n${said.join("")}`);
+}
+await Promise.all([
+  build("ui", "vite", "build", "--outDir", uiDir, "--emptyOutDir"),
+  build("site", "astro", "build", "--base", "/site", "--outDir", join(dir, "site")),
+]);
+await cp(join(dir, "site"), join(uiDir, "site"), { recursive: true });
 const bundle = await Bun.build({
   entrypoints: [fileURLToPath(new URL("page.ts", import.meta.url))],
 });
@@ -118,13 +125,13 @@ const { browserPageId: page } = await orca<{ browserPageId: string }>(
 const run = async (js: string) =>
   (await orca<{ result: string }>("eval", "--page", page, "--expression", js)).result;
 
-let report: Report = { done: false, looks: 0, found: [], errors: [] };
+let report: Report = { done: false, looks: 0, found: [], errors: [], steps: [] };
 try {
   await run(`import("/checks.js").then(() => "ready")`);
   // The jobs are too long for a command line, so the page fetches them.
-  await Bun.write(join(uiDir, "jobs.json"), JSON.stringify(jobs));
+  await Bun.write(join(uiDir, "jobs.json"), JSON.stringify({ jobs, site: sizes(SITE_LOOKS) }));
   await run(
-    `fetch("/jobs.json").then((r) => r.json()).then((j) => void check(j, "${usual}", "${long}"))`,
+    `fetch("/jobs.json").then((r) => r.json()).then(({ jobs, site }) => void check(jobs, site, "${usual}", "${long}"))`,
   );
   for (const end = Date.now() + 120_000; !report.done && Date.now() < end; ) {
     await Bun.sleep(1000);
@@ -137,7 +144,8 @@ try {
   rmSync(dir, { recursive: true, force: true });
 }
 
-if (!report.done) report.errors.push("Ran out of time before the last check");
+const steps = report.steps.map(({ name, at }) => `${name} at ${at} s`).join(", ");
+if (!report.done) report.errors.push(`Ran out of time: ${steps}`);
 
 /** Problems that differ only in the text or the numbers, together: the sizes they show at. */
 const problems = new Map<string, Found[]>();
@@ -155,6 +163,6 @@ for (const [key, seen] of problems) {
 for (const error of report.errors) console.log(error);
 const ok = problems.size === 0 && report.errors.length === 0;
 console.log(
-  `${report.looks} looks at ${jobs.length} screens, seed ${seed}: ${ok ? "all fine" : `${problems.size} problems, ${report.errors.length} errors`}`,
+  `${report.looks} looks at ${jobs.length} screens and the site, seed ${seed}: ${ok ? "all fine" : `${problems.size} problems, ${report.errors.length} errors`}`,
 );
 process.exit(ok ? 0 : 1);

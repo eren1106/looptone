@@ -8,7 +8,20 @@ export type Found = Size & { path: string; nowPlaying: boolean; problem: string 
 
 type Frame = { frame: HTMLIFrameElement; win: Window & typeof globalThis; doc: Document };
 
-const sleep = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
+/** Let everything else that waits run once. */
+const turn = () =>
+  new Promise<void>((done) => {
+    const { port1, port2 } = new MessageChannel();
+    port1.onmessage = () => done();
+    port2.postMessage(null);
+  });
+
+/** Not a timer: in a tab nobody looks at, those run once a second. */
+async function sleep(ms: number): Promise<void> {
+  const end = performance.now() + ms;
+  do await turn();
+  while (performance.now() < end);
+}
 
 async function until(what: string, check: () => unknown, ms = 10_000): Promise<void> {
   const end = Date.now() + ms;
@@ -18,15 +31,19 @@ async function until(what: string, check: () => unknown, ms = 10_000): Promise<v
   }
 }
 
-/** The app in a frame, with a song in the player. Songs never sound: play() does nothing. */
-async function openApp(size: Size): Promise<Frame> {
+async function openFrame(path: string, size: Size): Promise<Frame> {
   const frame = document.createElement("iframe");
   frame.style.cssText = `position:absolute;border:0;width:${size.width}px;height:${size.height}px`;
-  frame.src = "/liked";
+  frame.src = path;
   document.body.append(frame);
   await new Promise((done) => frame.addEventListener("load", done, { once: true }));
   const win = frame.contentWindow as Frame["win"];
-  const doc = win.document;
+  return { frame, win, doc: win.document };
+}
+
+/** The app in a frame, with a song in the player. Songs never sound: play() does nothing. */
+async function openApp(size: Size): Promise<Frame> {
+  const { frame, win, doc } = await openFrame("/liked", size);
   win.HTMLMediaElement.prototype.play = () => Promise.resolve();
   await until("the liked songs", () => doc.querySelector(".list-actions .pink-play:enabled"));
   doc.querySelector<HTMLElement>(".list-actions .pink-play:enabled")?.click();
@@ -157,6 +174,52 @@ async function look(jobs: Job[], report: Report): Promise<void> {
   app.frame.remove();
 }
 
+/** The landing site, at every size asked for. */
+async function lookAtSite(sizes: Size[], report: Report): Promise<void> {
+  const path = "/site/index.html";
+  const app = await openFrame(path, sizes[0] as Size);
+  for (const { width, height } of sizes) {
+    app.frame.style.width = `${width}px`;
+    app.frame.style.height = `${height}px`;
+    report.looks++;
+    for (const problem of new Set([...problemsIn(app), ...siteProblems(app)]))
+      report.found.push({ path, nowPlaying: false, width, height, problem });
+  }
+  app.frame.remove();
+}
+
+/**
+ * What the site's own layout has broken: its blocks lie on each other, or reach past the page.
+ * Measured where they are laid out, before the entrance animations move them. The pictures at the
+ * top overlap by design.
+ */
+function siteProblems({ win, doc }: Frame): string[] {
+  const found: string[] = [];
+  for (const parent of doc.querySelectorAll(
+    ".top, .top > *, .band, .band *:not(.stage, .stage *)",
+  )) {
+    const blocks = [...parent.children].filter((el): el is HTMLElement => {
+      if (!(el instanceof win.HTMLElement) || el.offsetWidth === 0) return false;
+      const { position, display } = win.getComputedStyle(el);
+      return /^(static|relative)$/.test(position) && !display.startsWith("inline");
+    });
+    for (const [i, a] of blocks.entries()) {
+      if (a.getBoundingClientRect().width > win.innerWidth + 1)
+        found.push(`${name(a)} is wider than the page`);
+      for (const b of blocks.slice(i + 1)) {
+        const across = (el: HTMLElement) =>
+          [el.offsetLeft, el.offsetLeft + el.offsetWidth] as const;
+        const down = (el: HTMLElement) => [el.offsetTop, el.offsetTop + el.offsetHeight] as const;
+        const shared = (side: typeof across) =>
+          Math.min(side(a)[1], side(b)[1]) - Math.max(side(a)[0], side(b)[0]);
+        if (a.offsetParent === b.offsetParent && shared(across) > 2 && shared(down) > 2)
+          found.push(`${name(a)} lies on ${name(b)}`);
+      }
+    }
+  }
+  return found;
+}
+
 /** A dialog the browser closes on its own can be opened again. */
 async function reopenDialog(path: string): Promise<void> {
   const app = await openApp({ width: 1280, height: 800 });
@@ -170,10 +233,15 @@ async function reopenDialog(path: string): Promise<void> {
   };
   await ask();
   const dialog = doc.querySelector<HTMLDialogElement>("dialog[open]");
-  // The browser says so on its next frame, which can take a second in a tab nobody looks at.
-  const heard = new Promise((done) => dialog?.addEventListener("close", done, { once: true }));
+  // The browser says so on its next frame, and a tab nobody looks at may get none: then say it.
+  let heard = false;
+  dialog?.addEventListener("close", () => {
+    heard = true;
+  });
   dialog?.close();
-  await heard;
+  await until("the close event", () => heard, 2000).catch(() =>
+    dialog?.dispatchEvent(new app.win.Event("close")),
+  );
   await ask();
   app.frame.remove();
 }
@@ -262,22 +330,200 @@ async function longList(path: string): Promise<void> {
   app.frame.remove();
 }
 
-export type Report = { done: boolean; looks: number; found: Found[]; errors: string[] };
+/** Audio elements that only pretend to play: the check moves their clock, and hears every start. */
+function pretendSound(win: Frame["win"]) {
+  type Sound = { paused: boolean; at: number; jumpingTo: number | null };
+  const sounds = new WeakMap<HTMLMediaElement, Sound>();
+  const of = (el: HTMLMediaElement): Sound => {
+    const sound = sounds.get(el) ?? { paused: true, at: 0, jumpingTo: null };
+    sounds.set(el, sound);
+    return sound;
+  };
+  const log = { starts: 0, slowJumps: false, playing: null as HTMLMediaElement | null };
+  const tell = (el: HTMLMediaElement, ...types: string[]) => {
+    for (const type of types) el.dispatchEvent(new win.Event(type));
+  };
+  const proto = win.HTMLMediaElement.prototype;
+  proto.play = function () {
+    of(this).paused = false;
+    log.playing = this;
+    tell(this, "play", "playing");
+    return Promise.resolve();
+  };
+  proto.pause = function () {
+    if (of(this).paused) return;
+    of(this).paused = true;
+    tell(this, "pause");
+  };
+  Object.defineProperties(proto, {
+    duration: { get: () => 180, configurable: true },
+    readyState: { get: () => 4, configurable: true },
+    error: { get: () => null, configurable: true },
+  });
+  Object.defineProperty(proto, "paused", {
+    get(this: HTMLMediaElement) {
+      return of(this).paused;
+    },
+  });
+  Object.defineProperty(proto, "currentTime", {
+    get(this: HTMLMediaElement) {
+      return of(this).at;
+    },
+    set(this: HTMLMediaElement, to: number) {
+      const sound = of(this);
+      if (to === 0) log.starts++;
+      if (log.slowJumps) sound.jumpingTo = to;
+      else sound.at = to;
+    },
+  });
+  return {
+    log,
+    /** Where the song is, in seconds. */
+    at: () => (log.playing ? of(log.playing).at : 0),
+    /** The song plays on for `seconds`; a slow jump lands first if `land`. */
+    pass(seconds: number, land = false) {
+      const el = log.playing;
+      if (!el) return;
+      const sound = of(el);
+      if (land && sound.jumpingTo !== null) {
+        sound.at = sound.jumpingTo;
+        sound.jumpingTo = null;
+      }
+      sound.at += seconds;
+      tell(el, "timeupdate");
+    },
+  };
+}
+
+/**
+ * Every play button says what the player does, pressing the song that plays never starts it over,
+ * and nothing else on the page does either.
+ */
+async function playButtons(path: string): Promise<void> {
+  const app = await openApp({ width: 1280, height: 800 });
+  const sound = pretendSound(app.win);
+  await go(app, path, ".song-row");
+  const { doc } = app;
+  const get = (selector: string) => {
+    const el = doc.querySelector<HTMLElement>(selector);
+    if (!el) throw new Error(`No ${selector} on the page`);
+    return el;
+  };
+  const rowButton = (row: number) => get(`.song-row[data-row="${row}"] .row-play`);
+  const list = () => get(".list-actions .pink-play");
+  const bar = () => get(".player .play-btn");
+  const saysPause = (el: Element) => el.getAttribute("aria-label")?.startsWith("Pause") === true;
+
+  let playing = 0;
+  let paused = false;
+  rowButton(0).click();
+  await sleep(20);
+  const steps: string[] = ["row 0"];
+  for (let i = 0; i < 120; i++) {
+    sound.pass(3);
+    const [starts, at] = [sound.log.starts, sound.at()];
+    const pick = Math.floor(Math.random() * 7);
+    let sameSong = true;
+    if (pick <= 1) {
+      const row = Math.random() < 0.4 ? playing : Math.floor(Math.random() * 8);
+      steps.push(`row ${row}`);
+      rowButton(row).click();
+      sameSong = row === playing;
+      paused = sameSong ? !paused : false;
+      playing = row;
+    } else if (pick === 2 || pick === 3) {
+      steps.push(pick === 2 ? "list" : "bar");
+      (pick === 2 ? list() : bar()).click();
+      paused = !paused;
+    } else if (pick === 4) {
+      steps.push("like");
+      get(`.song-row[data-row="${i % 8}"] .like-btn`).click();
+    } else {
+      const name = pick === 5 ? "Queue" : "Shuffle";
+      steps.push(name);
+      get(`.player [aria-label="${name}"]`).click();
+    }
+    await sleep(10);
+    const after = steps.slice(-6).join(", ");
+    must(saysPause(bar()) === !paused, `the player's button is wrong after ${after}`);
+    must(saysPause(list()) === !paused, `the list's button is wrong after ${after}`);
+    for (let row = 0; row < 8; row++)
+      must(
+        saysPause(rowButton(row)) === (row === playing && !paused),
+        `row ${row}'s button is wrong after ${after}`,
+      );
+    if (sameSong) {
+      must(sound.log.starts === starts, `the song started over after ${after}`);
+      must(sound.at() === at, `the song moved after ${after}`);
+    } else must(sound.log.starts === starts + 1, `a song started twice after ${after}`);
+  }
+
+  // The time bar stays where it was let go, even while the jump takes its time, then moves on.
+  if (paused) bar().click();
+  sound.log.slowJumps = true;
+  const slider = get(".player .progress .slider") as HTMLInputElement;
+  const captured: number[] = [];
+  slider.setPointerCapture = (id) => captured.push(id);
+  const setValue = Object.getOwnPropertyDescriptor(
+    app.win.HTMLInputElement.prototype,
+    "value",
+  )?.set;
+  for (const to of [150, 20, 90]) {
+    slider.dispatchEvent(new app.win.PointerEvent("pointerdown", { bubbles: true, pointerId: 7 }));
+    setValue?.call(slider, String(to * 1000));
+    slider.dispatchEvent(new app.win.Event("input", { bubbles: true }));
+    sound.pass(1);
+    await sleep(10);
+    must(Number(slider.value) === to * 1000, "the time bar left the pointer while dragging");
+    slider.dispatchEvent(new app.win.PointerEvent("pointerup", { bubbles: true, pointerId: 7 }));
+    for (let i = 0; i < 4; i++) {
+      sound.pass(0.2);
+      await sleep(10);
+      must(Number(slider.value) === to * 1000, "the time bar jumped back while the song caught up");
+    }
+    sound.pass(0, true);
+    await sleep(10);
+    sound.pass(5);
+    await sleep(10);
+    must(Number(slider.value) === (to + 5) * 1000, "the time bar stopped following the song");
+  }
+  must(captured.length === 3, "a drag that ends off the time bar would be lost");
+  app.frame.remove();
+}
+
+export type Report = {
+  done: boolean;
+  looks: number;
+  found: Found[];
+  errors: string[];
+  /** Each step begun, and when, in seconds. */
+  steps: { name: string; at: number }[];
+};
 
 declare global {
   interface Window {
     report?: Report;
-    check: (jobs: Job[], playlist: string, long: string) => Promise<void>;
+    check: (jobs: Job[], site: Size[], playlist: string, long: string) => Promise<void>;
   }
 }
 
-window.check = async (jobs, playlist, long) => {
-  const report: Report = { done: false, looks: 0, found: [], errors: [] };
+window.check = async (jobs, site, playlist, long) => {
+  const report: Report = { done: false, looks: 0, found: [], errors: [], steps: [] };
   window.report = report;
-  const failed = (e: unknown) => report.errors.push(String(e));
+  const start = performance.now();
   // One at a time: frames of one site share a thread, so side by side they only wait on each other.
-  await look(jobs, report).catch(failed);
-  await reopenDialog(playlist).catch(failed);
-  await longList(long).catch(failed);
+  const steps: [string, () => Promise<void>][] = [
+    ["screens", () => look(jobs, report)],
+    ["landing site", () => lookAtSite(site, report)],
+    ["dialog", () => reopenDialog(playlist)],
+    ["long list", () => longList(long)],
+    ["play buttons", () => playButtons(playlist)],
+  ];
+  for (const [name, step] of steps) {
+    report.steps.push({ name, at: Math.round((performance.now() - start) / 1000) });
+    await step().catch((e: unknown) => report.errors.push(`${name}: ${e}`));
+    // What a failed step left open would only slow down the next.
+    document.body.replaceChildren();
+  }
   report.done = true;
 };

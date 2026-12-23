@@ -40,7 +40,8 @@ type Props = {
 
 const GAP = 6;
 const EDGE = 8;
-const ITEMS = '[role="menuitem"], [role="menuitemcheckbox"]';
+/** What the arrow keys move between. Left and Right move a slider. */
+const ITEMS = '[role="menuitem"], [role="menuitemcheckbox"], input[type="range"]';
 
 /**
  * A button that opens a small menu of actions. Arrow keys, Home and End move between items,
@@ -80,13 +81,13 @@ export function Menu(props: Props) {
     );
   }, [open, align, width, button]);
 
-  // `close` only sets state and reads refs, so the listeners need not change with it.
   // Only once it is placed: until then the menu is hidden, and what is hidden can't take the focus.
   const placed = place !== null;
   useEffect(() => {
     if (placed) menu.current?.querySelector<HTMLElement>(ITEMS)?.focus();
   }, [placed]);
 
+  // `close` only sets state and reads refs, so the listeners need not change with it.
   // biome-ignore lint/correctness/useExhaustiveDependencies: see above
   useEffect(() => {
     if (!open) return;

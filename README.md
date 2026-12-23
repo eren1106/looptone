@@ -21,8 +21,8 @@
 - **Downloads** for offline listening, with their lyrics, plus your own music folder.
 - **Synced lyrics**, with the song's video beside them.
 - **Crossfade, an equalizer, volume levelling** and a sleep timer.
-- **Karaoke**: turn off the singer on any song. The vocals are removed on your own graphics
-  card, and each song is kept so it plays straight away next time.
+- **Karaoke**: turn the singer down, or off, while the song plays. The vocals are removed on your
+  own graphics card, and each song is kept so it plays straight away next time.
 - **A mini player** on desktop, and a layout that fits phone-sized screens.
 - **Stats**: a heatmap of every day you listened, your streak, top songs and artists, when you
   listen, and liked songs you haven't played in a while.
@@ -101,7 +101,7 @@ flowchart TB
       subgraph worker["Vocal remover · web worker"]
         direction LR
         stft["Song becomes a<br/>pitch picture"] --> model["AI erases the<br/>singer, on GPU"]
-        model --> istft["Back to sound,<br/>then saved"]
+        model --> istft["Back to sound,<br/>played, then saved"]
       end
     end
     server["Server<br/>Rust or Bun, runs yt-dlp"]
@@ -163,20 +163,31 @@ The page removes the vocals itself; the server never runs the model. This is **i
 machine-learning inference**: [ONNX Runtime Web](https://onnxruntime.ai) runs UVR's
 **MDX-Net HQ 4**, a music source separation model, on your graphics card through **WebGPU**.
 
-1. The page fetches the song and decodes it. The rest runs in a web worker, so the app stays
-   smooth.
-2. The song is cut into overlapping chunks of about 6 seconds, the size the model takes.
+It works live: the song keeps playing, and the singer goes as soon as the part you are at is done.
+
+1. The page fetches the few seconds around where the song is, then the rest of it. For YouTube's
+   WebM files it finds that part through the file's index, with an **HTTP range request**.
+2. The song is cut into overlapping chunks of about 6 seconds, the size the model takes. The chunk
+   you are about to hear goes first, and the order changes when you jump. This runs in a web
+   worker, so the app stays smooth.
 3. A **short-time Fourier transform (STFT)** turns each chunk into a spectrogram: a picture of how
    loud each pitch is over time.
 4. The model reads that picture and draws it again without the singer. This is the heavy part,
    and the only part on the graphics card.
 5. An inverse STFT turns it back into sound, and the chunks are faded into each other.
-6. The browser encodes it as **Opus** and uploads it. The server keeps it for next time.
+6. An **AudioWorklet** plays the song minus its singer. The singer is the song minus the
+   instrumental, so the slider sets how much of that is taken away.
+7. Once every chunk is done, the browser encodes the instrumental as **Opus** and uploads it. The
+   server keeps it for next time.
 
-Steps 2 to 5 copy [audio-separator](https://github.com/nomadkaraoke/python-audio-separator)
-exactly, so the result matches the Python tool.
+Steps 2 to 5 use the same settings as
+[audio-separator](https://github.com/nomadkaraoke/python-audio-separator), a Python tool for the
+same models.
 
 - The server downloads the 56 MB model from GitHub once and checks its SHA-256 before using it.
+- The model holds over 1 GB of memory while it is loaded, so it is let go 5 minutes after its last
+  song.
+- Songs over 20 minutes long are left as they are.
 - Karaoke needs WebGPU. A browser without it explains why instead of offering to set it up.
 
 ## Development

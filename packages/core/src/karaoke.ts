@@ -1,5 +1,6 @@
-// Karaoke: songs played without the singer. The page removes the vocals on the computer's graphics
-// card with an MDX-Net model (mdx.ts), and the server keeps the model and the instrumentals made.
+// Karaoke: songs played without the singer, or with less of them. The page takes the singer out on
+// the computer's graphics card with an MDX-Net model (mdx.ts) while the song plays, and the server
+// keeps the model and the instrumentals made.
 // Nothing is downloaded until the owner asks for the model.
 import type { Track, TrackId } from "./types";
 
@@ -29,13 +30,6 @@ export type KaraokeSetup = {
   bytes: number;
 };
 
-/** One song's instrumental: made, waiting its turn, being made, or failed. */
-export type KaraokeSong =
-  | { state: "ready" }
-  | { state: "queued" }
-  | { state: "working"; percent: number }
-  | { state: "failed"; reason: string };
-
 /** GET /api/karaoke/made: an instrumental made so far, the newest first. */
 export type KaraokeMade = {
   id: TrackId;
@@ -46,8 +40,8 @@ export type KaraokeMade = {
   madeAt: number;
 };
 
-/** Each song asked about, by id. GET /api/karaoke/songs?ids=… gives only the ready ones. */
-export type KaraokeSongs = Record<string, KaraokeSong>;
+/** GET /api/karaoke/songs?ids=…: the songs asked about that have an instrumental, by id. */
+export type KaraokeSongs = Record<string, { state: "ready" }>;
 
 /** The model is downloaded. */
 export const karaokeReady = (setup: KaraokeSetup | null): boolean => setup?.model.state === "ready";

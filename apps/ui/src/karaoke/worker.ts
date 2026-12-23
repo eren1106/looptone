@@ -1,25 +1,35 @@
-// Karaoke's worker: removes the vocals from a song on the graphics card (ONNX Runtime with WebGPU)
-// and encodes the instrumental as an Ogg Opus file. It runs off the page's thread so the player
-// stays smooth; the model stays loaded between songs.
+// Karaoke's worker: takes the singer out of a song on the graphics card (ONNX Runtime with WebGPU),
+// a chunk at a time from the spot being heard, and sends each to the player as it is made. Once the
+// whole song is made it is encoded as an Ogg Opus file, to keep. It runs off the page's thread so
+// the page stays smooth; the model stays loaded between songs.
 import { KARAOKE_SAMPLE_RATE } from "@looptone/core";
-import { MODEL_SHAPE, separate } from "@looptone/core/mdx";
+import { createSeparation, MODEL_SHAPE, type Separation, type Stretch } from "@looptone/core/mdx";
 import * as ort from "onnxruntime-web/webgpu";
 import { granulesOf, OPUS_CONFIG, oggOpus, preSkipOf } from "./ogg";
+import type { FromWorkerToPlayer } from "./player.worklet";
+import { newTape, record, toInt16 } from "./tape";
 
+/** One song at a time: opening the next closes the last. Samples are the model's. */
 export type ToWorker =
-  | { type: "make"; id: string; model: string; left: Float32Array; right: Float32Array }
-  | { type: "cancel"; id: string };
+  /** `player` leads to the audio worklet. `save` asks for the finished song as a file. */
+  | { type: "open"; id: number; model: string; player: MessagePort; save: boolean }
+  /** The song, or the part of it that is here so far. */
+  | { type: "sound"; id: number; sound: Stretch; whole: boolean }
+  /** The song is heard at sample `at`, or stands there. Make what starts within `reach` of it. */
+  | { type: "make"; id: number; at: number; playing: boolean; reach: number }
+  | { type: "close"; id: number };
 
 export type FromWorker =
-  | { type: "progress"; id: string; percent: number }
-  | { type: "done"; id: string; file: Blob }
-  | { type: "failed"; id: string; reason: string };
+  /** The instrumental can play from sample `from` up to `to`. */
+  | { type: "made"; id: number; from: number; to: number }
+  | { type: "done"; id: number; file: Blob }
+  | { type: "failed"; id: number; reason: string };
 
 // The page isn't cross-origin isolated, so ONNX Runtime can't use threads on the CPU side anyway.
 ort.env.wasm.numThreads = 1;
 
 const post = (message: FromWorker) => self.postMessage(message);
-const cancelled = new Set<string>();
+
 let session: { url: string; ready: Promise<ort.InferenceSession> } | null = null;
 
 function sessionOf(url: string): Promise<ort.InferenceSession> {
@@ -37,8 +47,8 @@ function sessionOf(url: string): Promise<ort.InferenceSession> {
   return ready;
 }
 
-/** The song as an Ogg Opus file, with the browser's own encoder. */
-async function encode(left: Float32Array, right: Float32Array): Promise<Blob> {
+/** The instrumental, `length` samples of it, as an Ogg Opus file, with the browser's own encoder. */
+async function encode({ blended }: Separation, length: number): Promise<Blob> {
   const packets: { data: Uint8Array; samples: number }[] = [];
   let description: Uint8Array | undefined;
   let failure: unknown = null;
@@ -59,11 +69,12 @@ async function encode(left: Float32Array, right: Float32Array): Promise<Blob> {
   });
   encoder.configure(OPUS_CONFIG);
   const step = KARAOKE_SAMPLE_RATE; // a second at a time
-  for (let at = 0; at < left.length; at += step) {
-    const frames = Math.min(step, left.length - at);
+  for (let at = 0; at < length; at += step) {
+    const frames = Math.min(step, length - at);
+    const { left, right } = blended(at, at + frames);
     const planes = new Float32Array(frames * 2);
-    planes.set(left.subarray(at, at + frames));
-    planes.set(right.subarray(at, at + frames), frames);
+    planes.set(left);
+    planes.set(right, frames);
     const audio = new AudioData({
       format: "f32-planar",
       sampleRate: KARAOKE_SAMPLE_RATE,
@@ -82,38 +93,124 @@ async function encode(left: Float32Array, right: Float32Array): Promise<Blob> {
     channels: 2,
     preSkip: preSkipOf(description),
     inputRate: KARAOKE_SAMPLE_RATE,
-    length: granulesOf((left.length * 1e6) / KARAOKE_SAMPLE_RATE),
+    length: granulesOf((length * 1e6) / KARAOKE_SAMPLE_RATE),
   });
 }
 
-class Cancelled extends Error {}
+type Job = {
+  id: number;
+  player: MessagePort;
+  save: boolean;
+  separation: Separation;
+  length: number | null;
+  /** What the page last asked for, and when. */
+  at: number;
+  playing: boolean;
+  reach: number;
+  askedAt: number;
+  /** Wakes the job when it waits for sound, or for something to make. */
+  wake: () => void;
+};
+let job: Job | null = null;
 
-async function make(message: Extract<ToWorker, { type: "make" }>): Promise<void> {
-  const { id } = message;
-  try {
-    const model = await sessionOf(message.model);
-    const run = async (spectrogram: Float32Array) => {
-      const out = await model.run({
-        input: new ort.Tensor("float32", spectrogram, [...MODEL_SHAPE]),
-      });
-      return out.output?.data as Float32Array;
-    };
-    const [left, right] = await separate(message.left, message.right, run, (done, total) => {
-      if (cancelled.has(id)) throw new Cancelled();
-      // Encoding takes the last few percent.
-      post({ type: "progress", id, percent: Math.floor((done / total) * 95) });
-    });
-    post({ type: "done", id, file: await encode(left, right) });
-  } catch (e) {
-    if (e instanceof Cancelled) return;
-    post({ type: "failed", id, reason: (e as Error).message || String(e) });
-  } finally {
-    cancelled.delete(id);
-  }
+const toPlayer = (to: Job, message: FromWorkerToPlayer, moved: Transferable[]) =>
+  to.player.postMessage(message, moved);
+
+function hear(to: Job, sound: Stretch, whole: boolean): void {
+  const shift = to.separation.hear(sound, whole);
+  if (whole) to.length = sound.left.length;
+  const tape = newTape(sound.from, sound.left, sound.right);
+  for (const { from, left, right } of to.separation.playable())
+    record(tape, from, toInt16(left), toInt16(right));
+  toPlayer(to, { type: "tape", tape, shift }, [
+    ...tape.song.map((c) => c.buffer),
+    ...tape.music.map((c) => c.buffer),
+    tape.ready.buffer,
+  ]);
 }
 
-self.addEventListener("message", (event: MessageEvent<ToWorker>) => {
-  const message = event.data;
-  if (message.type === "cancel") cancelled.add(message.id);
-  else void make(message);
+/** A guess at how long a chunk takes, until one is made. */
+const FIRST_PACE_MS = 700;
+
+/** Make the job's song, chunk after chunk, until it is done or another takes its place. */
+async function work(own: Job, model: string): Promise<void> {
+  const { separation } = own;
+  const session = await sessionOf(model);
+  /** How long a chunk takes, in ms: by the time one is made, the song has moved on that far. */
+  let pace = FIRST_PACE_MS;
+  let ahead: { chunk: number; drawn: Float32Array } | null = null;
+  const pick = (besides?: number) => {
+    const ms = own.playing ? performance.now() - own.askedAt + pace : 0;
+    return separation.next(own.at + (ms * KARAOKE_SAMPLE_RATE) / 1000, own.reach, besides);
+  };
+  while (job === own) {
+    const chunk = own.reach > 0 ? pick() : null;
+    if (chunk === null) {
+      if (separation.done) break;
+      await new Promise<void>((resolve) => {
+        own.wake = resolve;
+      });
+      continue;
+    }
+    const started = performance.now();
+    const drawn = ahead?.chunk === chunk ? ahead.drawn : separation.draw(chunk);
+    const answer = session.run({ input: new ort.Tensor("float32", drawn, [...MODEL_SHAPE]) });
+    // The next chunk's picture is drawn while the graphics card works on this one.
+    const after = pick(chunk);
+    ahead = after === null ? null : { chunk: after, drawn: separation.draw(after) };
+    const { output } = await answer;
+    if (job !== own) return;
+    const { from, left, right } = separation.keep(chunk, output?.data as Float32Array);
+    const to = from + left.length;
+    const sound = [toInt16(left), toInt16(right)] as const;
+    toPlayer(own, { type: "music", from, left: sound[0], right: sound[1] }, [
+      sound[0].buffer,
+      sound[1].buffer,
+    ]);
+    post({ type: "made", id: own.id, from, to });
+    pace = performance.now() - started;
+  }
+  if (job !== own) return;
+  // The player has its own copy of the song, so this one's space can go.
+  if (own.save && own.length !== null) {
+    const file = await encode(separation, own.length);
+    if (job === own) post({ type: "done", id: own.id, file });
+  }
+  if (job === own) job = null;
+}
+
+self.addEventListener("message", ({ data }: MessageEvent<ToWorker>) => {
+  if (data.type === "open") {
+    job?.wake();
+    const { id, player, save } = data;
+    const own: Job = {
+      id,
+      player,
+      save,
+      separation: createSeparation(),
+      length: null,
+      at: 0,
+      playing: false,
+      reach: 0,
+      askedAt: 0,
+      wake: () => {},
+    };
+    job = own;
+    work(own, data.model).catch((e: unknown) => {
+      if (job !== own) return;
+      job = null;
+      post({ type: "failed", id, reason: (e as Error).message || String(e) });
+    });
+    return;
+  }
+  if (!job || job.id !== data.id) return;
+  const { wake } = job;
+  if (data.type === "sound") hear(job, data.sound, data.whole);
+  else if (data.type === "make") {
+    job.at = data.at;
+    job.playing = data.playing;
+    job.reach = data.reach;
+    job.askedAt = performance.now();
+  } else job = null;
+  wake();
 });

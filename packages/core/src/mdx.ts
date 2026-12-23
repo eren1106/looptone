@@ -3,6 +3,9 @@
 // turns the spectrogram into the instrumental's, and the chunks are turned back into sound and
 // blended where they overlap. The settings are those of UVR-MDX-NET-Inst_HQ_4 (audio-separator's
 // mdx_model_data.json) with audio-separator's defaults: 256-frame segments, a quarter overlap.
+//
+// Chunks are made in any order, so a song can play without its singer from the spot being heard
+// while the rest of it is still being made.
 import { createFft } from "./fft";
 
 const N_FFT = 5120;
@@ -23,22 +26,24 @@ const STEP = Math.floor((1 - OVERLAP) * CHUNK);
 export const MODEL_SHAPE = [1, 4, DIM_F, DIM_T] as const;
 const PLANE = DIM_F * DIM_T;
 
-/** Runs the model on one chunk's spectrogram, MODEL_SHAPE long, and gives back the instrumental's. */
-export type Model = (spectrogram: Float32Array) => Promise<Float32Array>;
-
 /** A periodic Hann window, as torch.hann_window. */
 const hann = Float64Array.from(
   { length: N_FFT },
   (_, n) => 0.5 - 0.5 * Math.cos((2 * Math.PI * n) / N_FFT),
 );
 
+const blendWindows = new Map<number, Float64Array>();
+
 /** numpy.hanning: symmetric, zero at both ends. Blends overlapping chunks. */
 function blendWindow(length: number): Float64Array {
-  if (length === 1) return Float64Array.of(1);
-  return Float64Array.from(
-    { length },
-    (_, n) => 0.5 - 0.5 * Math.cos((2 * Math.PI * n) / (length - 1)),
+  const known = blendWindows.get(length);
+  if (known) return known;
+  const window = Float64Array.from({ length }, (_, n) =>
+    length === 1 ? 1 : 0.5 - 0.5 * Math.cos((2 * Math.PI * n) / (length - 1)),
   );
+  // Every chunk is CHUNK long but a song's last ones, so only that window is worth keeping.
+  if (length === CHUNK) blendWindows.set(length, window);
+  return window;
 }
 
 /** How much the inverse STFT's overlapping windows add up to at each sample, to divide out. */
@@ -91,8 +96,8 @@ function spectrogram(left: Float32Array, right: Float32Array): Float32Array {
   return out;
 }
 
-/** The sound of a model output, CHUNK samples per channel: torch.istft(center=True). */
-function sound(spec: Float32Array): [Float64Array, Float64Array] {
+/** The sound of a model output times `scale`, CHUNK samples per channel: torch.istft(center=True). */
+function sound(spec: Float32Array, scale: number): [Float32Array, Float32Array] {
   const length = N_FFT + HOP * (DIM_T - 1);
   const left = new Float64Array(length);
   const right = new Float64Array(length);
@@ -120,80 +125,215 @@ function sound(spec: Float32Array): [Float64Array, Float64Array] {
       right[t * HOP + n] = (right[t * HOP + n] as number) + (im[n] as number) * w;
     }
   }
-  const outL = new Float64Array(CHUNK);
-  const outR = new Float64Array(CHUNK);
+  const outL = new Float32Array(CHUNK);
+  const outR = new Float32Array(CHUNK);
   for (let i = 0; i < CHUNK; i++) {
-    const e = envelope[i + TRIM] as number;
-    outL[i] = (left[i + TRIM] as number) / e;
-    outR[i] = (right[i + TRIM] as number) / e;
+    const e = scale / (envelope[i + TRIM] as number);
+    outL[i] = (left[i + TRIM] as number) * e;
+    outR[i] = (right[i + TRIM] as number) * e;
   }
   return [outL, outR];
 }
 
-/** How many chunks a song of `samples` samples is cut into: for progress. */
-export function chunksOf(samples: number): number {
-  const pad = GEN + TRIM - (samples % GEN);
-  return Math.ceil((TRIM + samples + pad) / STEP);
+/** The first sample of a chunk in the song. The first chunk starts in the silence before it. */
+const startOf = (chunk: number) => chunk * STEP - TRIM;
+
+/** How many chunks a song of `samples` samples is cut into: those that start before its end. */
+export const chunksOf = (samples: number) => Math.ceil((samples + TRIM) / STEP);
+
+/** Stereo sound, the first sample of which is sample `from` of the song. */
+export type Stretch = {
+  readonly from: number;
+  readonly left: Float32Array;
+  readonly right: Float32Array;
+};
+
+/** A part of a song and the whole of it are read apart, and may be off by this many samples. */
+const MAX_LAG = 1000;
+const LAG_WINDOW = 4096;
+
+/** How many samples later than `part` says its sound is found in `whole`. */
+function lagOf(part: Stretch, whole: Stretch): number {
+  // Compared where the part is loudest: silence fits anywhere.
+  let loudest = 0;
+  let spot = -1;
+  const end = Math.min(part.left.length, whole.left.length - part.from - MAX_LAG) - LAG_WINDOW;
+  for (let at = Math.max(0, MAX_LAG - part.from); at <= end; at += LAG_WINDOW) {
+    let energy = 0;
+    for (let i = 0; i < LAG_WINDOW; i += 4) energy += (part.left[at + i] as number) ** 2;
+    if (energy <= loudest) continue;
+    loudest = energy;
+    spot = at;
+  }
+  if (spot < 0) return 0;
+  let best = 0;
+  let least = Number.POSITIVE_INFINITY;
+  for (let lag = -MAX_LAG; lag <= MAX_LAG; lag++) {
+    let error = 0;
+    for (let i = 0; i < LAG_WINDOW && error < least; i++)
+      error +=
+        ((part.left[spot + i] as number) - (whole.left[part.from + spot + lag + i] as number)) ** 2;
+    if (error >= least) continue;
+    least = error;
+    best = lag;
+  }
+  return best;
+}
+
+/** A channel moved `lag` samples later, or earlier when it is below 0. */
+function shifted(channel: Float32Array, lag: number): Float32Array {
+  const out = new Float32Array(channel.length);
+  if (lag >= 0) out.set(channel.subarray(0, channel.length - lag), lag);
+  else out.set(channel.subarray(-lag));
+  return out;
 }
 
 /**
- * The instrumental of a stereo song at KARAOKE_SAMPLE_RATE (karaoke.ts). `onChunk` hears how many chunks are done.
- * The result is as loud as the song: the model hears it turned down to MAX_PEAK, and its answer
- * is turned back up.
+ * One song's instrumental, made a chunk at a time and in any order. For each chunk: `next` picks
+ * it, `draw` gives the model's input, and `keep` takes the model's answer.
  */
-export async function separate(
-  left: Float32Array,
-  right: Float32Array,
-  model: Model,
-  onChunk?: (done: number, total: number) => void,
-): Promise<[Float32Array, Float32Array]> {
-  const n = left.length;
-  let peak = 0;
-  for (let i = 0; i < n; i++)
-    peak = Math.max(peak, Math.abs(left[i] as number), Math.abs(right[i] as number));
-  const gain = peak > MAX_PEAK ? MAX_PEAK / peak : 1;
+export function createSeparation() {
+  let song: Stretch = { from: 0, left: new Float32Array(0), right: new Float32Array(0) };
+  /** The song's length, or null while only a part of the song is here. */
+  let length: number | null = null;
+  /** Turns the song down to MAX_PEAK for the model. Its answers are turned back up. */
+  let gain = 1;
+  /** How many samples later the song's sound is than where the first part of it said. */
+  let moved = 0;
+  /** The gain and the place each chunk was drawn with: both may change before its answer comes. */
+  const drawn = new Map<number, { gain: number; moved: number }>();
+  const made = new Map<number, readonly [Float32Array, Float32Array]>();
 
-  // Silence before the song and after it, so that every sample is in the middle of some chunk.
-  const pad = GEN + TRIM - (n % GEN);
-  const total = TRIM + n + pad;
-  const mixL = new Float32Array(total);
-  const mixR = new Float32Array(total);
-  for (let i = 0; i < n; i++) {
-    mixL[TRIM + i] = (left[i] as number) * gain;
-    mixR[TRIM + i] = (right[i] as number) * gain;
-  }
+  const last = () => (length === null ? Number.POSITIVE_INFINITY : chunksOf(length) - 1);
+  /** Where a chunk ends. The song's last ones end with the silence audio-separator adds to it. */
+  const endOf = (chunk: number) => {
+    const end = startOf(chunk) + CHUNK;
+    return length === null ? end : Math.min(end, length + GEN + TRIM - (length % GEN));
+  };
+  /** The chunk's sound is here: all of it, up to the song's own start and end. */
+  const heard = (chunk: number) =>
+    (song.from === 0 || startOf(chunk) >= song.from) &&
+    (length !== null || startOf(chunk) + CHUNK <= song.from + song.left.length);
 
-  const sumL = new Float64Array(total);
-  const sumR = new Float64Array(total);
-  const weight = new Float64Array(total);
-  const chunks = chunksOf(n);
-  const partL = new Float32Array(CHUNK);
-  const partR = new Float32Array(CHUNK);
-  let done = 0;
-  for (let start = 0; start < total; start += STEP) {
-    const end = Math.min(start + CHUNK, total);
-    partL.fill(0);
-    partR.fill(0);
-    partL.set(mixL.subarray(start, end));
-    partR.set(mixR.subarray(start, end));
-    const [outL, outR] = sound(await model(spectrogram(partL, partR)));
-    const window = blendWindow(end - start);
-    for (let i = 0; i < end - start; i++) {
-      const w = window[i] as number;
-      sumL[start + i] = (sumL[start + i] as number) + (outL[i] as number) * w;
-      sumR[start + i] = (sumR[start + i] as number) + (outR[i] as number) * w;
-      weight[start + i] = (weight[start + i] as number) + w;
+  /** The chunks made so far, blended where they overlap, from sample `from` up to `to`. */
+  function blended(from: number, to: number): Stretch {
+    const left = new Float32Array(to - from);
+    const right = new Float32Array(to - from);
+    const weight = new Float32Array(to - from);
+    const first = Math.max(0, Math.floor((from + TRIM - CHUNK) / STEP));
+    for (let chunk = first; startOf(chunk) < to; chunk++) {
+      const parts = made.get(chunk);
+      if (!parts) continue;
+      const start = startOf(chunk);
+      const end = endOf(chunk);
+      const window = blendWindow(end - start);
+      for (let s = Math.max(from, start); s < Math.min(to, end); s++) {
+        const w = window[s - start] as number;
+        const at = s - from;
+        left[at] = (left[at] as number) + (parts[0][s - start] as number) * w;
+        right[at] = (right[at] as number) + (parts[1][s - start] as number) * w;
+        weight[at] = (weight[at] as number) + w;
+      }
     }
-    onChunk?.(++done, chunks);
+    for (let i = 0; i < weight.length; i++) {
+      const w = weight[i] as number;
+      if (w === 0) continue;
+      left[i] = (left[i] as number) / w;
+      right[i] = (right[i] as number) / w;
+    }
+    return { from, left, right };
   }
 
-  const outL = new Float32Array(n);
-  const outR = new Float32Array(n);
-  for (let i = 0; i < n; i++) {
-    const w = weight[TRIM + i] as number;
-    if (w === 0) continue;
-    outL[i] = (sumL[TRIM + i] as number) / w / gain;
-    outR[i] = (sumR[TRIM + i] as number) / w / gain;
+  /** What can play because a chunk is made, blended with the chunks made beside it. */
+  function stretch(chunk: number): Stretch {
+    const start = startOf(chunk);
+    const end = endOf(chunk);
+    // A chunk's edges are poor where no other chunk covers them.
+    const from = chunk === 0 || made.has(chunk - 1) ? start : start + TRIM;
+    const to = chunk === last() || made.has(chunk + 1) ? end : end - TRIM;
+    return blended(Math.max(0, from), Math.min(length ?? to, to));
   }
-  return [outL, outR];
+
+  return {
+    /**
+     * The song's sound, or the part of it that is here so far. `whole` says that it is all of it.
+     * Chunks already made stay, moved to where the whole song has their sound. Gives back how many
+     * samples later that is.
+     */
+    hear(part: Stretch, whole: boolean): number {
+      const lag = whole && song.left.length > 0 ? lagOf(song, part) : 0;
+      moved += lag;
+      if (lag !== 0)
+        for (const [chunk, [left, right]] of made)
+          made.set(chunk, [shifted(left, lag), shifted(right, lag)]);
+      song = part;
+      length = whole ? part.left.length : null;
+      let peak = 0;
+      for (const channel of [part.left, part.right])
+        for (const x of channel) peak = Math.max(peak, Math.abs(x));
+      gain = peak > MAX_PEAK ? MAX_PEAK / peak : 1;
+      return lag;
+    },
+
+    /**
+     * The chunk to make now for someone listening at sample `at`: the one they hear, then those
+     * after it that start within `reach` samples, then, when `reach` has no end, what was skipped
+     * before it. Null when there is none, or its sound isn't here. `besides` is a chunk already on
+     * its way.
+     */
+    next(at: number, reach = Number.POSITIVE_INFINITY, besides?: number): number | null {
+      const wanted = (chunk: number) => chunk !== besides && !made.has(chunk) && heard(chunk);
+      const top = Math.min(last(), Math.floor((song.from + song.left.length + TRIM) / STEP));
+      // Of the two chunks over a spot, the later one: it has more of what comes next. It starts
+      // TRIM samples before `at`, since a chunk's first samples are poor.
+      const here = Math.min(top, Math.max(0, Math.floor(at / STEP)));
+      for (let chunk = here; chunk <= top && startOf(chunk) < at + reach; chunk++)
+        if (wanted(chunk)) return chunk;
+      if (reach === Number.POSITIVE_INFINITY)
+        for (let chunk = 0; chunk < here; chunk++) if (wanted(chunk)) return chunk;
+      return null;
+    },
+
+    /** The model's input for a chunk: MODEL_SHAPE long. */
+    draw(chunk: number): Float32Array {
+      const start = startOf(chunk);
+      const cut = (channel: Float32Array) => {
+        const out = new Float32Array(CHUNK);
+        const from = Math.max(start, song.from);
+        const to = Math.min(start + CHUNK, song.from + channel.length);
+        for (let s = from; s < to; s++) out[s - start] = (channel[s - song.from] as number) * gain;
+        return out;
+      };
+      drawn.set(chunk, { gain, moved });
+      return spectrogram(cut(song.left), cut(song.right));
+    },
+
+    /** Take the model's answer for a chunk. Gives back what can play because of it. */
+    keep(chunk: number, answer: Float32Array): Stretch {
+      const from = drawn.get(chunk) ?? { gain, moved };
+      drawn.delete(chunk);
+      const [left, right] = sound(answer, 1 / from.gain);
+      const lag = moved - from.moved;
+      made.set(chunk, lag === 0 ? [left, right] : [shifted(left, lag), shifted(right, lag)]);
+      return stretch(chunk);
+    },
+
+    /** What can play so far: a stretch for each chunk made. */
+    playable: (): Stretch[] => [...made.keys()].map(stretch),
+
+    /** Every chunk of the whole song is made. */
+    get done(): boolean {
+      return length !== null && made.size === chunksOf(length);
+    },
+
+    blended,
+  };
 }
+
+export type Separation = ReturnType<typeof createSeparation>;
+
+/** The sound three chunks need for someone listening at sample `at`: over ten seconds of music. */
+export const soundFor = (at: number): readonly [from: number, to: number] => [
+  Math.max(0, at - STEP - TRIM),
+  at + 2 * STEP + CHUNK,
+];

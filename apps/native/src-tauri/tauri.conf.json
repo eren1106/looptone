@@ -29,6 +29,11 @@
     "macOS": {
       "signingIdentity": "-"
     },
+    "windows": {
+      "nsis": {
+        "installerHooks": "installer.nsh"
+      }
+    },
     "resources": {
       "../../ui/dist/": "ui/"
     },

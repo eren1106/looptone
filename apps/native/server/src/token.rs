@@ -12,8 +12,14 @@ use axum::http::{Method, StatusCode};
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
 use url::form_urlencoded;
+use uuid::Uuid;
 
 const NAME: &str = "looptone_token";
+
+/// A key nobody can guess: 122 random bits.
+pub fn new_token() -> String {
+    Uuid::new_v4().simple().to_string()
+}
 
 /// Equal texts take the same time to compare, so the key can't be guessed a letter at a time.
 fn same(a: &str, b: &str) -> bool {

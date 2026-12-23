@@ -4,8 +4,8 @@ Self-hosted music player. Bun workspace: `packages/core` (pure logic), `apps/ser
 bun:sqlite), `apps/ui` (React, Vite), `apps/native` (Tauri around the server: the Windows, Mac and Android apps).
 
 There are two servers with one API and one library file: `apps/native/server` (Rust) inside the
-Windows and Mac apps, and `apps/server` for the browser, `bun dev` and Android. A change to the API,
-the database or how songs are found goes into both.
+apps, and `apps/server` for the browser and `bun dev`. A change to the API, the database or how songs
+are found goes into both.
 
 ## Commands
 - `bun dev`: the server (restarts on save) and Vite together, on ports 4517 and 5173.

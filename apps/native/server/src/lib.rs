@@ -1,5 +1,5 @@
-//! The Looptone server: the library, YouTube Music and the songs, behind HTTP on this computer only.
-//! The desktop app runs it inside its own process; main.rs runs it on its own.
+//! The Looptone server: the library, YouTube Music and the songs, behind HTTP on this device only.
+//! The apps run it inside their own process; main.rs runs it on its own.
 
 mod app;
 mod catalog;
@@ -37,15 +37,18 @@ use std::path::PathBuf;
 
 use axum::serve::ListenerExt;
 use axum::Router;
+use futures_util::future::BoxFuture;
 
 pub use db::data_dir;
 pub use error::{Error, Result};
+pub use token::new_token;
 pub use ytdlp::Program;
 
-/// The server's port, unless the owner picks another.
+/// The server's port, unless the owner picks another. The same one every time: the page keeps its
+/// settings in localStorage, which belongs to one origin, so a new port would forget them.
 pub const PORT: u16 = 4517;
 
-/// Take the server's address. This computer only: the server never listens on another network.
+/// Take the server's address. This device only: the server never listens on another network.
 pub fn listen(port: u16) -> std::io::Result<TcpListener> {
     TcpListener::bind(("127.0.0.1", port))
 }
@@ -57,7 +60,9 @@ pub struct Config {
     pub ui_dir: PathBuf,
     /// A key every request must carry (token.rs). None on a computer.
     pub token: Option<String>,
-    pub yt_dlp: Program,
+    /// How to start yt-dlp. A phone has to unpack it first: what needs yt-dlp waits for this, and
+    /// the rest of the server doesn't.
+    pub yt_dlp: BoxFuture<'static, Result<Program>>,
     /// The app's version, for Settings.
     pub version: String,
 }

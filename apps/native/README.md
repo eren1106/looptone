@@ -1,13 +1,13 @@
 # Looptone apps
 
-One Tauri 2 project builds the Windows, Mac and Android apps. On desktop the server is a part of
-the app: `server/`, a Rust library that the app runs in its own process on `127.0.0.1:4517`, then
-loads the UI from. The page and `/stream` share one origin, so Web Audio works (Phase 0, spike 2).
-Quitting the app stops the server. On Windows a job object also stops any yt-dlp it started, even
-if the app crashes.
+One Tauri 2 project builds the Windows, Mac and Android apps. The server is a part of the app:
+`server/`, a Rust library that the app runs in its own process on `127.0.0.1:4517`, then loads the
+UI from. The page and `/stream` share one origin, so Web Audio works (Phase 0, spike 2). Quitting
+the app stops the server. On Windows a job object also stops any yt-dlp it started, even if the app
+crashes.
 
 `server/` has the same API and the same library file as `apps/server`, the Bun server for the
-browser and Android. It also runs on its own, with the same environment variables:
+browser. It also runs on its own, with the same environment variables:
 
 ```sh
 LOOPTONE_PORT=4518 LOOPTONE_DATA_DIR=<temp folder> cargo run --release   # in server/
@@ -79,8 +79,9 @@ build). It needs the Android SDK, the NDK (`NDK_HOME`) and a JDK. The APK is
 `src-tauri/gen/android/app/build/outputs/apk/universal/`, under `release` or `debug`.
 
 - `plugin/`: the Android half of the app, as a Tauri plugin, which Tauri adds to the build by
-  itself. Its Kotlin (`plugin/android`) starts the server on Node (nodejs-mobile) in a process of
-  its own, runs yt-dlp through youtubedl-android, and keeps playing with the screen off.
+  itself. Its Kotlin (`plugin/android`) unpacks the UI, unpacks and updates yt-dlp
+  (youtubedl-android) while the server already runs, and keeps playing with the screen off.
+- The log of the server and of yt-dlp's updates: `adb logcat -s RustStdoutStderr System.err`.
 - `src-tauri/gen/android`: Tauri's Android project. The build script makes it on each machine,
   since it holds that machine's paths, so it is not in git.
 - Icon: `src-tauri/icons/android`, made from `src-tauri/icons/android-source` with

@@ -23,7 +23,7 @@ async fn run() -> Result<()> {
         data_dir: data_dir(),
         ui_dir: env::var_os("LOOPTONE_UI_DIR").map_or_else(|| UI.into(), PathBuf::from),
         token: env::var("LOOPTONE_TOKEN").ok().filter(|token| !token.is_empty()),
-        yt_dlp: Program::from_env()?,
+        yt_dlp: Box::pin(async { Ok(Program::from_env()) }),
         version: app["version"].as_str().unwrap_or_default().to_owned(),
     };
     let listener = listen(port).map_err(|e| Error::failed(format!("Port {port}: {e}")))?;

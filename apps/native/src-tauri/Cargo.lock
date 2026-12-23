@@ -3740,6 +3740,7 @@ dependencies = [
 name = "tauri-plugin-looptone"
 version = "0.1.0"
 dependencies = [
+ "looptone-server",
  "serde",
  "tauri",
 ]

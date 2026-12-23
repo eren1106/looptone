@@ -1,29 +1,17 @@
-// The Looptone app: a window that shows the UI of a Looptone server it runs itself. On desktop the
-// server is a part of the app (apps/native/server). On Android it runs on Node inside the app: see
-// the plugin in apps/native/plugin.
+// The Looptone app: a window that shows the UI of a Looptone server, which is a part of the app
+// (apps/native/server). What only Android needs is in the plugin in apps/native/plugin.
 
+#[cfg(desktop)]
+use looptone_server::{Config, Program};
+use tauri::{async_runtime, AppHandle, Manager, Url, WindowEvent};
 #[cfg(mobile)]
-use tauri_plugin_looptone as mobile;
-
-use tauri::{AppHandle, Manager, Url, WindowEvent};
+use tauri_plugin_looptone::{config, plugin};
 #[cfg(desktop)]
 use {
     std::fs::{self, File},
     std::path::{Path, PathBuf},
     tauri::{State, WebviewUrl, WebviewWindowBuilder},
 };
-#[cfg(mobile)]
-use {
-    std::net::{SocketAddr, TcpStream},
-    std::thread,
-    std::time::{Duration, Instant},
-};
-
-/// The same port every launch: the UI keeps its settings in localStorage, which belongs to one
-/// origin, so a new port would forget them. LOOPTONE_PORT overrides it.
-const DEFAULT_PORT: u16 = 4517;
-#[cfg(mobile)]
-const STARTUP_TIMEOUT: Duration = Duration::from_secs(30);
 
 /// The Looptone server the app runs. Every window loads its pages from `url`, so the page and
 /// /stream share one origin and Web Audio can hear the music (Phase 0, spike 2).
@@ -37,23 +25,23 @@ pub fn run() {
     #[cfg(desktop)]
     let builder = builder.invoke_handler(tauri::generate_handler![open_mini_player]);
     #[cfg(mobile)]
-    let builder = builder.plugin(mobile::plugin());
+    let builder = builder.plugin(plugin());
     builder
         .setup(|app| {
             let port = std::env::var("LOOPTONE_PORT")
                 .ok()
                 .and_then(|p| p.parse().ok())
-                .unwrap_or(DEFAULT_PORT);
+                .unwrap_or(looptone_server::PORT);
             let url = Url::parse(&format!("http://127.0.0.1:{port}/"))?;
             app.manage(Server { url });
             #[cfg(desktop)]
             show_server(app.handle(), port);
-            // Node takes a while: the main window shows "Starting Looptone…" from the bundled page
-            // until the server answers.
+            // After an install or an update the phone unpacks the UI first: the main window shows
+            // "Starting Looptone…" from the bundled page until then.
             #[cfg(mobile)]
             {
                 let handle = app.handle().clone();
-                thread::spawn(move || show_server(&handle, port));
+                std::thread::spawn(move || show_server(&handle, port));
             }
             Ok(())
         })
@@ -102,45 +90,8 @@ async fn open_mini_player(app: AppHandle, server: State<'_, Server>) -> Result<(
     Ok(())
 }
 
-/// Wait until the server answers on `port`. `exited` says why it stopped, if it has.
-#[cfg(mobile)]
-fn wait_for_server(port: u16, exited: impl Fn() -> Option<String>) -> Result<(), String> {
-    let address = SocketAddr::from(([127, 0, 0, 1], port));
-    let deadline = Instant::now() + STARTUP_TIMEOUT;
-    loop {
-        if TcpStream::connect_timeout(&address, Duration::from_millis(200)).is_ok() {
-            return Ok(());
-        }
-        if let Some(status) = exited() {
-            return Err(format!("The Looptone server stopped ({status}).\n\n"));
-        }
-        if Instant::now() > deadline {
-            return Err(format!(
-                "The Looptone server didn't answer within {} s.\n\n",
-                STARTUP_TIMEOUT.as_secs()
-            ));
-        }
-        thread::sleep(Duration::from_millis(100));
-    }
-}
-
-/// Start the server inside the app (the plugin) and wait until it answers. Returns the page to show:
-/// the server's address with the secret key it was started with. The error is a message for the user.
-#[cfg(mobile)]
-fn start_server(app: &AppHandle, port: u16) -> Result<Url, String> {
-    // No check that the port is free: when Android brings the app back in the same process, its
-    // Node is still listening there. If another app holds the port, Node's log says so.
-    let started = mobile::start(app, port)?;
-    // The log is read only on failure, once Node has had its chance to print.
-    wait_for_server(port, || mobile::stopped(app))
-        .map_err(|e| format!("{e}{}", mobile::log_tail(&started.log)))?;
-    let mut page = app.state::<Server>().url.clone();
-    page.query_pairs_mut().append_pair("token", &started.token);
-    Ok(page)
-}
-
-/// Start the server inside the app. Returns the page to show. The error is a message for the user.
-#[cfg(desktop)]
+/// Start the server inside the app. Returns the page to show: the server's address, with its secret
+/// key on a phone. The error is a message for the user.
 fn start_server(app: &AppHandle, port: u16) -> Result<Url, String> {
     let listener = looptone_server::listen(port).map_err(|_| {
         format!(
@@ -149,56 +100,64 @@ fn start_server(app: &AppHandle, port: u16) -> Result<Url, String> {
              or set LOOPTONE_PORT to another port."
         )
     })?;
-    let log_dir = app.path().app_log_dir().map_err(|e| e.to_string())?;
-    fs::create_dir_all(&log_dir).map_err(|e| e.to_string())?;
-    let log_path = log_dir.join("server.log");
-    print_to(File::create(&log_path).map_err(|e| e.to_string())?);
-
-    let config = looptone_server::Config {
-        data_dir: looptone_server::data_dir(),
-        ui_dir: app
-            .path()
-            .resource_dir()
-            .map_err(|e| e.to_string())?
-            .join("ui"),
-        token: None,
-        yt_dlp: yt_dlp()?,
-        version: app.package_info().version.to_string(),
-    };
-    let server = tauri::async_runtime::block_on(looptone_server::Server::open(listener, config))
-        .map_err(|e| {
-            format!(
-                "The Looptone server can't start: {}\n\nIts log: {}",
-                e.message(),
-                log_path.display()
-            )
-        })?;
-    tauri::async_runtime::spawn(async {
+    #[cfg(desktop)]
+    keep_log(app)?;
+    let config = config(app)?;
+    let mut page = app.state::<Server>().url.clone();
+    if let Some(token) = &config.token {
+        page.query_pairs_mut().append_pair("token", token);
+    }
+    let server = async_runtime::block_on(looptone_server::Server::open(listener, config))
+        .map_err(|e| format!("The Looptone server can't start: {}", e.message()))?;
+    async_runtime::spawn(async {
         if let Err(e) = server.run().await {
             eprintln!("The Looptone server stopped: {}", e.message());
         }
     });
-    Ok(app.state::<Server>().url.clone())
+    Ok(page)
+}
+
+/// The server's settings on a computer.
+#[cfg(desktop)]
+fn config(app: &AppHandle) -> Result<Config, String> {
+    let resources = app.path().resource_dir().map_err(|e| e.to_string())?;
+    let yt_dlp = yt_dlp()?;
+    Ok(Config {
+        data_dir: looptone_server::data_dir(),
+        ui_dir: resources.join("ui"),
+        token: None,
+        yt_dlp: Box::pin(async { Ok(yt_dlp) }),
+        version: app.package_info().version.to_string(),
+    })
 }
 
 /// yt-dlp and deno sit next to the app when the build had them (README.md). Otherwise the server
 /// runs the yt-dlp on the PATH.
 #[cfg(desktop)]
-fn yt_dlp() -> Result<looptone_server::Program, String> {
+fn yt_dlp() -> Result<Program, String> {
     let exe_dir = std::env::current_exe()
         .ok()
         .and_then(|exe| exe.parent().map(Path::to_path_buf))
         .ok_or("Can't find the folder Looptone runs from.")?;
-    let mut program = looptone_server::Program::from_env().map_err(|e| e.message().to_string())?;
+    let mut program = Program::from_env();
     let bundled = exe_dir.join(format!("yt-dlp{}", std::env::consts::EXE_SUFFIX));
     if bundled.exists() {
         program.path = bundled.into();
     }
-    program.search_path = Some(path_with(&exe_dir)?);
+    program.env.push(("PATH".into(), path_with(&exe_dir)?));
     Ok(program)
 }
 
-/// Send what the app and its server print to `log`. An app with a window has nowhere else to print.
+/// Keep what the app and its server print in a file. A program with a window has nowhere else to
+/// print. On a phone it goes to Android's own log.
+#[cfg(desktop)]
+fn keep_log(app: &AppHandle) -> Result<(), String> {
+    let folder = app.path().app_log_dir().map_err(|e| e.to_string())?;
+    fs::create_dir_all(&folder).map_err(|e| e.to_string())?;
+    print_to(File::create(folder.join("server.log")).map_err(|e| e.to_string())?);
+    Ok(())
+}
+
 #[cfg(all(desktop, windows))]
 fn print_to(log: File) {
     use std::os::windows::io::IntoRawHandle;

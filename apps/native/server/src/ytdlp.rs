@@ -2,10 +2,12 @@
 
 use std::env;
 use std::ffi::OsString;
+use std::future::Future;
 use std::process::Stdio;
 use std::sync::Arc;
 
 use futures_util::future::BoxFuture;
+use futures_util::FutureExt;
 use tokio::io::{AsyncBufReadExt, AsyncRead, AsyncReadExt, BufReader};
 use tokio::process::{Child, Command};
 
@@ -26,21 +28,15 @@ pub struct Program {
     pub path: OsString,
     /// Goes before every argument: the Android app runs yt-dlp as a script of the Python it brings.
     pub first_args: Vec<String>,
-    /// The PATH yt-dlp gets, where it looks for deno. None for the one Looptone has.
-    pub search_path: Option<OsString>,
+    /// What yt-dlp gets besides Looptone's own environment, such as a PATH where it finds deno.
+    pub env: Vec<(String, OsString)>,
 }
 
 impl Program {
-    /// LOOPTONE_YTDLP, else the yt-dlp on the PATH, after the arguments in LOOPTONE_YTDLP_PREFIX.
-    pub fn from_env() -> Result<Program> {
-        Program::from(env::var_os("LOOPTONE_YTDLP"), env::var("LOOPTONE_YTDLP_PREFIX").ok())
-    }
-
-    fn from(path: Option<OsString>, prefix: Option<String>) -> Result<Program> {
-        let prefix = prefix.filter(|p| !p.is_empty()).unwrap_or_else(|| "[]".into());
-        let first_args = serde_json::from_str(&prefix)
-            .map_err(|_| Error::failed("LOOPTONE_YTDLP_PREFIX must be a JSON list of strings"))?;
-        Ok(Program { path: path.unwrap_or_else(|| "yt-dlp".into()), first_args, search_path: None })
+    /// LOOPTONE_YTDLP, else the yt-dlp on the PATH.
+    pub fn from_env() -> Program {
+        let path = env::var_os("LOOPTONE_YTDLP").unwrap_or_else(|| "yt-dlp".into());
+        Program { path, first_args: vec![], env: vec![] }
     }
 }
 
@@ -50,14 +46,17 @@ type Run = dyn Fn(Vec<String>, OnLine) -> BoxFuture<'static, Result<Output>> + S
 pub struct YtDlp(Arc<Run>);
 
 impl YtDlp {
-    pub fn new(program: Program) -> YtDlp {
+    /// Until `program` says how to start yt-dlp, everything that needs it waits.
+    pub fn new(program: impl Future<Output = Result<Program>> + Send + 'static) -> YtDlp {
+        let program = program.boxed().shared();
         YtDlp(Arc::new(move |args, on_line| {
-            let mut command = Command::new(&program.path);
-            command.args(&program.first_args).args(args);
-            if let Some(path) = &program.search_path {
-                command.env("PATH", path);
-            }
-            Box::pin(collect(command, on_line))
+            let program = program.clone();
+            Box::pin(async move {
+                let program = program.await?;
+                let mut command = Command::new(program.path);
+                command.args(program.first_args).args(args).envs(program.env);
+                collect(command, on_line).await
+            })
         }))
     }
 
@@ -214,24 +213,32 @@ mod tests {
     use std::time::{Duration, Instant};
 
     /// A command line for this system's shell.
-    fn shell(windows: &str, unix: &str) -> YtDlp {
+    fn shell(windows: &str, unix: &str) -> Program {
         let (path, first) =
             if cfg!(windows) { ("cmd", ["/C", windows]) } else { ("sh", ["-c", unix]) };
-        YtDlp::new(Program {
-            path: path.into(),
-            first_args: first.map(str::to_owned).to_vec(),
-            search_path: None,
-        })
+        let first_args = first.map(str::to_owned).to_vec();
+        Program { path: path.into(), first_args, env: vec![] }
     }
 
-    #[test]
-    fn yt_dlp_is_the_one_on_the_path_unless_told_otherwise() {
-        let program = Program::from(None, None).unwrap();
-        assert_eq!((program.path, program.first_args.len()), ("yt-dlp".into(), 0));
-        let program =
-            Program::from(Some("python".into()), Some(r#"["yt-dlp.py"]"#.into())).unwrap();
-        assert_eq!((program.path, program.first_args), ("python".into(), vec!["yt-dlp.py".into()]));
-        assert!(Program::from(None, Some("yt-dlp.py".into())).is_err());
+    fn found(program: Program) -> YtDlp {
+        YtDlp::new(async { Ok(program) })
+    }
+
+    /// A phone unpacks yt-dlp while its server already answers.
+    #[tokio::test]
+    async fn what_needs_yt_dlp_waits_until_it_is_there() {
+        let (finds, finding) = tokio::sync::oneshot::channel();
+        let yt_dlp = YtDlp::new(async { finding.await? });
+        let running = yt_dlp.run(&[]);
+        tokio::pin!(running);
+        let early = tokio::time::timeout(Duration::from_millis(50), &mut running).await;
+        assert!(early.is_err(), "ran before there was a yt-dlp");
+
+        let mut program = shell("echo %MOCK%&", "echo $MOCK #");
+        program.env = vec![("MOCK".into(), "Mock Song".into())];
+        finds.send(Ok(program)).unwrap();
+        assert_eq!(running.await.unwrap().out.trim(), "Mock Song");
+        assert_eq!(yt_dlp.run(&[]).await.unwrap().out.trim(), "Mock Song");
     }
 
     #[tokio::test]
@@ -240,10 +247,10 @@ mod tests {
         let hears = heard.clone();
         let on_line =
             Box::new(move |line: &str| hears.lock().unwrap().push(line.trim().to_owned()));
-        let yt_dlp = shell(
+        let yt_dlp = found(shell(
             "echo one& echo two& echo bad 1>&2& exit 3&",
             "echo one; echo two; echo bad >&2; exit 3 #",
-        );
+        ));
         let output = yt_dlp.run_and_hear(&[], on_line).await.unwrap();
         assert_eq!(*heard.lock().unwrap(), ["one", "two"]);
         assert_eq!((output.err.trim(), output.ok), ("bad", false));
@@ -252,9 +259,8 @@ mod tests {
 
     #[tokio::test]
     async fn a_missing_yt_dlp_says_so() {
-        let program =
-            Program { path: "no-such-yt-dlp".into(), first_args: vec![], search_path: None };
-        let error = YtDlp::new(program).run(&[]).await.err().unwrap();
+        let program = Program { path: "no-such-yt-dlp".into(), first_args: vec![], env: vec![] };
+        let error = found(program).run(&[]).await.err().unwrap();
         assert!(error.message().contains("isn't installed"), "{error:?}");
     }
 
@@ -267,7 +273,7 @@ mod tests {
         // An inner shell adds a line to the file, over and over.
         let windows = format!("cmd /C for /L %i in (1,1,600) do @(echo tick^>^>{file}^& ping -n 1 -w 50 127.0.0.1 ^>nul)&");
         let unix = format!("sh -c 'while true; do echo tick >> {file}; sleep 0.05; done' #");
-        let yt_dlp = shell(&windows, &unix);
+        let yt_dlp = found(shell(&windows, &unix));
         let ticks = || std::fs::read(&file).map_or(0, |bytes| bytes.len());
         {
             let running = yt_dlp.run(&[]);

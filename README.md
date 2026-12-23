@@ -126,9 +126,9 @@ The code is in four parts:
 - **UI** (`apps/ui`): the whole app, written in React. It only talks to the server.
 - **Server**: it listens on `127.0.0.1` only, so nothing else on your network can reach it. It
   keeps your library in SQLite and serves the UI. There are two, with the same API and the same
-  library file. The Windows and Mac apps have one in Rust built in (`apps/native/server`), which
-  starts at once and takes little memory. The browser version and the Android app run the one in
-  `apps/server`, on Bun and Hono.
+  library file. The Windows, Mac and Android apps have one in Rust built in (`apps/native/server`),
+  which starts at once and takes little memory. The browser version runs the one in `apps/server`,
+  on Bun and Hono.
 - **Apps** (`apps/native`): one Tauri project for the Windows, Mac and Android apps. Each starts the server and opens the UI.
 - **Shared logic** (`packages/core`): types, the queue, recommendation scoring, lyrics parsing and
   the vocal remover's audio maths, used by the UI and the Bun server.
@@ -182,7 +182,7 @@ exactly, so the result matches the Python tool.
 ## Development
 
 The repo is a Bun workspace: `packages/core` (shared logic), `apps/server` (Bun, Hono, SQLite),
-`apps/ui` (React, Vite) and `apps/native` (Tauri, and the desktop app's server in Rust).
+`apps/ui` (React, Vite) and `apps/native` (Tauri, and the apps' server in Rust).
 
 ```sh
 bun dev            # server and UI together; open http://localhost:5173

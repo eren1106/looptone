@@ -10,11 +10,6 @@
 
     <!-- Plain http to the server inside the app only (res/xml/network_security_config.xml). -->
     <application android:networkSecurityConfig="@xml/network_security_config">
-        <!-- The server, in a process of its own: Node ends its process when it exits. -->
-        <service
-            android:name="app.looptone.NodeService"
-            android:exported="false"
-            android:process=":node" />
         <service
             android:name="app.looptone.PlaybackService"
             android:exported="false"

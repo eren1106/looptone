@@ -22,3 +22,20 @@ jobs:
       - run: bun run --cwd apps/server smoke:node
       # The site builds from the app's components, so a change to them can break it.
       - run: bun run --filter @looptone/site build
+
+  # The desktop app's server.
+  native-server:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/native/server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/native/server -> target
+      - run: cargo fmt --check
+      - run: cargo test --locked

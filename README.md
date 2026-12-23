@@ -52,7 +52,7 @@ You need:
 - [yt-dlp](https://github.com/yt-dlp/yt-dlp) on your PATH, and [Deno](https://deno.com), which
   yt-dlp uses for YouTube
 - For karaoke: a browser with WebGPU (Chrome or Edge 113 or newer; the desktop app has it)
-- For the desktop app only: [Rust](https://www.rust-lang.org/tools/install) 1.84 or newer and the
+- For the desktop app only: [Rust](https://www.rust-lang.org/tools/install) 1.89 or newer and the
   [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/)
 
 ### In the browser
@@ -104,7 +104,7 @@ flowchart TB
         model --> istft["Back to sound,<br/>then saved"]
       end
     end
-    server["Server<br/>Bun + Hono, runs yt-dlp"]
+    server["Server<br/>Rust or Bun, runs yt-dlp"]
     db[("SQLite<br/>library, plays, lyrics")]
     files[("Song files<br/>downloads, your folder")]
     karaoke[("Karaoke<br/>model, songs")]
@@ -124,18 +124,21 @@ flowchart TB
 The code is in four parts:
 
 - **UI** (`apps/ui`): the whole app, written in React. It only talks to the server.
-- **Server** (`apps/server`): Bun and Hono. It listens on `127.0.0.1` only, so nothing else on
-  your network can reach it. It keeps your library in SQLite and serves the UI.
+- **Server**: it listens on `127.0.0.1` only, so nothing else on your network can reach it. It
+  keeps your library in SQLite and serves the UI. There are two, with the same API and the same
+  library file. The Windows and Mac apps have one in Rust built in (`apps/native/server`), which
+  starts at once and takes little memory. The browser version and the Android app run the one in
+  `apps/server`, on Bun and Hono.
 - **Apps** (`apps/native`): one Tauri project for the Windows, Mac and Android apps. Each starts the server and opens the UI.
 - **Shared logic** (`packages/core`): types, the queue, recommendation scoring, lyrics parsing and
-  the vocal remover's audio maths, used by both the UI and the server.
+  the vocal remover's audio maths, used by the UI and the Bun server.
 
 ## How it works
 
 ### Finding songs
 
-- [youtubei.js](https://github.com/LuanRT/YouTube.js) talks to **InnerTube**, the private API
-  YouTube Music's own app uses.
+- The server talks to **InnerTube**, the private API YouTube Music's own app uses. The Bun one does
+  it through [youtubei.js](https://github.com/LuanRT/YouTube.js).
 - It covers search, charts, artist and album pages, and what plays next.
 - If it fails, the server searches with [yt-dlp](https://github.com/yt-dlp/yt-dlp) instead.
 
@@ -179,14 +182,18 @@ exactly, so the result matches the Python tool.
 ## Development
 
 The repo is a Bun workspace: `packages/core` (shared logic), `apps/server` (Bun, Hono, SQLite),
-`apps/ui` (React, Vite) and `apps/native` (Tauri).
+`apps/ui` (React, Vite) and `apps/native` (Tauri, and the desktop app's server in Rust).
 
 ```sh
 bun dev            # server and UI together; open http://localhost:5173
 bun lint
 bun typecheck
 bun run test
+cargo test --manifest-path apps/native/server/Cargo.toml
 ```
+
+`bun dev` runs the Bun server. A change to the API or to how the library is stored goes into both
+servers.
 
 ## Contributing
 

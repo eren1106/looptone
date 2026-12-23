@@ -42,7 +42,12 @@ how they fit together.
   bun typecheck
   bun run test
   bun run --cwd apps/ui build
+  cargo test --manifest-path apps/native/server/Cargo.toml   # the desktop app's server
   ```
+
+- The desktop app has a server of its own, in Rust (`apps/native/server`), with the same API and
+  the same library file as `apps/server`. Change both, or say in the pull request that the other
+  still needs it.
 
 - Add or update tests when you change how something behaves.
 - Use mock data in tests ("Mock Artist", "Mock Song"), never real songs.

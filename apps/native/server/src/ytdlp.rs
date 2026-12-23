@@ -209,6 +209,7 @@ impl Drop for Family {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::testing::TempFolder;
     use std::sync::Mutex;
     use std::time::{Duration, Instant};
 
@@ -267,9 +268,7 @@ mod tests {
     /// The real yt-dlp is a program that starts another. The other one must end as well.
     #[tokio::test]
     async fn stopping_yt_dlp_stops_what_it_started() {
-        let folder = std::env::temp_dir().join(format!("looptone-family-{}", uuid::Uuid::new_v4()));
-        std::fs::create_dir_all(&folder).unwrap();
-        let file = folder.join("ticks").display().to_string();
+        let file = TempFolder::new().path("ticks").display().to_string();
         // An inner shell adds a line to the file, over and over.
         let windows = format!("cmd /C for /L %i in (1,1,600) do @(echo tick^>^>{file}^& ping -n 1 -w 50 127.0.0.1 ^>nul)&");
         let unix = format!("sh -c 'while true; do echo tick >> {file}; sleep 0.05; done' #");
@@ -289,6 +288,5 @@ mod tests {
         let after = ticks();
         tokio::time::sleep(Duration::from_millis(400)).await;
         assert_eq!(ticks(), after, "the inner shell still runs");
-        let _ = std::fs::remove_dir_all(&folder);
     }
 }

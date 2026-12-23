@@ -1,5 +1,6 @@
 //! What the tests share: mock songs, dice, folders, and stand-ins for YouTube and yt-dlp.
 
+use std::cell::RefCell;
 use std::collections::HashMap;
 use std::fs;
 use std::future::IntoFuture;
@@ -57,13 +58,29 @@ impl Dice {
     }
 }
 
-/// A folder for one test. It goes when the test ends.
+/// A folder for one test. It goes when the test's thread ends, not when the test drops it: until
+/// then what the test left running keeps its library open, and Windows won't delete an open file.
 pub struct TempFolder(PathBuf);
+
+struct Folders(RefCell<Vec<PathBuf>>);
+
+thread_local! {
+    static FOLDERS: Folders = const { Folders(RefCell::new(Vec::new())) };
+}
+
+impl Drop for Folders {
+    fn drop(&mut self) {
+        for folder in self.0.take() {
+            let _ = fs::remove_dir_all(folder);
+        }
+    }
+}
 
 impl TempFolder {
     pub fn new() -> TempFolder {
         let folder = std::env::temp_dir().join(format!("looptone-test-{}", Uuid::new_v4()));
         fs::create_dir_all(&folder).unwrap();
+        FOLDERS.with(|folders| folders.0.borrow_mut().push(folder.clone()));
         TempFolder(folder)
     }
 
@@ -76,12 +93,6 @@ impl TempFolder {
         fs::create_dir_all(path.parent().unwrap()).unwrap();
         fs::write(&path, bytes).unwrap();
         path
-    }
-}
-
-impl Drop for TempFolder {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.0);
     }
 }
 

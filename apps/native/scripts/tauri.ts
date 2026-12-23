@@ -1,8 +1,8 @@
 // Build what the app ships, then run the Tauri CLI.
 //
-// Desktop: `bun run scripts/tauri.ts dev|build`. The server exe and the UI build are rebuilt every
-// time. yt-dlp and deno are optional: placed in src-tauri/binaries/ (see README.md) they ship next
-// to the app; without them the server uses the ones on the PATH.
+// Desktop: `bun run scripts/tauri.ts dev|build`. The UI build is rebuilt every time. yt-dlp and deno
+// are optional: placed in src-tauri/binaries/ (see README.md) they ship next to the app; without
+// them the server uses the ones on the PATH.
 //
 // Android: `bun run scripts/tauri.ts android [tauri android build args]`. Builds the server for
 // Node and the UI, fetches nodejs-mobile, puts them where the plugin's Android library takes them
@@ -52,16 +52,10 @@ function buildDesktop(mode: "dev" | "build"): void {
   if (!triple)
     throw new Error("rustc --print host-tuple printed nothing; is Rust 1.84+ installed?");
 
-  run(["bun", "run", "--filter", "@looptone/server", "compile"]);
   run(["bun", "run", "--filter", "@looptone/ui", "build"]);
-  mkdirSync(binaries, { recursive: true });
-  copyFileSync(
-    join(root, "apps/server/dist", `looptone-server${exe}`),
-    join(binaries, `looptone-server-${triple}${exe}`),
-  );
 
   const externalBin: string[] = [];
-  for (const name of ["looptone-server", "yt-dlp", "deno"]) {
+  for (const name of ["yt-dlp", "deno"]) {
     if (existsSync(join(binaries, `${name}-${triple}${exe}`))) externalBin.push(`binaries/${name}`);
     else console.log(`${name}-${triple}${exe} is not in src-tauri/binaries: the app uses the PATH`);
   }
@@ -99,8 +93,8 @@ function buildAndroid(): void {
 
   fetchNodejsMobile(prebuilt);
 
-  // The desktop app's sidecar and resources are no use on a phone, and Tauri would look for them.
-  const config = JSON.stringify({ bundle: { externalBin: [], resources: [] } });
+  // On a phone the UI ships as one of the assets above, not as the desktop app's resource.
+  const config = JSON.stringify({ bundle: { resources: [] } });
   // Tauri's Android project is made on each machine (it holds this machine's paths). Looptone's
   // Android code is a plugin Tauri adds by itself (plugin/), except one app setting a plugin can't
   // make: youtubedl-android runs Python and QuickJS as programs from the native library folder,

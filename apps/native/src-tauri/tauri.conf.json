@@ -29,7 +29,6 @@
     "macOS": {
       "signingIdentity": "-"
     },
-    "externalBin": ["binaries/looptone-server"],
     "resources": {
       "../../ui/dist/": "ui/"
     },

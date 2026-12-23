@@ -68,11 +68,15 @@ function buildAndroid(): void {
   if (process.platform === "win32" && root.includes(" "))
     process.env.CARGO_TARGET_DIR ??= join(homedir(), ".cache", "looptone", "android-target");
 
-  // The UI, as assets that ServerPlugin.kt unpacks on the phone.
+  // The UI, as assets that ServerPlugin.kt unpacks on the phone. Without karaoke's 28 MB engine:
+  // phones have no karaoke (apps/ui/src/platform.ts).
   run(["bun", "run", "--filter", "@looptone/ui", "build"]);
   const assets = join(appDir, "plugin/android/prebuilt/assets/looptone");
   rmSync(assets, { recursive: true, force: true });
-  cpSync(join(root, "apps/ui/dist"), join(assets, "ui"), { recursive: true });
+  cpSync(join(root, "apps/ui/dist"), join(assets, "ui"), {
+    recursive: true,
+    filter: (path) => !path.endsWith(".wasm"),
+  });
 
   // On a phone the UI ships as those assets, not as the desktop app's resource.
   const config = JSON.stringify({ bundle: { resources: [] } });

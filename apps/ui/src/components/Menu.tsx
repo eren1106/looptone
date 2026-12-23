@@ -81,10 +81,15 @@ export function Menu(props: Props) {
   }, [open, align, width, button]);
 
   // `close` only sets state and reads refs, so the listeners need not change with it.
+  // Only once it is placed: until then the menu is hidden, and what is hidden can't take the focus.
+  const placed = place !== null;
+  useEffect(() => {
+    if (placed) menu.current?.querySelector<HTMLElement>(ITEMS)?.focus();
+  }, [placed]);
+
   // biome-ignore lint/correctness/useExhaustiveDependencies: see above
   useEffect(() => {
     if (!open) return;
-    menu.current?.querySelector<HTMLElement>(ITEMS)?.focus();
     const inside = (target: EventTarget | null) =>
       target instanceof Node &&
       (menu.current?.contains(target) || button.current?.contains(target));

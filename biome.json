@@ -8,6 +8,7 @@
       "!**/.astro",
       "!design",
       "!**/*.md",
+      "!apps/native/server/target",
       "!**/src-tauri/target",
       "!**/src-tauri/gen",
       "!apps/native/plugin/android/prebuilt",

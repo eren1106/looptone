@@ -97,8 +97,19 @@ describe("removing vocals a chunk at a time", () => {
     expect(difference(separation.keep(1, drawn))).toBeLessThan(0.01);
   });
 
+  test("the lead singer's model sees fewer pitches, and its answers are turned up", () => {
+    const separation = createSeparation("lead");
+    separation.hear(song, true);
+    expect(separation.shape).toEqual([1, 4, 2048, 256]);
+    const drawn = separation.draw(1);
+    expect(drawn).toHaveLength(4 * 2048 * 256);
+    const { from, left } = separation.keep(1, drawn);
+    const loudest = Math.max(...left);
+    expect(loudest / Math.max(...song.left.slice(from, from + left.length))).toBeCloseTo(1.065, 2);
+  });
+
   test("a computer slower than the song starts where it can stay ahead of it", () => {
-    const separation = createSeparation(WIDE_STEP);
+    const separation = createSeparation("all", WIDE_STEP);
     const long = Float32Array.from({ length: WIDE_STEP * 10 });
     separation.hear({ from: 0, left: long, right: long }, true);
     // A chunk takes twice as long as the music in it.

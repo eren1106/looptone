@@ -24,6 +24,7 @@ use uuid::Uuid;
 use crate::app::{router, App, Outside, Shared};
 use crate::error::Result;
 use crate::jobs::lock;
+use crate::karaoke;
 use crate::types::{Named, Track, TrackId, TrackKind};
 use crate::youtube::{http_client, Youtube};
 use crate::ytdlp::{OnLine, Output, YtDlp};
@@ -359,12 +360,12 @@ pub async fn app() -> Setup {
     let revealed: Arc<Mutex<Vec<PathBuf>>> = Arc::default();
     let shown = revealed.clone();
     let nowhere = format!("{}/nowhere", youtube.base);
+    let model = karaoke::Model { url: nowhere.clone(), sha256: String::new() };
     let outside = Outside {
         youtube: youtube.base.clone(),
         lrclib: "http://no-such-host.invalid".into(),
         latest_yt_dlp: nowhere.clone(),
-        karaoke_model: nowhere,
-        karaoke_model_sha256: String::new(),
+        karaoke_models: karaoke::Each { all: model.clone(), lead: model },
         yt_dlp,
         toolbox: None,
         reveal: Box::new(move |path| lock(&shown).push(path.to_owned())),

@@ -3,10 +3,9 @@
 // the spot being heard, and sends each to the player as it is made. Once the whole song is made it
 // is encoded as an Ogg Opus file, to keep. It runs off the page's thread so the page stays smooth;
 // the model stays loaded between songs.
-import { KARAOKE_SAMPLE_RATE } from "@looptone/core";
+import { KARAOKE_SAMPLE_RATE, type KaraokeVoices } from "@looptone/core";
 import {
   createSeparation,
-  MODEL_SHAPE,
   type Separation,
   STEP,
   type Stretch,
@@ -20,12 +19,13 @@ import { newTape, record, toInt16 } from "./tape";
 /** One song at a time: opening the next closes the last. Samples are the model's. */
 export type ToWorker =
   /**
-   * `player` leads to the audio worklet. `save` asks for the finished song as a file. A worker keeps
-   * to the `engine` of its first song.
+   * Take `voices` out with the model at `model`. `player` leads to the audio worklet. `save` asks
+   * for the finished song as a file. A worker keeps to the `engine` of its first song.
    */
   | {
       type: "open";
       id: number;
+      voices: KaraokeVoices;
       model: string;
       engine: Engine;
       player: MessagePort;
@@ -73,13 +73,22 @@ const onEngine = <T>(work: Promise<T>): Promise<T> =>
   });
 
 let session: { url: string; ready: Promise<ort.InferenceSession> } | null = null;
+/** Ends when the model isn't working on a chunk, whichever song that is for. */
+let atRest: Promise<unknown> = Promise.resolve();
 
+/** The model at `url`, loaded. Only one is kept: each fills over a gigabyte of memory. */
 function sessionOf(url: string, engine: Engine): Promise<ort.InferenceSession> {
   if (session?.url === url) return session.ready;
+  const last = session?.ready;
+  if (last) atRest = atRest.then(() => last).then((model) => model.release());
+  // Another model takes another time.
+  pace = null;
   const onProcessor = engine === "processor";
   // The graphics card needs no threads here.
   ort.env.wasm.numThreads = onProcessor ? threads() : 1;
+  const before = atRest.catch(() => {});
   const ready = (async () => {
+    await before;
     const response = await fetch(url);
     if (!response.ok) throw new Error("Couldn't load the vocal remover.");
     const bytes = new Uint8Array(await response.arrayBuffer());
@@ -233,8 +242,9 @@ async function work(own: Job, model: string): Promise<void> {
     }
     const started = performance.now();
     const drawn = ahead?.chunk === chunk ? ahead.drawn : separation.draw(chunk);
-    const input = new ort.Tensor("float32", drawn, [...MODEL_SHAPE]);
+    const input = new ort.Tensor("float32", drawn, [...separation.shape]);
     const answer = onEngine(session.run({ input }));
+    atRest = answer.catch(() => {});
     // The next chunk's picture is drawn while the graphics card works on this one.
     const after = engine === "graphics card" ? pick(chunk) : null;
     ahead = after === null ? null : { chunk: after, drawn: separation.draw(after) };
@@ -264,13 +274,13 @@ async function work(own: Job, model: string): Promise<void> {
 self.addEventListener("message", ({ data }: MessageEvent<ToWorker>) => {
   if (data.type === "open") {
     job?.wake();
-    const { id, engine, player, save } = data;
+    const { id, voices, engine, player, save } = data;
     const own: Job = {
       id,
       engine,
       player,
       save,
-      separation: createSeparation(engine === "processor" ? WIDE_STEP : STEP),
+      separation: createSeparation(voices, engine === "processor" ? WIDE_STEP : STEP),
       length: null,
       at: 0,
       time: 0,

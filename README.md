@@ -21,7 +21,8 @@
 - **Downloads** for offline listening, with their lyrics, plus your own music folder.
 - **Synced lyrics**, with the song's video beside them.
 - **Crossfade, an equalizer, volume levelling** and a sleep timer.
-- **Karaoke**: turn the singer down, or off, while the song plays. The vocals are removed on your
+- **Karaoke**: turn the singer down, or off, while the song plays, and keep the backing vocals if
+  you like. The vocals are removed on your
   own computer, and each song is kept so it plays straight away next time.
 - **A mini player** on desktop, and a layout that fits phone-sized screens.
 - **Stats**: a heatmap of every day you listened, your streak, top songs and artists, when you
@@ -99,7 +100,7 @@ flowchart TB
     subgraph ui["UI · React"]
       subgraph worker["Vocal remover · web worker"]
         direction LR
-        stft["Song becomes a<br/>pitch picture"] --> model["AI erases the<br/>singer, on GPU"]
+        stft["Song becomes a<br/>pitch picture"] --> model["AI erases<br/>the singer"]
         model --> istft["Back to sound,<br/>played, then saved"]
       end
     end
@@ -160,7 +161,8 @@ They and your own music play from disk and never touch YouTube.
 
 The page removes the vocals itself; the server never runs the model. This is **in-browser
 machine-learning inference**: [ONNX Runtime Web](https://onnxruntime.ai) runs UVR's
-**MDX-Net HQ 4**, a music source separation model, on your graphics card through **WebGPU**, or on
+**MDX-Net HQ 4**, a music source separation model (or **MDX-Net KARA 2**, which takes out the lead
+singer and leaves the backing vocals), on your graphics card through **WebGPU**, or on
 the processor through **WebAssembly** where there is no graphics card to use.
 
 It works live: the song keeps playing, and the singer goes as soon as the part you are at is done.
@@ -184,7 +186,8 @@ Steps 2 to 5 use the same settings as
 [audio-separator](https://github.com/nomadkaraoke/python-audio-separator), a Python tool for the
 same models.
 
-- The server downloads the 56 MB model from GitHub once and checks its SHA-256 before using it.
+- The server downloads each model from GitHub once, when you ask for it, and checks its SHA-256
+  before using it: 56 MB for all vocals, 53 MB more for the lead singer only.
 - The model holds over 1 GB of memory while it is loaded, so it is let go 5 minutes after its last
   song.
 - Songs over 20 minutes long are left as they are.

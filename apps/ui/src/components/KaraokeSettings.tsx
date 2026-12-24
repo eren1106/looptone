@@ -1,7 +1,7 @@
-import { KARAOKE_MODEL_MB, type KaraokeMade, type TrackId } from "@looptone/core";
+import { KARAOKE_MODELS, type KaraokeMade, type KaraokeVoices } from "@looptone/core";
 import { useEffect, useState } from "react";
 import { getKaraokeMade } from "../api";
-import { formatBytes } from "../format";
+import { artistNames, formatBytes } from "../format";
 import {
   clearKaraokeSongs,
   downloadKaraokeModel,
@@ -15,19 +15,28 @@ import "./karaoke.css";
 
 const songs = (n: number) => `${n} ${n === 1 ? "song" : "songs"}`;
 
-/** Settings › Karaoke: the vocal remover, and the songs made without vocals. */
+/** Settings › Karaoke: what removes vocals, and the songs made without them. */
 export function KaraokeSettings() {
   return (
     <>
-      <VocalRemover />
+      <VocalRemover voices="all" />
+      <VocalRemover voices="lead" />
       <MadeSongs />
     </>
   );
 }
 
-/** The model: download it, follow the download, or remove it with every song. */
-function VocalRemover() {
-  const { setup, unsupported, engine } = useKaraoke();
+const REMOVERS: Record<KaraokeVoices, { name: string; use: string }> = {
+  all: { name: "Vocal remover", use: "Karaoke needs it" },
+  lead: { name: "Lead singer remover", use: "Karaoke needs it to keep the backing vocals" },
+};
+
+/** A model: download it, follow the download, or remove it with every song made with it. */
+function VocalRemover({ voices }: { voices: KaraokeVoices }) {
+  const { setup: each, unsupported, engine } = useKaraoke();
+  const setup = each?.[voices];
+  const { name, use } = REMOVERS[voices];
+  const { mb } = KARAOKE_MODELS[voices];
   const [confirming, setConfirming] = useState(false);
 
   const model = setup?.model;
@@ -40,8 +49,8 @@ function VocalRemover() {
         : unsupported
           ? unsupported
           : model?.state === "ready"
-            ? `Ready · ${KARAOKE_MODEL_MB} MB · runs on your ${engine === "processor" ? "processor, as there's no graphics card to use" : "graphics card"}`
-            : `Not downloaded. Karaoke needs it: ${KARAOKE_MODEL_MB} MB, once.`;
+            ? `Ready · ${mb} MB · runs on your ${engine === "processor" ? "processor, as there's no graphics card to use" : "graphics card"}`
+            : `Not downloaded. ${use}: ${mb} MB, once.`;
 
   const button = (label: string, run: () => void) => (
     <button type="button" className="ghost-btn done-btn" onClick={run}>
@@ -54,45 +63,47 @@ function VocalRemover() {
   return (
     <div className="settings-row karaoke-remover">
       <span className="track-text">
-        <span className="sound-label">Vocal remover</span>
+        <span className="sound-label">{name}</span>
         <span className="hint karaoke-status">{line}</span>
       </span>
       {setup && (
         <span className="karaoke-buttons">
           {canDownload &&
-            button(
-              model.state === "failed" ? "Try again" : `Download · ${KARAOKE_MODEL_MB} MB`,
-              downloadKaraokeModel,
+            button(model.state === "failed" ? "Try again" : `Download · ${mb} MB`, () =>
+              downloadKaraokeModel(voices),
             )}
-          {model?.state === "downloading" && button("Cancel", removeKaraoke)}
+          {model?.state === "downloading" && button("Cancel", () => removeKaraoke(voices))}
           {model?.state === "ready" && button("Remove", () => setConfirming(true))}
         </span>
       )}
       <ConfirmDialog
         open={confirming}
-        title="Remove the vocal remover?"
-        body={`Deletes the vocal remover${setup?.songs ? ` and ${songs(setup.songs)} made without vocals (${formatBytes(setup.bytes)})` : ""}. You can download it again later.`}
+        title={`Remove the ${name.toLowerCase()}?`}
+        body={`Deletes it${setup?.songs ? ` and the ${songs(setup.songs)} made with it (${formatBytes(setup.bytes)})` : ""}. You can download it again later.`}
         confirmLabel="Remove"
         onCancel={() => setConfirming(false)}
         onConfirm={() => {
           setConfirming(false);
-          removeKaraoke();
+          removeKaraoke(voices);
         }}
       />
     </div>
   );
 }
 
+/** A song may be made both ways. */
+const keyOf = ({ id, voices }: KaraokeMade) => `${voices} ${id}`;
+
 /** The songs made without vocals: tick some to clear them, or clear them all. */
 function MadeSongs() {
   const { setup } = useKaraoke();
   const [made, setMade] = useState<KaraokeMade[] | null>(null);
-  const [picked, setPicked] = useState<ReadonlySet<TrackId>>(new Set());
+  const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
   const [confirming, setConfirming] = useState(false);
 
   // Asked again whenever the count or size changes: a song made, or some cleared.
-  const count = setup?.songs;
-  const bytes = setup?.bytes;
+  const count = setup && setup.all.songs + setup.lead.songs;
+  const bytes = setup && setup.all.bytes + setup.lead.bytes;
   // biome-ignore lint/correctness/useExhaustiveDependencies: count and bytes say when to ask again.
   useEffect(() => {
     let live = true;
@@ -101,7 +112,7 @@ function MadeSongs() {
         if (!live) return;
         setMade(list);
         // A song cleared or gone is no longer picked.
-        setPicked((now) => new Set(list.map((m) => m.id).filter((id) => now.has(id))));
+        setPicked((now) => new Set(list.map(keyOf).filter((key) => now.has(key))));
       },
       () => {
         if (live) setMade(null);
@@ -115,10 +126,10 @@ function MadeSongs() {
   const list = made ?? [];
   const total = list.reduce((n, m) => n + m.bytes, 0);
   const all = list.length > 0 && picked.size === list.length;
-  const flip = (id: TrackId) =>
+  const flip = (key: string) =>
     setPicked((now) => {
       const next = new Set(now);
-      if (!next.delete(id)) next.add(id);
+      if (!next.delete(key)) next.add(key);
       return next;
     });
 
@@ -155,7 +166,7 @@ function MadeSongs() {
                 ref={(box) => {
                   if (box) box.indeterminate = picked.size > 0 && !all;
                 }}
-                onChange={() => setPicked(all ? new Set() : new Set(list.map((m) => m.id)))}
+                onChange={() => setPicked(all ? new Set() : new Set(list.map(keyOf)))}
               />
               {picked.size > 0 && !all ? (
                 <span className="check-mixed" aria-hidden="true" />
@@ -170,7 +181,7 @@ function MadeSongs() {
                   type="button"
                   className="ghost-btn done-btn karaoke-clear-picked"
                   onClick={() => {
-                    void clearKaraokeSongs([...picked]);
+                    void clearKaraokeSongs(list.filter((m) => picked.has(keyOf(m))));
                     setPicked(new Set());
                   }}
                 >
@@ -187,21 +198,22 @@ function MadeSongs() {
             </span>
           </div>
           {list.map((m) => (
-            <label key={m.id} className="karaoke-song">
+            <label key={keyOf(m)} className="karaoke-song">
               <input
                 type="checkbox"
                 className="sr-only"
-                checked={picked.has(m.id)}
-                onChange={() => flip(m.id)}
+                checked={picked.has(keyOf(m))}
+                onChange={() => flip(keyOf(m))}
               />
-              <Check on={picked.has(m.id)} />
+              <Check on={picked.has(keyOf(m))} />
               <Cover src={m.track?.artworkUrl ?? ""} seed={m.id} size={40} radius={4} />
               <span className="track-text">
                 <span className="karaoke-song-title ellipsis">
                   {m.track?.title ?? "Unknown song"}
                 </span>
                 <span className="track-artist ellipsis">
-                  {m.track ? m.track.artists.map((a) => a.name).join(", ") : m.id}
+                  {m.voices === "lead" && "With backing vocals · "}
+                  {m.track ? artistNames(m.track) : m.id}
                 </span>
               </span>
               <span className="karaoke-song-size">{formatBytes(m.bytes)}</span>

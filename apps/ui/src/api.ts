@@ -13,6 +13,7 @@ import {
   type KaraokeMade,
   type KaraokeSetup,
   type KaraokeSongs,
+  type KaraokeVoices,
   type Language,
   type LastPlay,
   type Like,
@@ -158,36 +159,38 @@ export const putDislike = (track: Track) =>
   send<void>("PUT", `/api/dislikes/${track.id}`, { track });
 export const deleteDislike = (id: TrackId) => send<void>("DELETE", `/api/dislikes/${id}`);
 export const streamUrl = (id: TrackId) => `/stream/${id}`;
-/** A song without the singer, once karaoke has made it. */
-export const karaokeUrl = (id: TrackId) => `/stream/${id}/karaoke`;
+/** A song without these voices, once karaoke has made it. */
+export const karaokeUrl = (id: TrackId, voices: KaraokeVoices) => `/stream/${id}/karaoke/${voices}`;
 
 export const getKaraokeSetup = () => get<KaraokeSetup>("/api/karaoke");
-/** Start downloading the vocal remover's model. Answers with the setup at once. */
-export const postKaraokeModel = () => send<KaraokeSetup>("POST", "/api/karaoke/model", {});
-/** Delete the model and every instrumental. */
-export const deleteKaraokeModel = () => send<KaraokeSetup>("DELETE", "/api/karaoke/model");
+/** The model that takes these voices out, for the page to run. */
+export const karaokeModelUrl = (voices: KaraokeVoices) => `/api/karaoke/${voices}/model`;
+/** Start downloading a model. Answers with the setup at once. */
+export const postKaraokeModel = (voices: KaraokeVoices) =>
+  send<KaraokeSetup>("POST", karaokeModelUrl(voices), {});
+/** Delete a model and every instrumental made with it. */
+export const deleteKaraokeModel = (voices: KaraokeVoices) =>
+  send<KaraokeSetup>("DELETE", karaokeModelUrl(voices));
 export const deleteKaraokeSongs = () => send<KaraokeSetup>("DELETE", "/api/karaoke/songs");
-export const deleteKaraokeSong = (id: TrackId) =>
-  send<KaraokeSetup>("DELETE", `/api/karaoke/songs/${id}`);
+export const deleteKaraokeSong = ({ id, voices }: Pick<KaraokeMade, "id" | "voices">) =>
+  send<KaraokeSetup>("DELETE", `/api/karaoke/${voices}/songs/${id}`);
 /** Every instrumental made, the newest first. */
 export const getKaraokeMade = () => get<KaraokeMade[]>("/api/karaoke/made");
 export const getKaraokeSongs = (ids: readonly TrackId[]) =>
   get<KaraokeSongs>(`/api/karaoke/songs?ids=${ids.join(",")}`);
-/** The vocal remover's model, for the page to run. */
-export const karaokeModelUrl = "/api/karaoke/model";
 
 /** Keep an instrumental the page made, an Ogg Opus file, with its song. Answers with the setup. */
 export async function putKaraokeSong(
-  id: TrackId,
-  track: Track | null,
+  voices: KaraokeVoices,
+  track: Track,
   file: Blob,
 ): Promise<KaraokeSetup> {
-  const path = `/api/karaoke/songs/${id}`;
+  const path = `/api/karaoke/${voices}/songs/${track.id}`;
   const res = await fetch(path, {
     method: "PUT",
     headers: {
       "content-type": "audio/ogg",
-      ...(track ? { "x-looptone-track": encodeURIComponent(JSON.stringify(track)) } : {}),
+      "x-looptone-track": encodeURIComponent(JSON.stringify(track)),
     },
     body: file,
   });

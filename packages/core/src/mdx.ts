@@ -1,17 +1,23 @@
 // Vocal removal with an MDX-Net model, the steps audio-separator takes around the model, without
 // Python: the song is cut into overlapping chunks, each chunk becomes a spectrogram, the model
 // turns the spectrogram into the instrumental's, and the chunks are turned back into sound and
-// blended where they overlap. The settings are those of UVR-MDX-NET-Inst_HQ_4 (audio-separator's
+// blended where they overlap. The settings are those of the models in karaoke.ts (audio-separator's
 // mdx_model_data.json) with audio-separator's defaults: 256-frame segments, a quarter overlap.
 //
 // Chunks are made in any order, so a song can play without its singer from the spot being heard
 // while the rest of it is still being made.
 import { createFft } from "./fft";
+import type { KaraokeVoices } from "./karaoke";
 
 const N_FFT = 5120;
 const HOP = 1024;
-/** The frequency bins the model sees: all but the top one. */
-const DIM_F = 2560;
+/** What sets the models apart. */
+const MODELS: Readonly<Record<KaraokeVoices, { bins: number; level: number }>> = {
+  /** Sees all frequency bins but the top one. */
+  all: { bins: 2560, level: 1 },
+  /** Sees them up to 17.6 kHz, and answers a little too quietly. */
+  lead: { bins: 2048, level: 1.065 },
+};
 /** Spectrogram frames per chunk. */
 const DIM_T = 256;
 /** Peaks above this are turned down before the model, as audio-separator does. */
@@ -28,9 +34,6 @@ export const STEP = Math.floor((1 - OVERLAP) * CHUNK);
  * this way, for seams that are blended over a tenth of a second instead of a second and a half.
  */
 export const WIDE_STEP = GEN;
-/** The model's input and output: [batch 1, L re, L im, R re, R im][DIM_F bins][DIM_T frames]. */
-export const MODEL_SHAPE = [1, 4, DIM_F, DIM_T] as const;
-const PLANE = DIM_F * DIM_T;
 
 /** A periodic Hann window, as torch.hann_window. */
 const hann = Float64Array.from(
@@ -72,11 +75,13 @@ const mirrored = (x: Float32Array, i: number) =>
   x[i < 0 ? -i : i >= x.length ? 2 * x.length - 2 - i : i] as number;
 
 /**
- * The spectrogram of a stereo chunk, CHUNK samples per channel. Both channels go through one
- * complex FFT, left as the real part and right as the imaginary, and are pulled apart after.
+ * The spectrogram of a stereo chunk, CHUNK samples per channel: left real, left imaginary, right
+ * real, right imaginary, each `bins` by DIM_T. Both channels go through one complex FFT, left as the
+ * real part and right as the imaginary, and are pulled apart after.
  */
-function spectrogram(left: Float32Array, right: Float32Array): Float32Array {
-  const out = new Float32Array(4 * PLANE);
+function spectrogram(left: Float32Array, right: Float32Array, bins: number): Float32Array {
+  const plane = bins * DIM_T;
+  const out = new Float32Array(4 * plane);
   for (let t = 0; t < DIM_T; t++) {
     const from = t * HOP - TRIM;
     for (let n = 0; n < N_FFT; n++) {
@@ -86,7 +91,7 @@ function spectrogram(left: Float32Array, right: Float32Array): Float32Array {
     }
     fft.forward(re, im);
     // audio-separator zeroes the three lowest bins.
-    for (let f = 3; f < DIM_F; f++) {
+    for (let f = 3; f < bins; f++) {
       const g = f === 0 ? 0 : N_FFT - f;
       const zr = re[f] as number;
       const zi = im[f] as number;
@@ -94,9 +99,9 @@ function spectrogram(left: Float32Array, right: Float32Array): Float32Array {
       const ci = im[g] as number;
       const at = f * DIM_T + t;
       out[at] = (zr + cr) / 2; // left, real
-      out[PLANE + at] = (zi - ci) / 2; // left, imaginary
-      out[2 * PLANE + at] = (zi + ci) / 2; // right, real
-      out[3 * PLANE + at] = (cr - zr) / 2; // right, imaginary
+      out[plane + at] = (zi - ci) / 2; // left, imaginary
+      out[2 * plane + at] = (zi + ci) / 2; // right, real
+      out[3 * plane + at] = (cr - zr) / 2; // right, imaginary
     }
   }
   return out;
@@ -104,19 +109,21 @@ function spectrogram(left: Float32Array, right: Float32Array): Float32Array {
 
 /** The sound of a model output times `scale`, CHUNK samples per channel: torch.istft(center=True). */
 function sound(spec: Float32Array, scale: number): [Float32Array, Float32Array] {
+  const plane = spec.length / 4;
+  const bins = plane / DIM_T;
   const length = N_FFT + HOP * (DIM_T - 1);
   const left = new Float64Array(length);
   const right = new Float64Array(length);
   for (let t = 0; t < DIM_T; t++) {
     re.fill(0);
     im.fill(0);
-    for (let f = 0; f < DIM_F; f++) {
+    for (let f = 0; f < bins; f++) {
       const at = f * DIM_T + t;
       const lr = spec[at] as number;
       // A real signal's lowest bin has no imaginary part: the inverse ignores it.
-      const li = f === 0 ? 0 : (spec[PLANE + at] as number);
-      const rr = spec[2 * PLANE + at] as number;
-      const ri = f === 0 ? 0 : (spec[3 * PLANE + at] as number);
+      const li = f === 0 ? 0 : (spec[plane + at] as number);
+      const rr = spec[2 * plane + at] as number;
+      const ri = f === 0 ? 0 : (spec[3 * plane + at] as number);
       re[f] = lr - ri;
       im[f] = li + rr;
       if (f > 0) {
@@ -202,10 +209,12 @@ export type Listening = {
 };
 
 /**
- * One song's instrumental, made a chunk at a time and in any order, `step` samples apart. For each
- * chunk: `next` picks it, `draw` gives the model's input, and `keep` takes the model's answer.
+ * One song's instrumental, without `voices`, made a chunk at a time and in any order, `step` samples
+ * apart. For each chunk: `next` picks it, `draw` gives the model's input, and `keep` takes the
+ * model's answer.
  */
-export function createSeparation(step = STEP) {
+export function createSeparation(voices: KaraokeVoices = "all", step = STEP) {
+  const { bins, level } = MODELS[voices];
   /** The first sample of a chunk in the song. The first one starts in the silence before it. */
   const startOf = (chunk: number) => chunk * step - TRIM;
   let song: Stretch = { from: 0, left: new Float32Array(0), right: new Float32Array(0) };
@@ -301,6 +310,9 @@ export function createSeparation(step = STEP) {
   }
 
   return {
+    /** The model's input and output: [batch 1][left and right, real and imaginary][bins][frames]. */
+    shape: [1, 4, bins, DIM_T] as const,
+
     /**
      * The song's sound, or the part of it that is here so far. `whole` says that it is all of it.
      * Chunks already made stay, moved to where the whole song has their sound. Gives back how many
@@ -348,7 +360,7 @@ export function createSeparation(step = STEP) {
       return chunk > top() ? null : Math.max(0, chunk * step);
     },
 
-    /** The model's input for a chunk: MODEL_SHAPE long. */
+    /** The model's input for a chunk. */
     draw(chunk: number): Float32Array {
       const start = startOf(chunk);
       const cut = (channel: Float32Array) => {
@@ -359,14 +371,14 @@ export function createSeparation(step = STEP) {
         return out;
       };
       drawn.set(chunk, { gain, moved });
-      return spectrogram(cut(song.left), cut(song.right));
+      return spectrogram(cut(song.left), cut(song.right), bins);
     },
 
     /** Take the model's answer for a chunk. Gives back what can play because of it. */
     keep(chunk: number, answer: Float32Array): Stretch {
       const from = drawn.get(chunk) ?? { gain, moved };
       drawn.delete(chunk);
-      const [left, right] = sound(answer, 1 / from.gain);
+      const [left, right] = sound(answer, level / from.gain);
       const lag = moved - from.moved;
       made.set(chunk, lag === 0 ? [left, right] : [shifted(left, lag), shifted(right, lag)]);
       return stretch(chunk);

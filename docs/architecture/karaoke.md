@@ -5,7 +5,7 @@ Karaoke turns the singer of any song down, or off, while the song plays. The tec
 singer, and the app plays as much of the singer as the listener wants.
 
 It all happens in the page, on the listener's own graphics card, or on the processor where there is
-no graphics card to use. The server only stores the model and the finished songs.
+no graphics card to use. The server only stores the models and the finished songs.
 
 ## How the singer is removed
 
@@ -20,6 +20,28 @@ no graphics card to use. The server only stores the model and the finished songs
    chunks fade into each other, so the joins can't be heard.
 
 The model is **UVR-MDX-NET-Inst_HQ_4**, 56 MB, run by ONNX Runtime Web through **WebGPU**.
+
+## Keeping the backing vocals
+
+"Keep backing vocals" uses a second model, **UVR_MDXNET_KARA_2** (53 MB), which was trained to take
+out the lead singer only. It is downloaded the first time the switch is turned on, and karaoke goes
+on with the first model until it is here.
+
+Both models work the same way, on the same chunks. The second one sees pitches up to 17.6 kHz
+instead of 22 kHz, and its answers come back about 6% too quiet, so they are turned up.
+
+Only one model is loaded at a time. A song is saved separately for each, so switching back and
+forth on a song that was made both ways takes under a second.
+
+Measured on a made-up song with a voice in the middle and a quieter one spread to the sides:
+
+| Left in the song | Music | Lead voice | Backing voice |
+| --- | --- | --- | --- |
+| All vocals out | 98% | 2% | 15% |
+| Lead singer out | 99% | 2% | 89% |
+
+Real recordings weren't measured. A lead voice that is doubled or spread wide may be taken for
+backing vocals, and the other way round.
 
 ## Why it starts fast
 
@@ -52,8 +74,8 @@ fades back in and the song never stops.
 ## Without a graphics card
 
 Some computers have no graphics card a browser can use. There the same model runs on the processor,
-through **WebAssembly** with threads, one for each core up to 8. The page also changes over by itself
-when a graphics card fails.
+through **WebAssembly** with threads, one for each core up to 8. The page also changes over by
+itself when a graphics card fails.
 
 A processor can be slower than the song. Making the part being heard would then switch the singer
 off and on again every few seconds. So the chunks are planned backwards from the song's end, as in
@@ -67,13 +89,14 @@ too slow:     |----------- singer -----------|--- no singer ----|
 
 - **The singer leaves once and doesn't come back.** The button says at what time that will be. The
   plan is made again after every chunk, so it moves when the computer turns out faster or slower.
-- **The song's last chunk is made first**, to find out how fast the computer is. It is needed anyway,
-  and nobody is waiting for it.
-- **Chunks overlap less**: a new one starts every 5.8 seconds, not every 4.4, which is a quarter less
-  work. Only the poor edges of a chunk are covered twice.
+- **The song's last chunk is made first**, to find out how fast the computer is. It is needed
+  anyway, and nobody is waiting for it.
+- **Chunks overlap less**: a new one starts every 5.8 seconds, not every 4.4, which is a quarter
+  less work. Only the poor edges of a chunk are covered twice.
 - **The rest is made after the song ends**, if most of the song was heard, so the next time it plays
   without its singer from the start.
-- **Hovering the button only loads the model.** Making chunks would keep every core busy for nothing.
+- **Hovering the button only loads the model.** Making chunks would keep every core busy for
+  nothing.
 
 Threads need memory they share, and a browser only gives that to a **cross-origin isolated** page.
 Both servers send the page with the two headers that ask for it: `Cross-Origin-Opener-Policy:
@@ -137,8 +160,6 @@ full volume is 1.
 - **Songs over 20 minutes** are refused, because they would fill too much memory.
 - **M4A and MP3 files start slower in the middle of a song.** Only WebM files are read from the
   middle; others wait for the whole file to be decoded.
-- **All vocals go.** Removing only the lead singer and keeping the backing vocals needs a second
-  model, and isn't built.
 
 ## Where the code is
 
@@ -151,4 +172,4 @@ full volume is 1.
 | One song's karaoke, start to end | `apps/ui/src/karaoke/live.ts` |
 | Turning it on, the slider, saved songs | `apps/ui/src/player/karaokeStore.ts` |
 | Switching between the player and karaoke | `apps/ui/src/player/output.ts` |
-| Storing the model and the songs | `apps/server/src/karaoke.ts`, `apps/native/server/src/karaoke.rs` |
+| Storing the models and the songs | `apps/server/src/karaoke.ts`, `apps/native/server/src/karaoke.rs` |

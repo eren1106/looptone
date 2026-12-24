@@ -1,4 +1,4 @@
-import { KARAOKE_MODEL_MB, karaokeReady, type Track } from "@looptone/core";
+import { KARAOKE_MODELS, karaokeVoices, type Track } from "@looptone/core";
 import { useEffect } from "react";
 import { formatTime } from "../format";
 import { inAndroidApp } from "../platform";
@@ -9,6 +9,7 @@ import {
   refreshSetup,
   removeKaraoke,
   setKaraokeOn,
+  setKaraokeVoices,
   setSinger,
   useKaraoke,
 } from "../player/karaokeStore";
@@ -35,7 +36,7 @@ function KaraokeControl({ track }: { track: Track | null }) {
   const karaoke = useKaraoke();
   const { setup } = karaoke;
 
-  if (karaokeReady(setup)) {
+  if (karaokeVoices(setup, karaoke.voices)) {
     const on = track !== null && karaoke.on === track.id;
     const starting = on && karaoke.starting && !karaoke.unsupported;
     const [head, text] = tipOf(karaoke, on);
@@ -83,7 +84,7 @@ function KaraokeControl({ track }: { track: Track | null }) {
     );
   }
 
-  const model = setup?.model;
+  const model = setup?.all.model;
   return (
     <Menu
       label={model?.state === "downloading" ? "Karaoke, setting up" : "Karaoke, not set up"}
@@ -137,23 +138,26 @@ function Singer({ state, on, close }: { state: KaraokeState; on: boolean; close:
       ) : problem ? (
         <p className="hint">Couldn't remove the vocals. {problem}</p>
       ) : (
-        <label className="karaoke-singer">
-          <span className="sound-row">
-            <span>Singer</span>
-            <span className="sound-value">{singer === 0 ? "Off" : percent(singer)}</span>
-          </span>
-          <input
-            type="range"
-            className="slider"
-            aria-valuetext={singer === 0 ? "Off" : percent(singer)}
-            min={0}
-            max={100}
-            value={Math.round(singer * 100)}
-            style={sliderFill(singer)}
-            onChange={(e) => setSinger(Number(e.target.value) / 100)}
-          />
-          {starting && <span className="hint">{leaving(state)}</span>}
-        </label>
+        <>
+          <label className="karaoke-singer">
+            <span className="sound-row">
+              <span>Singer</span>
+              <span className="sound-value">{singer === 0 ? "Off" : percent(singer)}</span>
+            </span>
+            <input
+              type="range"
+              className="slider"
+              aria-valuetext={singer === 0 ? "Off" : percent(singer)}
+              min={0}
+              max={100}
+              value={Math.round(singer * 100)}
+              style={sliderFill(singer)}
+              onChange={(e) => setSinger(Number(e.target.value) / 100)}
+            />
+            {starting && <span className="hint">{leaving(state)}</span>}
+          </label>
+          <BackingVocals state={state} />
+        </>
       )}
       <div className="karaoke-actions">
         <button
@@ -172,6 +176,35 @@ function Singer({ state, on, close }: { state: KaraokeState; on: boolean; close:
   );
 }
 
+/** Taking out only the lead singer. A model of its own does that, downloaded when first asked for. */
+function BackingVocals({ state: { setup, voices } }: { state: KaraokeState }) {
+  const model = setup?.[voices].model;
+  const coming = model?.state === "downloading";
+  const kept = (coming ? voices : karaokeVoices(setup, voices)) === "lead";
+  const line = coming
+    ? `Downloading… ${model.percent}%`
+    : model?.state === "failed"
+      ? `Couldn't download it. ${model.reason}`
+      : setup?.lead.model.state === "ready"
+        ? "Takes out the lead singer only"
+        : `Takes out the lead singer only. Needs a ${KARAOKE_MODELS.lead.mb} MB download, once.`;
+  return (
+    <button
+      type="button"
+      role="menuitemcheckbox"
+      aria-checked={kept}
+      className="autoplay-toggle karaoke-backing"
+      onClick={() => setKaraokeVoices(kept ? "all" : "lead")}
+    >
+      <span className="track-text">
+        <span>Keep backing vocals</span>
+        <span className="hint">{line}</span>
+      </span>
+      <span className="switch" />
+    </button>
+  );
+}
+
 /** The popover's words and actions for each step of the setup. */
 function SetUp({
   state,
@@ -184,7 +217,9 @@ function SetUp({
 }) {
   // The download may have finished elsewhere: ask again on each open.
   useEffect(refreshSetup, []);
-  const { setup, unsupported, engine } = state;
+  const { unsupported, engine } = state;
+  const setup = state.setup?.all;
+  const { mb } = KARAOKE_MODELS.all;
 
   const item = (label: string, run: () => void, primary = false) => (
     <button
@@ -211,7 +246,7 @@ function SetUp({
     actions = (
       <>
         {item("Cancel download", () => {
-          removeKaraoke();
+          removeKaraoke("all");
           close();
         })}
         {item("Close", close)}
@@ -223,8 +258,7 @@ function SetUp({
       <p className="hint">Couldn't download the vocal remover. {failed}</p>
     ) : (
       <p className="hint">
-        Plays songs without the singer. Setting it up downloads a {KARAOKE_MODEL_MB} MB vocal
-        remover, once.{" "}
+        Plays songs without the singer. Setting it up downloads a {mb} MB vocal remover, once.{" "}
         {engine === "processor"
           ? "There's no graphics card to use here, so it runs on the processor, which is slower."
           : "It runs on this computer's graphics card."}
@@ -233,9 +267,9 @@ function SetUp({
     actions = (
       <>
         {item(
-          failed ? "Try again" : `Set up · ${KARAOKE_MODEL_MB} MB`,
+          failed ? "Try again" : `Set up · ${mb} MB`,
           () => {
-            downloadKaraokeModel();
+            downloadKaraokeModel("all");
             // Karaoke starts for the song playing as soon as the vocal remover is here.
             if (track) setKaraokeOn(track);
             close();

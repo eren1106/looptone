@@ -10,16 +10,18 @@ use rusqlite::Connection;
 use crate::catalog::Catalog;
 use crate::db::{now_ms, Db};
 use crate::error::Result;
-use crate::library::{all, playlist, track};
+use crate::ladder::swap_query;
+use crate::library::{all, list_songs, playlist, track};
 use crate::rank::{
     build_taste, play_signal, rank, Candidate, RankOptions, Signal, SignalKind, Taste,
 };
+use crate::song_order::SongList;
 use crate::taste::Taste as Picks;
-use crate::types::{Named, Suggestion, Track, TrackId, VideoId};
+use crate::types::{Named, SavedTrack, Suggestion, Track, TrackId, VideoId};
 
 const SUGGESTIONS: usize = 20;
 const RADIO_SIZE: usize = 25;
-const PLAYLIST_SEEDS: usize = 4;
+const LIST_SEEDS: usize = 4;
 
 pub struct Recommender {
     db: Arc<Db>,
@@ -89,8 +91,17 @@ impl Recommender {
         })
     }
 
+    /// What YouTube Music plays after a song. YouTube doesn't know the user's own files, so for one
+    /// of those it is what follows the song a search finds.
     async fn up_next(&self, seed: &Track) -> Result<Vec<Candidate>> {
-        let Some(id) = seed.id.video() else {
+        let id = match seed.id.video() {
+            Some(id) => Some(id),
+            None => {
+                let found = self.catalog.search_songs(&swap_query(seed)).await?;
+                found.first().and_then(|song| song.id.video())
+            }
+        };
+        let Some(id) = id else {
             return Ok(Vec::new());
         };
         Ok(led_by(seed, self.catalog.up_next(&id).await?))
@@ -129,16 +140,25 @@ impl Recommender {
         Ok(rank(&self.listening(now)?, songs, &options))
     }
 
-    /// Starts from the playlist's songs the owner likes best.
     pub async fn playlist_radio(&self, id: &str) -> Result<Vec<Suggestion>> {
+        self.radio_from(self.db.read(|c| playlist(c, id))?.tracks).await
+    }
+
+    /// The radio of Liked songs, Downloaded or Local files.
+    pub async fn list_radio(&self, list: SongList) -> Result<Vec<Suggestion>> {
+        self.radio_from(self.db.read(|c| list_songs(c, list))?).await
+    }
+
+    /// Starts from the songs in a list that the owner likes best.
+    async fn radio_from(&self, songs: Vec<SavedTrack>) -> Result<Vec<Suggestion>> {
         let now = now_ms();
         let taste = self.listening(now)?;
-        let songs = self.db.read(|c| playlist(c, id))?.tracks;
+        let online = songs.iter().any(|s| !s.track.id.is_local());
         let mut seeds: Vec<Track> =
-            songs.into_iter().map(|s| s.track).filter(|t| !t.id.is_local()).collect();
+            songs.into_iter().map(|s| s.track).filter(|t| !(online && t.id.is_local())).collect();
         let score = |song: &Track| taste.tracks.get(&song.id).copied().unwrap_or(0.0);
         seeds.sort_by(|a, b| score(b).total_cmp(&score(a)));
-        seeds.truncate(PLAYLIST_SEEDS);
+        seeds.truncate(LIST_SEEDS);
         let answers = join_all(seeds.iter().map(|seed| self.up_next(seed))).await;
         // One song without an answer doesn't matter. When none has one, we are most likely offline.
         let (songs, failed): (Vec<_>, Vec<_>) = answers.into_iter().partition(Result::is_ok);
@@ -217,5 +237,22 @@ mod tests {
         youtube.tube().answers.clear();
         assert!(recommender.playlist_radio(&made.summary.id).await.is_err());
         assert!(recommender.playlist_radio("none").await.is_err());
+    }
+
+    #[tokio::test]
+    async fn liked_songs_and_the_owners_own_files_start_a_radio_too() {
+        let (recommender, youtube) = setup().await;
+        let radio = |list| recommender.list_radio(list);
+        assert_eq!(radio(SongList::Liked).await.unwrap(), []);
+        recommender.db.write(|c| like(c, &song(1, "A"), None)).unwrap();
+        next(&youtube, &song(1, "A"), &[song(20, "New")]);
+        assert_eq!(ids(&radio(SongList::Liked).await.unwrap()), [id(20)]);
+        // A file has no "up next" of its own: the same song on YouTube Music has.
+        let file = Track { id: TrackId::local("0123456789abcdef"), ..song(5, "B") };
+        let files = [file];
+        let made = recommender.db.write(|c| create_playlist(c, None, &files, None, 1)).unwrap();
+        youtube.page("search", "B Mock Song 5", page::search(vec![page::song_row(&song(6, "B"))]));
+        next(&youtube, &song(6, "B"), &[song(30, "Other")]);
+        assert_eq!(ids(&recommender.playlist_radio(&made.summary.id).await.unwrap()), [id(30)]);
     }
 }

@@ -314,6 +314,7 @@ export type MusicFolders = { folders: string[] };
 
 /**
  * GET /api/radio/:from/:id: songs to start a radio with. More come from autoplay. A song's radio
- * needs no call: the song plays, and autoplay's suggestions follow it.
+ * needs no call: the song plays, and autoplay's suggestions follow it. The id of a "list" is a
+ * SongList.
  */
-export type RadioFrom = "artist" | "playlist";
+export type RadioFrom = "artist" | "playlist" | "list";

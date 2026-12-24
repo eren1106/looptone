@@ -1,5 +1,6 @@
 // Runs in the browser. Opens the app in a frame and, at many sizes, measures the things that have
 // broken before: see `problemsIn`. The frame's width is what the app's @media rules see.
+import { moveItem } from "@looptone/core";
 
 export type Size = { width: number; height: number };
 /** `needs`: what the screen shows once its data is there. */
@@ -250,6 +251,100 @@ const must = (ok: unknown, what: string) => {
   if (!ok) throw new Error(what);
 };
 
+/** The rows of the song table on screen, and the ways to move one. */
+function songRows({ win, doc }: Frame) {
+  const at = (index: number) => doc.querySelector<HTMLElement>(`.song-row[data-row="${index}"]`);
+  const title = (row: Element | null) => row?.querySelector(".track-title")?.textContent;
+  return {
+    at,
+    title: (index: number) => title(at(index)),
+    titles: () => [...doc.querySelectorAll(".song-row")].map(title),
+    drag(type: "dragstart" | "dragover" | "drop", el: HTMLElement | null) {
+      const dataTransfer = new win.DataTransfer();
+      const clientY = (el?.getBoundingClientRect().bottom ?? 0) - 2;
+      el?.dispatchEvent(
+        new win.DragEvent(type, { bubbles: true, cancelable: true, dataTransfer, clientY }),
+      );
+      return sleep(50);
+    },
+    press(index: number, key: string) {
+      const grip = at(index)?.querySelector<HTMLElement>(".grip");
+      grip?.focus();
+      grip?.dispatchEvent(new win.KeyboardEvent("keydown", { key, bubbles: true }));
+      return sleep(50);
+    },
+  };
+}
+
+/**
+ * What one song list can do, they all can: songs move and stay moved, the list starts over after
+ * its last song, and it starts a radio.
+ */
+async function songLists(playlist: string): Promise<void> {
+  for (const path of [playlist, "/liked", "/downloaded", "/local"]) {
+    const here = (ok: unknown, what: string) => must(ok, `${path}: ${what}`);
+    const open = async () => {
+      const app = await openApp({ width: 1280, height: 800 });
+      const sound = pretendSound(app.win);
+      await go(app, path, ".song-row");
+      return { app, sound, rows: songRows(app) };
+    };
+    const first = await open();
+    const { rows, app } = first;
+    let wanted = rows.titles();
+    const last = wanted.length - 1;
+    here(last > 3, "too few songs to move");
+    const showsWanted = () => rows.titles().join("|") === wanted.join("|");
+
+    // On Liked songs, the song in the player comes in on top during the drag, and shifts the rest.
+    const heart = path === "/liked" && app.doc.querySelector<HTMLElement>(".player .like-btn");
+    if (heart) heart.click();
+    await sleep(50);
+    await rows.drag("dragstart", rows.at(0));
+    if (heart) heart.click();
+    await sleep(50);
+    here(showsWanted(), "a song liked again is not on top");
+    const from = heart ? 1 : 0;
+    here(rows.at(from)?.classList.contains("dragging"), "another song is being dragged");
+    await rows.drag("dragover", rows.at(last));
+    await rows.drag("drop", rows.at(last));
+    wanted = moveItem(wanted, from, last);
+    here(showsWanted(), "a song dragged to the end is not there");
+    await rows.press(2, "ArrowUp");
+    wanted = moveItem(wanted, 2, 1);
+    here(showsWanted(), "a song moved up with the keys is not there");
+    await rows.press(last, "Home");
+    wanted = moveItem(wanted, last, 0);
+    here(showsWanted(), "a song moved to the top with the keys is not there");
+    await sleep(300);
+    app.frame.remove();
+
+    const again = await open();
+    here(again.rows.titles().join("|") === wanted.join("|"), "the order is gone after a reload");
+    const { doc, win } = again.app;
+    // From the list's own button: its last song can be the one playing already, from another list.
+    if (path !== "/liked") doc.querySelector<HTMLElement>(".list-actions .pink-play")?.click();
+    await sleep(50);
+    again.rows.at(last)?.querySelector<HTMLElement>(".row-play")?.click();
+    await sleep(50);
+    again.sound.log.playing?.dispatchEvent(new win.Event("ended"));
+    await until(`${path} to start over`, () =>
+      doc.querySelector(".song-row .num.active")?.closest('[data-row="0"]'),
+    );
+    doc.querySelector<HTMLElement>('.list-actions [aria-label^="More options"]')?.click();
+    const radio = () =>
+      [...doc.querySelectorAll<HTMLElement>(".menu-item")].find((item) =>
+        item.textContent?.includes("Start radio"),
+      );
+    await until(`Start radio in the menu of ${path}`, radio);
+    radio()?.click();
+    await until(`the radio from ${path}`, () =>
+      doc.body.textContent?.includes("Playing a radio from"),
+    );
+    again.app.frame.remove();
+  }
+}
+
 /** A long list draws only some rows. Nobody may notice: scrolling, dragging or with the keys. */
 async function longList(path: string): Promise<void> {
   const app = await openApp({ width: 1280, height: 800 });
@@ -292,16 +387,7 @@ async function longList(path: string): Promise<void> {
 
   // A row being dragged stays, however far the list scrolls: without it the drag never ends.
   const main = doc.querySelector<HTMLElement>(".main") as HTMLElement;
-  const at = (index: number) => doc.querySelector<HTMLElement>(`.song-row[data-row="${index}"]`);
-  const title = (index: number) => at(index)?.querySelector(".track-title")?.textContent;
-  const drag = (type: string, el: HTMLElement | null) => {
-    const dataTransfer = new win.DataTransfer();
-    const clientY = (el?.getBoundingClientRect().bottom ?? 0) - 2;
-    el?.dispatchEvent(
-      new win.DragEvent(type, { bubbles: true, cancelable: true, dataTransfer, clientY }),
-    );
-    return sleep(50);
-  };
+  const { at, title, drag, press } = songRows(app);
   scrollTo(main, 0);
   const [first, second] = [title(0), title(1)];
   await drag("dragstart", at(0));
@@ -314,9 +400,7 @@ async function longList(path: string): Promise<void> {
   must(title(0) === second, "the next song did not move up");
 
   // Moved with the keys, a row keeps focus and comes into view.
-  const grip = at(0)?.querySelector<HTMLElement>(".grip");
-  grip?.focus();
-  grip?.dispatchEvent(new win.KeyboardEvent("keydown", { key: "End", bubbles: true }));
+  await press(0, "End");
   await until("the moved row to have focus", () => {
     const row = doc.activeElement?.closest<HTMLElement>(".song-row");
     return row?.dataset.row === String(songs - 1) && title(songs - 1) === second;
@@ -516,6 +600,7 @@ window.check = async (jobs, site, playlist, long) => {
     ["screens", () => look(jobs, report)],
     ["landing site", () => lookAtSite(site, report)],
     ["dialog", () => reopenDialog(playlist)],
+    ["song lists", () => songLists(playlist)],
     ["long list", () => longList(long)],
     ["play buttons", () => playButtons(playlist)],
   ];

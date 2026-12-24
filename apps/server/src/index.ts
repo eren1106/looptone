@@ -7,6 +7,7 @@ import tauriConfig from "../../native/src-tauri/tauri.conf.json" with { type: "j
 import { createApp } from "./app";
 import { innertube, youtubeMusic } from "./catalog";
 import { dataDir, openDatabase } from "./db";
+import { createDirect } from "./direct";
 import { createDownloads } from "./downloads";
 import { createKaraoke, karaokeRoutes } from "./karaoke";
 import { createLibrary } from "./library";
@@ -24,17 +25,24 @@ const databasePath = join(dataDir(), "looptone.db");
 const db = openDatabase(databasePath);
 const library = createLibrary(db);
 const lyrics = createLyrics({ db, library, catalog: youtubeMusic });
+const direct = createDirect({
+  visitor: async () => (await innertube()).session.context.client.visitorData ?? "",
+});
 // A downloaded song brings its lyrics, so they work offline.
 const downloads = createDownloads({
   db,
   library,
   dir: join(dataDir(), "downloads"),
+  saveDirect: direct.save,
   onSaved: (id) => void lyrics.get(id),
 });
 const local = createLocalFiles({ db, library });
+const measured = youtubeLoudness(innertube);
 const app = createApp({
   catalog: youtubeMusic,
-  streams: createStreams([ytDlp], Date.now, youtubeLoudness(innertube)),
+  streams: createStreams([direct.resolve, ytDlp], Date.now, (id) =>
+    direct.loudness(id).catch(() => measured(id)),
+  ),
   library,
   downloads,
   local,

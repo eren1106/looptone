@@ -21,7 +21,7 @@ import {
 } from "../api";
 import { loadVolume, saveResume, saveVolume } from "../storage";
 import { listenToAndroid, showOnAndroid } from "./androidMedia";
-import { getKaraoke, setKaraokeOn } from "./karaokeStore";
+import { endKaraoke } from "./karaokeStore";
 import { finished, heard, type Listen, newListenId, seeked, startListen, toReport } from "./listen";
 import { Output } from "./output";
 import {
@@ -132,9 +132,7 @@ export function usePlayer(notify: Notify): Player {
 
   // Karaoke is on for one song: another song starting turns it off.
   const nowId = current(state.queue)?.id;
-  useEffect(() => {
-    if (getKaraoke().on !== nowId) setKaraokeOn(null);
-  }, [nowId]);
+  useEffect(() => endKaraoke(nowId), [nowId]);
 
   useEffect(() => {
     const positionMs = () => audio.currentTime * 1000;

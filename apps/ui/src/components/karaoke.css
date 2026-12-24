@@ -1,4 +1,8 @@
-/* The ring sits around the microphone while a song's vocals are removed or the model downloads. */
+.karaoke-ready {
+  display: inline-flex;
+}
+
+/* The ring sits around the microphone until the singer first fades out, or the model is here. */
 .karaoke-btn .dl-ring {
   position: absolute;
   inset: 4px;
@@ -16,6 +20,33 @@
 
 .karaoke-setup .menu-title {
   padding: 2px 0 0;
+}
+
+.karaoke-singer {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.karaoke-singer .slider {
+  flex: none;
+  width: 100%;
+}
+
+/* Elsewhere a slider shows its handle on hover. Here the handle says that this is a slider. */
+.karaoke-singer .slider::-webkit-slider-thumb {
+  opacity: 1;
+}
+
+.karaoke-singer .slider::-moz-range-thumb {
+  opacity: 1;
+}
+
+/* The popover opens where the button's tooltip is. */
+body:has(.karaoke-btn[aria-expanded="true"]) .tooltip {
+  display: none;
 }
 
 .karaoke-actions {

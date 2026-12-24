@@ -5,7 +5,6 @@
   "scripts": {
     "start": "bun run src/index.ts",
     "dev": "cd ../.. && bun --watch apps/server/src/index.ts",
-    "compile": "bun build --compile --minify src/index.ts --outfile dist/looptone-server",
     "build:node": "bun run scripts/build-node.ts",
     "smoke:node": "bun run scripts/node-smoke.ts",
     "typecheck": "tsc --noEmit -p ."

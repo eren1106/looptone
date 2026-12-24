@@ -1,0 +1,289 @@
+//! YouTube Music's catalog: search, artists, albums, charts, playlists and what plays next. When
+//! YouTube Music can't be read, yt-dlp still finds songs and reads playlists.
+
+use std::sync::Arc;
+
+use serde_json::{json, Value};
+
+use crate::error::{Error, Result};
+use crate::link::LinkProblem;
+use crate::pages::{self, CountryCharts, PlaylistReader, YoutubePlaylist};
+use crate::types::{Album, Artist, Charts, SearchResults, Track, VideoId};
+use crate::youtube::Youtube;
+use crate::ytdlp::YtDlp;
+
+/// YouTube Music's own codes for its "Songs" and "Artists" search buttons.
+const SONGS: &str = "EgWKAQIIAQ%3D%3D";
+const ARTISTS: &str = "EgWKAQIgAQ%3D%3D";
+/// A playlist holds at most 5,000 songs, 100 to a page.
+const MAX_PAGES: usize = 60;
+
+pub struct Catalog {
+    youtube: Arc<Youtube>,
+    yt_dlp: YtDlp,
+}
+
+fn page_id(id: &str, kind: &str) -> Result<Value> {
+    if id.starts_with(kind) && pages::is_page_id(id) {
+        Ok(json!({ "browseId": id }))
+    } else {
+        Err(Error::bad("page id"))
+    }
+}
+
+/// Why a playlist can't be read, from YouTube's or yt-dlp's words. None when they don't say.
+fn problem_in(words: &str) -> Option<Error> {
+    if words.contains("private") {
+        return Some(Error::Link(LinkProblem::Private));
+    }
+    words.contains("does not exist").then_some(Error::Link(LinkProblem::NoPlaylist))
+}
+
+/// The start of what yt-dlp said went wrong.
+fn first_words(text: &str) -> String {
+    text.trim().chars().take(300).collect()
+}
+
+impl Catalog {
+    pub fn new(youtube: Arc<Youtube>, yt_dlp: YtDlp) -> Catalog {
+        Catalog { youtube, yt_dlp }
+    }
+
+    pub async fn search(&self, query: &str) -> Result<SearchResults> {
+        let artists = async {
+            let page = self.youtube.search(query, ARTISTS).await?;
+            Ok::<_, Error>(pages::found_artists(&page))
+        };
+        match tokio::try_join!(self.search_songs(query), artists) {
+            Ok((songs, artists)) => Ok(SearchResults { songs, artists }),
+            Err(e) => {
+                eprintln!("YouTube Music could not search, trying yt-dlp: {}", e.message());
+                Ok(SearchResults { songs: self.yt_dlp_search(query).await?, artists: Vec::new() })
+            }
+        }
+    }
+
+    /// Songs only: official audio from the artists' own uploads.
+    pub async fn search_songs(&self, query: &str) -> Result<Vec<Track>> {
+        Ok(pages::found_songs(&self.youtube.search(query, SONGS).await?))
+    }
+
+    /// YouTube's own search: videos rather than YouTube Music's songs, and no artists, but enough to
+    /// find a song and play it. yt-dlp's YouTube Music search takes half a minute and leaves out
+    /// artists, lengths and covers, so it is no use here.
+    async fn yt_dlp_search(&self, query: &str) -> Result<Vec<Track>> {
+        let output =
+            self.yt_dlp.run(&["--flat-playlist", "-J", &format!("ytsearch20:{query}")]).await?;
+        if !output.ok {
+            return Err(Error::failed(format!(
+                "yt-dlp could not search: {}",
+                first_words(&output.err)
+            )));
+        }
+        Ok(pages::flat_playlist(&serde_json::from_str(&output.out)?).tracks)
+    }
+
+    pub async fn artist(&self, id: &str) -> Result<Artist> {
+        Ok(pages::artist(&self.youtube.browse(page_id(id, "UC")?).await?, id))
+    }
+
+    pub async fn album(&self, id: &str) -> Result<Album> {
+        Ok(pages::album(&self.youtube.browse(page_id(id, "MPR")?).await?, id))
+    }
+
+    /// One song, or None when YouTube has no such video.
+    pub async fn song(&self, id: &VideoId) -> Result<Option<Track>> {
+        let page = self.youtube.next(json!({ "videoId": id.as_str() })).await?;
+        let first = pages::queue(&page).and_then(|songs| songs.into_iter().next());
+        Ok(first.filter(|song| song.id.as_str() == id.as_str()))
+    }
+
+    /// What YouTube Music plays after a song: the song's own radio.
+    pub async fn up_next(&self, id: &VideoId) -> Result<Vec<Track>> {
+        let radio = json!({ "videoId": id.as_str(), "playlistId": format!("RDAMVM{id}"), "params": "wAEB" });
+        let page = self.youtube.next(radio).await?;
+        let songs =
+            pages::queue(&page).ok_or_else(|| Error::failed("YouTube has nothing to play next"))?;
+        Ok(songs.into_iter().filter(|song| song.id.as_str() != id.as_str()).collect())
+    }
+
+    /// Trending songs and new releases, in the region YouTube picks from this computer's address.
+    pub async fn charts(&self) -> Result<Charts> {
+        Ok(pages::explore(&self.youtube.browse(json!({ "browseId": "FEmusic_explore" })).await?))
+    }
+
+    /// One country's charts (TW, US). Unlike charts(), these follow the country asked for.
+    pub async fn country_charts(&self, country: &str) -> Result<CountryCharts> {
+        let ask =
+            json!({ "browseId": "FEmusic_charts", "formData": { "selectedValues": [country] } });
+        Ok(pages::country_charts(&self.youtube.browse(ask).await?))
+    }
+
+    /// Every page of a playlist. A private or a missing one is an `Error::Link`.
+    pub async fn playlist(&self, id: &str) -> Result<YoutubePlaylist> {
+        match self.music_playlist(id).await {
+            Err(Error::Failed(e)) => {
+                eprintln!("YouTube Music could not read {id}, trying yt-dlp: {e}");
+                self.yt_dlp_playlist(id).await
+            }
+            read => read,
+        }
+    }
+
+    async fn music_playlist(&self, id: &str) -> Result<YoutubePlaylist> {
+        let ask = json!({ "browseId": format!("VL{id}") });
+        let mut page = self.youtube.browse(ask.clone()).await?;
+        let Some(mut playlist) = PlaylistReader::first(&page) else {
+            // An empty page. YouTube's own site says whether the playlist is private or gone.
+            // Without a word from it the empty page was a fluke, and yt-dlp gets its turn.
+            let words = pages::alerts(&self.youtube.browse_web(ask).await?);
+            let fluke = || Error::failed("an empty page");
+            return Err(problem_in(&words).unwrap_or_else(fluke));
+        };
+        for _ in 0..MAX_PAGES {
+            let Some(key) = playlist.read(&page) else {
+                break;
+            };
+            page = self.youtube.browse(json!({ "continuation": key })).await?;
+        }
+        Ok(playlist.done())
+    }
+
+    async fn yt_dlp_playlist(&self, id: &str) -> Result<YoutubePlaylist> {
+        let url = format!("https://www.youtube.com/playlist?list={id}");
+        let output = self.yt_dlp.run(&["--flat-playlist", "-J", &url]).await?;
+        if output.ok {
+            return Ok(pages::flat_playlist(&serde_json::from_str(&output.out)?));
+        }
+        let unsaid =
+            || Error::failed(format!("yt-dlp could not read {id}: {}", first_words(&output.err)));
+        Err(problem_in(&output.err.to_lowercase()).unwrap_or_else(unsaid))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::testing::{fake_youtube, fake_yt_dlp, id, page, song, FakeYoutube, Runs};
+    use crate::types::TrackKind;
+
+    async fn setup() -> (Catalog, FakeYoutube, Runs) {
+        let youtube = fake_youtube().await;
+        let (yt_dlp, runs) = fake_yt_dlp();
+        (Catalog::new(youtube.client(), yt_dlp), youtube, runs)
+    }
+
+    fn video(n: usize) -> VideoId {
+        VideoId::parse(id(n).as_str()).unwrap()
+    }
+
+    #[tokio::test]
+    async fn yt_dlp_searches_when_youtube_music_cannot() {
+        let (catalog, _youtube, mut runs) = setup().await;
+        let entry =
+            json!({ "id": id(1), "title": "Mock Song", "duration": 200, "channel": "Mock Artist" });
+        let found = async {
+            let run = runs.recv().await.unwrap();
+            assert_eq!(run.args.last().unwrap(), "ytsearch20:mock song");
+            run.end(
+                &json!({ "entries": [entry, { "id": id(2), "title": "Mock Live" }] }).to_string(),
+            );
+        };
+        let (answer, ()) = tokio::join!(catalog.search("mock song"), found);
+        let answer = answer.unwrap();
+        assert_eq!(
+            answer.songs.iter().map(|s| (&s.id, s.kind)).collect::<Vec<_>>(),
+            [(&id(1), TrackKind::MusicVideo)]
+        );
+        assert_eq!(answer.artists, []);
+
+        let fails = async { runs.recv().await.unwrap().fail("ERROR: mock reason") };
+        let (answer, ()) = tokio::join!(catalog.search("mock song"), fails);
+        assert_eq!(answer.unwrap_err().message(), "yt-dlp could not search: ERROR: mock reason");
+    }
+
+    #[tokio::test]
+    async fn a_song_is_the_one_asked_for_or_none() {
+        let (catalog, youtube, _runs) = setup().await;
+        youtube.page("next", id(1).as_str(), page::queue(&[song(1, "a"), song(2, "a")]));
+        youtube.page("next", id(3).as_str(), page::queue(&[song(4, "a")]));
+        assert_eq!(catalog.song(&video(1)).await.unwrap(), Some(song(1, "a")));
+        assert_eq!(catalog.song(&video(3)).await.unwrap(), None);
+        assert_eq!(catalog.up_next(&video(1)).await.unwrap(), [song(2, "a")]);
+    }
+
+    #[tokio::test]
+    async fn a_page_id_of_the_wrong_kind_never_reaches_youtube() {
+        let (catalog, youtube, _runs) = setup().await;
+        for bad in ["MPRE1", "UC/../x", "UC 1", ""] {
+            assert_eq!(catalog.artist(bad).await.unwrap_err().message(), "Bad page id");
+        }
+        assert!(catalog.album("UC1").await.is_err());
+        assert!(youtube.tube().asked.is_empty());
+    }
+
+    #[tokio::test]
+    async fn a_playlist_is_read_page_by_page() {
+        let (catalog, youtube, _runs) = setup().await;
+        let row = |n| page::song_row(&song(n, "a"));
+        youtube.page(
+            "browse",
+            "VLPLmock",
+            page::playlist("Mock Mix", "9 songs", vec![row(1), page::blocked_row()], Some("key-2")),
+        );
+        // The later pages come as one of two kinds of list.
+        let more = page::playlist("", "", vec![row(2)], Some("key-3"))["contents"]
+            ["musicPlaylistShelfRenderer"]["contents"]
+            .take();
+        youtube.page(
+            "browse",
+            "key-2",
+            json!({ "appendContinuationItemsAction": { "continuationItems": more } }),
+        );
+        youtube.page(
+            "browse",
+            "key-3",
+            json!({ "musicPlaylistShelfContinuation": { "contents": [row(3)] } }),
+        );
+        let list = catalog.playlist("PLmock").await.unwrap();
+        assert_eq!(list.name, "Mock Mix");
+        assert_eq!(list.tracks, [song(1, "a"), song(2, "a"), song(3, "a")]);
+        // One entry is greyed out, and the header counts 5 that no page shows.
+        assert_eq!(list.unavailable, 6);
+    }
+
+    #[tokio::test]
+    async fn a_playlist_that_cannot_be_read_says_why() {
+        let (catalog, youtube, mut runs) = setup().await;
+        let problem = |answer: Result<YoutubePlaylist>| match answer {
+            Err(Error::Link(problem)) => problem,
+            other => panic!("{other:?}"),
+        };
+        // YouTube Music shows an empty page, and YouTube's own site says why.
+        let says = |words: &str| json!({ "alerts": [{ "alertRenderer": { "text": { "simpleText": words } } }] });
+        youtube.page("browse", "VLPLprivate", says("This playlist is private."));
+        youtube.page("browse", "VLPLgone", says("The playlist does not exist."));
+        assert_eq!(problem(catalog.playlist("PLprivate").await), LinkProblem::Private);
+        assert_eq!(problem(catalog.playlist("PLgone").await), LinkProblem::NoPlaylist);
+
+        // When neither does, yt-dlp is asked.
+        youtube.page("browse", "VLPLfluke", json!({}));
+        let entry = json!({ "id": id(1), "title": "Mock Song", "duration": 200 });
+        let reads = async {
+            let run = runs.recv().await.unwrap();
+            assert_eq!(run.args.last().unwrap(), "https://www.youtube.com/playlist?list=PLfluke");
+            run.end(&json!({ "title": "Mock Mix", "entries": [entry] }).to_string());
+        };
+        let (answer, ()) = tokio::join!(catalog.playlist("PLfluke"), reads);
+        assert_eq!(answer.unwrap().tracks.len(), 1);
+        let fails = async { runs.recv().await.unwrap().fail("ERROR: This playlist is Private") };
+        let (answer, ()) = tokio::join!(catalog.playlist("PLfluke"), fails);
+        assert_eq!(problem(answer), LinkProblem::Private);
+        let fails = async { runs.recv().await.unwrap().fail("ERROR: mock reason") };
+        let (answer, ()) = tokio::join!(catalog.playlist("PLfluke"), fails);
+        assert_eq!(
+            answer.unwrap_err().message(),
+            "yt-dlp could not read PLfluke: ERROR: mock reason"
+        );
+    }
+}

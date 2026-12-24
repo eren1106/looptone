@@ -11,7 +11,7 @@ export type Resolver = (videoId: VideoId, kind: StreamKind) => Promise<string>;
 /** Stop using a URL this long before YouTube's expiry, so that a song never starts on a dying URL. */
 export const EXPIRY_MARGIN_MS = 5 * 60_000;
 
-/** Songs looked up at once on a guess. Each takes yt-dlp a few seconds of work. */
+/** Songs looked up at once on a guess. One without a direct link keeps yt-dlp busy for seconds. */
 export const MAX_GUESSING = 2;
 /** Guesses kept waiting. The user has moved on from older ones. */
 export const MAX_GUESSES = 3;
@@ -93,10 +93,7 @@ const FORMATS: Record<StreamKind, string> = {
   video: "bestvideo[height<=720][ext=mp4]/bestvideo[height<=720]",
 };
 
-/**
- * yt-dlp: about 2–4 s per URL. The youtubei.js iOS client is faster, but its URLs serve only the
- * first ~1.1 MB of a song without a PO token, so it cannot play a whole song.
- */
+/** yt-dlp: about 2–5 s per URL. The backup for when YouTube gives no direct link (direct.ts). */
 export const ytDlp: Resolver = async (videoId, kind) => {
   const { out, err, code } = await runYtDlp([
     "--no-playlist",

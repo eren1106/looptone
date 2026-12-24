@@ -1669,6 +1669,19 @@ p {
   border-color: var(--text);
 }
 
+/*
+ * The space before a list's find box takes no room of its own, not even the gap, so it never wraps
+ * along with the box. The box then fills the line it wrapped to.
+ */
+.list-actions > .grow {
+  flex-grow: 999;
+  margin-left: -16px;
+}
+
+.list-actions > .find-box {
+  flex: 1 1 240px;
+}
+
 /* Library */
 
 .library-head {

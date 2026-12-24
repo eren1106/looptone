@@ -21,6 +21,7 @@ mod pages;
 mod rank;
 mod recommend;
 mod reveal;
+mod song_order;
 mod stats;
 mod streams;
 mod taste;

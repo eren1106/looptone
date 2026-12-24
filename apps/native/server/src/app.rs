@@ -580,7 +580,7 @@ mod tests {
     async fn prefetch_warms_up_songs_that_are_not_on_this_computer() {
         let s = app().await;
         (1..=5).for_each(|n| s.youtube.put(n, b"song"));
-        s.app.downloads.request(&[song(1, "A")]).unwrap();
+        s.app.downloads.request(&[song(1, "A")], false).unwrap();
         until(|| s.app.downloads.file(&id(1)).unwrap().is_some()).await;
         s.youtube.tube().asked.clear();
         let ids = json!([id(1), "bad", 7, id(2), id(3), id(4), id(5)]);

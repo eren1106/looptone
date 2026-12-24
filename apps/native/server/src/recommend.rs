@@ -182,7 +182,7 @@ mod tests {
         let (recommender, youtube) = setup().await;
         next(&youtube, &song(1, "A"), &[song(2, "B"), song(3, "C"), song(4, "D")]);
         recommender.db.write(|c| dislike(c, &song(3, "C"), now_ms())).unwrap();
-        recommender.db.write(|c| like(c, &song(9, "D"), now_ms())).unwrap();
+        recommender.db.write(|c| like(c, &song(9, "D"), None)).unwrap();
         let found = recommender.suggestions(&id(1).video().unwrap()).await.unwrap();
         // The artist of a liked song comes first.
         assert_eq!(ids(&found), [id(4), id(2)]);
@@ -210,7 +210,7 @@ mod tests {
         let songs: Vec<Track> = (1..=6).map(|n| song(n, &format!("Artist {n}"))).collect();
         let made =
             recommender.db.write(|c| create_playlist(c, Some("Mock"), &songs, None, 1)).unwrap();
-        recommender.db.write(|c| like(c, &songs[5], now_ms())).unwrap();
+        recommender.db.write(|c| like(c, &songs[5], None)).unwrap();
         next(&youtube, &songs[5], &[song(20, "New")]);
         // Only the liked song gets an answer from YouTube.
         assert_eq!(ids(&recommender.playlist_radio(&made.summary.id).await.unwrap()), [id(20)]);

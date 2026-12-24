@@ -21,6 +21,7 @@ use crate::files::extension;
 use crate::jobs::{lock, Transfer};
 use crate::library::{all, first, save_track, tracks_by_id};
 use crate::link::watch_url;
+use crate::song_order::{self, SongList};
 use crate::streams::Streams;
 use crate::types::{is_id_byte, Download, DownloadStatus, Track, TrackId, VideoId};
 use crate::ytdlp::YtDlp;
@@ -159,8 +160,13 @@ impl Downloads {
         Ok(me)
     }
 
+    /// The songs not saved yet, the latest request on top, then the saved ones in their order.
     pub fn list(&self) -> Result<Vec<Download>> {
-        let rows = rows(&self.db)?;
+        let (saved, mut rows): (Vec<_>, Vec<_>) =
+            rows(&self.db)?.into_iter().partition(|row| row.saved.is_some());
+        let mut saved: HashMap<_, _> = saved.into_iter().map(|row| (row.id.clone(), row)).collect();
+        let order = self.db.read(|c| song_order::songs(c, SongList::Downloaded))?;
+        rows.extend(order.iter().filter_map(|(id, _)| saved.remove(id)));
         let mut tracks = self.db.read(|c| tracks_by_id(c, rows.iter().map(|row| &row.id)))?;
         let active = lock(&self.active);
         let download = |row: Row| {
@@ -181,11 +187,16 @@ impl Downloads {
 
     /// Queue YouTube songs, in the order given. Local files are left out: they are here already.
     /// Asking again leaves a song that is saved or on its way alone, and tries a failed one again.
-    pub fn request(self: &Arc<Self>, tracks: &[Track]) -> Result<()> {
+    /// `undo` brings back removed songs, to the place they had in the list.
+    pub fn request(self: &Arc<Self>, tracks: &[Track], undo: bool) -> Result<()> {
         let mut at = now_ms();
         self.db.write(|c| {
             for track in tracks.iter().filter(|t| !t.id.is_local()) {
                 save_track(c, track)?;
+                let sql = "SELECT 1 FROM downloads WHERE track_id = ?1";
+                if !undo && first(c, sql, [&track.id], |_| Ok(()))?.is_none() {
+                    song_order::forget(c, SongList::Downloaded, &track.id)?;
+                }
                 c.prepare_cached(
                     "INSERT INTO downloads (track_id, requested_at) VALUES (?1, ?2)
                      ON CONFLICT (track_id) DO UPDATE SET requested_at = excluded.requested_at, failure = NULL
@@ -385,7 +396,7 @@ mod tests {
     async fn a_song_goes_from_queued_to_a_percent_to_done() {
         let mut s = setup().await;
         let downloads = s.start();
-        downloads.request(&[song(1, "A")]).unwrap();
+        downloads.request(&[song(1, "A")], false).unwrap();
         let mut run = s.runs.recv().await.unwrap();
         assert!(run.args.contains(&"bestaudio".into()), "{:?}", run.args);
         assert!(run.args.contains(&"https://www.youtube.com/watch?v=video_00001".into()));
@@ -409,7 +420,7 @@ mod tests {
     async fn two_download_at_once_in_the_order_they_were_asked_for() {
         let mut s = setup().await;
         let downloads = s.start();
-        downloads.request(&[song(1, "A"), song(2, "A"), song(3, "A")]).unwrap();
+        downloads.request(&[song(1, "A"), song(2, "A"), song(3, "A")], false).unwrap();
         let mut runs = [s.runs.recv().await.unwrap(), s.runs.recv().await.unwrap()];
         runs.sort_by(|a, b| a.args.last().cmp(&b.args.last()));
         assert_eq!(status(&downloads, 3), Some(DownloadStatus::Queued));
@@ -425,7 +436,7 @@ mod tests {
     async fn a_failed_download_says_why_and_can_be_tried_again() {
         let mut s = setup().await;
         let downloads = s.start();
-        downloads.request(&[song(1, "A")]).unwrap();
+        downloads.request(&[song(1, "A")], false).unwrap();
         s.runs
             .recv()
             .await
@@ -434,12 +445,12 @@ mod tests {
         let reason = "yt-dlp: Sign in to confirm your age".to_owned();
         until(|| status(&downloads, 1) == Some(DownloadStatus::Failed { reason: reason.clone() }))
             .await;
-        downloads.request(&[song(1, "A")]).unwrap();
+        downloads.request(&[song(1, "A")], false).unwrap();
         s.runs.recv().await.unwrap().save(b"song", "webm");
         until(|| done(&downloads, 1)).await;
         // Asking for a song that is here changes nothing.
         let before = downloads.list().unwrap();
-        downloads.request(&[song(1, "A")]).unwrap();
+        downloads.request(&[song(1, "A")], false).unwrap();
         assert_eq!(downloads.list().unwrap(), before);
     }
 
@@ -491,14 +502,14 @@ mod tests {
         let mut s = setup().await;
         s.youtube.put(1, &[7; 3000]);
         let downloads = s.start();
-        downloads.request(&[song(1, "A")]).unwrap();
+        downloads.request(&[song(1, "A")], false).unwrap();
         until(|| done(&downloads, 1)).await;
         assert_eq!(fs::read(s.folder.path("songs/video_00001.webm")).unwrap(), [7; 3000]);
         assert!(s.runs.try_recv().is_err());
         // A link that gives nothing after the first part.
         s.youtube.put(2, &[8; 3000]);
         s.youtube.cut_at(1000);
-        downloads.request(&[song(2, "A")]).unwrap();
+        downloads.request(&[song(2, "A")], false).unwrap();
         s.runs.recv().await.unwrap().save(b"whole", "webm");
         until(|| done(&downloads, 2)).await;
         assert_eq!(fs::read(s.folder.path("songs/video_00002.webm")).unwrap(), b"whole");
@@ -506,10 +517,48 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn saved_songs_keep_the_order_the_user_gave_them() {
+        let mut s = setup().await;
+        let downloads = s.start();
+        let order = || -> Vec<TrackId> {
+            downloads.list().unwrap().into_iter().map(|d| d.track.id).collect()
+        };
+        let put_last = |n| {
+            downloads.db.write(|c| song_order::move_song(c, SongList::Downloaded, &id(n), None))
+        };
+        for n in 1..=3 {
+            downloads.request(&[song(n, "A")], false).unwrap();
+            s.runs.recv().await.unwrap().save(b"song", "webm");
+            until(|| done(&downloads, n)).await;
+            // The next song is saved in a later millisecond.
+            tokio::time::sleep(Duration::from_millis(3)).await;
+        }
+        assert_eq!(order(), [id(3), id(2), id(1)]);
+        put_last(3).unwrap();
+        assert_eq!(order(), [id(2), id(1), id(3)]);
+        // A song on its way is above the saved ones, and can't be moved yet.
+        downloads.request(&[song(4, "A")], false).unwrap();
+        let run = s.runs.recv().await.unwrap();
+        assert_eq!(order(), [id(4), id(2), id(1), id(3)]);
+        assert!(put_last(4).is_err());
+        run.save(b"song", "webm");
+        until(|| done(&downloads, 4)).await;
+        assert_eq!(order(), [id(4), id(2), id(1), id(3)]);
+        // An undo brings a removed song back to its place. Asked for again, it is a new song.
+        for (undo, wanted) in [(true, [4, 2, 1, 3]), (false, [1, 4, 2, 3])] {
+            downloads.remove(&id(1)).unwrap();
+            downloads.request(&[song(1, "A")], undo).unwrap();
+            s.runs.recv().await.unwrap().save(b"song", "webm");
+            until(|| done(&downloads, 1)).await;
+            assert_eq!(order(), wanted.map(id));
+        }
+    }
+
+    #[tokio::test]
     async fn removing_stops_a_download_or_deletes_its_file() {
         let mut s = setup().await;
         let downloads = s.start();
-        downloads.request(&[song(1, "A"), song(2, "A")]).unwrap();
+        downloads.request(&[song(1, "A"), song(2, "A")], false).unwrap();
         let mut runs = [s.runs.recv().await.unwrap(), s.runs.recv().await.unwrap()];
         runs.sort_by(|a, b| a.args.last().cmp(&b.args.last()));
         let [one, two] = runs;
@@ -521,7 +570,7 @@ mod tests {
         until(|| two.stopped()).await;
         assert_eq!(downloads.list().unwrap(), []);
         // Asked for again while it stops: it starts anew.
-        downloads.request(&[song(2, "A")]).unwrap();
+        downloads.request(&[song(2, "A")], false).unwrap();
         s.runs.recv().await.unwrap().save(b"two", "webm");
         until(|| done(&downloads, 2)).await;
     }

@@ -7,7 +7,9 @@ use axum::http::StatusCode;
 use rusqlite::{params, Connection, OptionalExtension, Row};
 use uuid::Uuid;
 
+use crate::db::now_ms;
 use crate::error::{Error, Result};
+use crate::song_order::{self, SongList};
 use crate::types::{
     HistoryEntry, HistoryPage, ImportedFrom, LastPlay, Named, PlayReport, Playlist,
     PlaylistSummary, SavedTrack, Track, TrackId,
@@ -150,6 +152,11 @@ pub fn track(c: &Connection, id: &TrackId) -> Result<Option<Track>> {
     Ok(tracks_by_id(c, [id])?.remove(id))
 }
 
+/// The songs of Liked songs, Downloaded or Local files, from top to bottom.
+pub fn list_songs(c: &Connection, list: SongList) -> Result<Vec<SavedTrack>> {
+    saved(c, song_order::songs(c, list)?)
+}
+
 /// Pair each id with its song and its time, in order.
 fn saved(c: &Connection, rows: Vec<(TrackId, i64)>) -> Result<Vec<SavedTrack>> {
     let found = tracks_by_id(c, rows.iter().map(|(id, _)| id))?;
@@ -158,19 +165,19 @@ fn saved(c: &Connection, rows: Vec<(TrackId, i64)>) -> Result<Vec<SavedTrack>> {
 }
 
 pub fn likes(c: &Connection) -> Result<Vec<SavedTrack>> {
-    let sql = "SELECT track_id, at FROM feedback WHERE kind = 'like' ORDER BY at DESC, track_id";
-    saved(c, all(c, sql, [], |r| Ok((r.get(0)?, r.get(1)?)))?)
+    list_songs(c, SongList::Liked)
 }
 
 /// What the owner said about a song: 'like', 'dislike' ("Not for me") or 'import'. Saying it again
-/// keeps the first date.
-fn mark(c: &Connection, id: &TrackId, kind: &str, at: i64) -> Result<()> {
-    c.prepare_cached(
-        "INSERT INTO feedback (track_id, kind, at) VALUES (?1, ?2, ?3)
-         ON CONFLICT (track_id, kind) DO NOTHING",
-    )?
-    .execute(params![id, kind, at])?;
-    Ok(())
+/// keeps the first date, and answers false.
+fn mark(c: &Connection, id: &TrackId, kind: &str, at: i64) -> Result<bool> {
+    let new = c
+        .prepare_cached(
+            "INSERT INTO feedback (track_id, kind, at) VALUES (?1, ?2, ?3)
+             ON CONFLICT (track_id, kind) DO NOTHING",
+        )?
+        .execute(params![id, kind, at])?;
+    Ok(new > 0)
 }
 
 fn unmark(c: &Connection, id: &TrackId, kind: &str) -> Result<()> {
@@ -179,9 +186,14 @@ fn unmark(c: &Connection, id: &TrackId, kind: &str) -> Result<()> {
     Ok(())
 }
 
-pub fn like(c: &Connection, song: &Track, at: i64) -> Result<SavedTrack> {
+/// Like a song. Liking it again keeps the first date and its place. `liked_at` is an undo: the song
+/// gets back the date and the place it had.
+pub fn like(c: &Connection, song: &Track, liked_at: Option<i64>) -> Result<SavedTrack> {
     save_track(c, song)?;
-    mark(c, &song.id, "like", at)?;
+    let at = liked_at.unwrap_or_else(now_ms);
+    if mark(c, &song.id, "like", at)? && liked_at.is_none() {
+        song_order::forget(c, SongList::Liked, &song.id)?;
+    }
     let sql = "SELECT at FROM feedback WHERE track_id = ?1 AND kind = 'like'";
     let added_at = first(c, sql, [&song.id], |r| r.get(0))?.unwrap_or(at);
     let track = track(c, &song.id)?.ok_or_else(|| Error::failed("The song was not saved"))?;
@@ -194,7 +206,8 @@ pub fn unlike(c: &Connection, id: &TrackId) -> Result<()> {
 
 pub fn dislike(c: &Connection, song: &Track, at: i64) -> Result<()> {
     save_track(c, song)?;
-    mark(c, &song.id, "dislike", at)
+    mark(c, &song.id, "dislike", at)?;
+    Ok(())
 }
 
 pub fn undislike(c: &Connection, id: &TrackId) -> Result<()> {
@@ -379,7 +392,7 @@ pub fn import_playlist(
     now: i64,
 ) -> Result<Playlist> {
     let playlist = create_playlist(c, Some(name), songs, Some(youtube_playlist_id), now)?;
-    songs.iter().try_for_each(|song| mark(c, &song.id, "import", now))?;
+    songs.iter().try_for_each(|song| mark(c, &song.id, "import", now).map(drop))?;
     Ok(playlist)
 }
 
@@ -567,9 +580,9 @@ mod tests {
     fn likes_list_newest_first_and_keep_their_first_date() {
         let db = Db::in_memory();
         db.write(|c| {
-            like(c, &song(1, "A"), 10)?;
-            like(c, &song(2, "B"), 20)?;
-            assert_eq!(like(c, &song(1, "A"), 30)?.added_at, 10);
+            like(c, &song(1, "A"), Some(10))?;
+            like(c, &song(2, "B"), Some(20))?;
+            assert_eq!(like(c, &song(1, "A"), None)?.added_at, 10);
             let order = |c: &Connection| {
                 Ok::<_, Error>(likes(c)?.into_iter().map(|l| l.track.id).collect::<Vec<_>>())
             };

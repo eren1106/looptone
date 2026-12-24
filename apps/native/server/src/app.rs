@@ -31,6 +31,7 @@ use crate::reveal::reveal;
 use crate::stats::{self, StatsRange};
 use crate::streams::{StreamKind, Streams};
 use crate::taste::Taste;
+use crate::toolbox::Toolbox;
 use crate::tools::{self, Tools};
 use crate::types::{
     parse_taste_picks, parse_track, Album, Artist, ArtistSummary, Charts, ImportPreview,
@@ -56,12 +57,14 @@ pub struct Outside {
     pub karaoke_model: String,
     pub karaoke_model_sha256: String,
     pub yt_dlp: YtDlp,
+    /// Holds yt-dlp when it is Looptone's own.
+    pub toolbox: Option<Arc<Toolbox>>,
     /// Opens the file manager.
     pub reveal: Box<dyn Fn(&FilePath) + Send + Sync>,
 }
 
 impl Outside {
-    pub fn real(yt_dlp: YtDlp) -> Outside {
+    pub fn real(yt_dlp: YtDlp, toolbox: Option<Arc<Toolbox>>) -> Outside {
         Outside {
             youtube: YOUTUBE.into(),
             lrclib: LRCLIB.into(),
@@ -69,6 +72,7 @@ impl Outside {
             karaoke_model: karaoke::MODEL_URL.into(),
             karaoke_model_sha256: karaoke::MODEL_SHA256.into(),
             yt_dlp,
+            toolbox,
             reveal: Box::new(reveal),
         }
     }
@@ -126,7 +130,7 @@ impl App {
         Ok(Arc::new(App {
             about: About { version, data_dir: data_dir.display().to_string() },
             recommender: Recommender::new(db.clone(), catalog.clone(), taste.clone()),
-            tools: Tools::new(outside.yt_dlp, http, &outside.latest_yt_dlp),
+            tools: Tools::new(outside.yt_dlp, outside.toolbox, http, &outside.latest_yt_dlp),
             local: LocalFiles::new(db.clone()),
             reveal: outside.reveal,
             db,

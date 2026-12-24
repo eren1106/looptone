@@ -1,8 +1,6 @@
 // Build what the app ships, then run the Tauri CLI.
 //
-// Desktop: `bun run scripts/tauri.ts dev|build`. The UI build is rebuilt every time. yt-dlp and deno
-// are optional: placed in src-tauri/binaries/ (see README.md) they ship next to the app; without
-// them the server uses the ones on the PATH.
+// Desktop: `bun run scripts/tauri.ts dev|build`. The UI build is rebuilt every time.
 //
 // Android: `bun run scripts/tauri.ts android [tauri android build args]`. Builds the UI, puts it
 // where the plugin's Android library takes it from (plugin/android/prebuilt), makes
@@ -28,8 +26,6 @@ if (mode !== "dev" && mode !== "build" && mode !== "android") {
 
 const appDir = join(import.meta.dir, "..");
 const root = join(appDir, "../..");
-const binaries = join(appDir, "src-tauri/binaries");
-const exe = process.platform === "win32" ? ".exe" : "";
 // `bun x tauri` loses the quotes around arguments on Windows, so run the CLI's script directly.
 const tauri = Bun.resolveSync("@tauri-apps/cli/tauri.js", appDir);
 
@@ -44,21 +40,8 @@ function run(cmd: string[], cwd = root): void {
 }
 
 function buildDesktop(mode: "dev" | "build"): void {
-  // Tauri finds a sidecar by its name plus the target triple, e.g. deno-x86_64-pc-windows-msvc.exe.
-  const triple = Bun.spawnSync(["rustc", "--print", "host-tuple"]).stdout.toString().trim();
-  if (!triple)
-    throw new Error("rustc --print host-tuple printed nothing; is Rust 1.84+ installed?");
-
   run(["bun", "run", "--filter", "@looptone/ui", "build"]);
-
-  const externalBin: string[] = [];
-  for (const name of ["yt-dlp", "deno"]) {
-    if (existsSync(join(binaries, `${name}-${triple}${exe}`))) externalBin.push(`binaries/${name}`);
-    else console.log(`${name}-${triple}${exe} is not in src-tauri/binaries: the app uses the PATH`);
-  }
-
-  const config = JSON.stringify({ bundle: { externalBin } });
-  run(["bun", tauri, mode, "--config", config, ...tauriArgs], appDir);
+  run(["bun", tauri, mode, ...tauriArgs], appDir);
 }
 
 function buildAndroid(): void {

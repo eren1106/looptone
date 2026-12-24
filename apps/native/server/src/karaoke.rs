@@ -17,11 +17,11 @@ use futures_util::StreamExt;
 use reqwest::Client;
 use serde::Serialize;
 use serde_json::{json, Value};
-use sha2::{Digest, Sha256};
 use tokio::io::AsyncWriteExt;
 use uuid::Uuid;
 
 use crate::error::{Error, Result};
+use crate::fetch::fetch;
 use crate::jobs::{lock, Transfer};
 use crate::types::{parse_track, Track, TrackId};
 
@@ -209,33 +209,10 @@ impl Karaoke {
 
     /// Download the model into `.work`, check its fingerprint, and only then move it into place.
     async fn fetch_model(&self, transfer: &Transfer) -> Result<()> {
-        let unreachable = |_| Error::failed("Couldn't reach GitHub to download the model.");
-        let answer = self.http.get(&self.model_url).send().await.map_err(unreachable)?;
-        if !answer.status().is_success() {
-            let status = answer.status().as_u16();
-            return Err(Error::failed(format!(
-                "The download failed: the server answered {status}."
-            )));
-        }
         let into = self.work_file();
-        let mut file = tokio::fs::File::create(&into.0).await?;
-        let (size, mut got, mut hash) = (answer.content_length(), 0, Sha256::new());
-        let mut chunks = answer.bytes_stream();
-        while let Some(chunk) = chunks.next().await {
-            let chunk = chunk.map_err(unreachable)?;
-            hash.update(&chunk);
-            file.write_all(&chunk).await?;
-            got += chunk.len() as u64;
-            if let Some(size) = size.filter(|size| *size > 0) {
-                transfer.set_percent((got * 100 / size).min(99) as u8);
-            }
-        }
-        file.flush().await?;
-        drop(file);
-        if format!("{:x}", hash.finalize()) != self.model_sha256 {
-            let wrong = "The downloaded model isn't the expected file, so it was thrown away.";
-            return Err(Error::failed(wrong));
-        }
+        let (url, sha256) = (&self.model_url, &self.model_sha256);
+        let on_percent = |percent| transfer.set_percent(percent);
+        fetch(&self.http, url, sha256, "model", &into.0, on_percent).await?;
         fs::create_dir_all(&self.models)?;
         Ok(fs::rename(&into.0, self.models.join(MODEL))?)
     }
@@ -322,6 +299,7 @@ mod tests {
     use crate::youtube::http_client;
     use axum::routing::get;
     use axum::Router;
+    use sha2::{Digest, Sha256};
     use tokio::sync::Notify;
 
     const MODEL_BYTES: &[u8] = b"mock model bytes";

@@ -15,12 +15,10 @@ jobs:
           - os: windows-latest
             bundles: nsis
             files: apps/native/src-tauri/target/release/bundle/nsis/*.exe
-            ytdlp: yt-dlp.exe
           # macos-latest is Apple Silicon, so this app runs on M1 and later Macs only.
           - os: macos-latest
             bundles: dmg
             files: apps/native/src-tauri/target/release/bundle/dmg/*.dmg
-            ytdlp: yt-dlp_macos
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -30,23 +28,6 @@ jobs:
         with:
           workspaces: apps/native/src-tauri -> target
       - run: bun install --frozen-lockfile
-      # Ship yt-dlp and deno inside the app: a Mac app opened from Finder doesn't get the shell's
-      # PATH, so it can't find a Homebrew yt-dlp.
-      - name: Download yt-dlp and deno
-        shell: bash
-        run: |
-          triple=$(rustc --print host-tuple)
-          ext=$([ "$RUNNER_OS" = Windows ] && echo .exe || true)
-          bin=apps/native/src-tauri/binaries
-          mkdir -p "$bin"
-          curl -fsSL -o "$bin/yt-dlp-$triple$ext" \
-            "https://github.com/yt-dlp/yt-dlp/releases/latest/download/${{ matrix.ytdlp }}"
-          curl -fsSL -o deno.zip \
-            "https://github.com/denoland/deno/releases/latest/download/deno-$triple.zip"
-          # The Windows runner's bash has no unzip, but it has 7-Zip.
-          if [ "$RUNNER_OS" = Windows ]; then 7z x -y -odeno deno.zip; else unzip -o deno.zip -d deno; fi
-          mv "deno/deno$ext" "$bin/deno-$triple$ext"
-          chmod +x "$bin"/*
       - run: bun desktop:build --bundles ${{ matrix.bundles }}
       - uses: actions/upload-artifact@v4
         with:

@@ -4,7 +4,7 @@ use std::env;
 use std::path::PathBuf;
 use std::process::ExitCode;
 
-use looptone_server::{data_dir, listen, Config, Error, Program, Result, Server, PORT};
+use looptone_server::{data_dir, listen, Config, Error, Program, Result, Server, Source, PORT};
 
 /// The app's one version number lives in its own config.
 const APP: &str = include_str!("../../src-tauri/tauri.conf.json");
@@ -23,7 +23,7 @@ async fn run() -> Result<()> {
         data_dir: data_dir(),
         ui_dir: env::var_os("LOOPTONE_UI_DIR").map_or_else(|| UI.into(), PathBuf::from),
         token: env::var("LOOPTONE_TOKEN").ok().filter(|token| !token.is_empty()),
-        yt_dlp: Box::pin(async { Ok(Program::from_env()) }),
+        yt_dlp: Source::Given(Box::pin(async { Ok(Program::from_env()) })),
         version: app["version"].as_str().unwrap_or_default().to_owned(),
     };
     let listener = listen(port).map_err(|e| Error::failed(format!("Port {port}: {e}")))?;

@@ -23,7 +23,7 @@ export const PLATFORMS: Platform[] = [
   {
     id: "windows",
     name: "Windows",
-    note: "Windows 10 and 11. One installer, with yt-dlp inside.",
+    note: "Windows 10 and 11. One installer, nothing else to set up.",
     ready: true,
     href: latestDownload("Looptone-Setup.exe"),
     action: "Download .exe",

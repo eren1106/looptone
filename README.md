@@ -49,8 +49,8 @@
 You need:
 
 - [Bun](https://bun.sh) 1.2 or newer
-- [yt-dlp](https://github.com/yt-dlp/yt-dlp) on your PATH, and [Deno](https://deno.com), which
-  yt-dlp uses for YouTube
+- For the browser version: [yt-dlp](https://github.com/yt-dlp/yt-dlp) on your PATH, and
+  [Deno](https://deno.com), which yt-dlp uses for YouTube. The desktop app gets its own.
 - For karaoke: a browser with WebGPU (Chrome or Edge 113 or newer; the desktop app has it)
 - For the desktop app only: [Rust](https://www.rust-lang.org/tools/install) 1.89 or newer and the
   [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/)
@@ -73,10 +73,8 @@ Then open <http://127.0.0.1:4517>. The server only listens on your own computer.
 bun desktop:build
 ```
 
-The installer lands in `apps/native/src-tauri/target/release/bundle/nsis/`. To ship yt-dlp and
-Deno inside the app, so it runs without them on the PATH, put them in
-`apps/native/src-tauri/binaries/` first, named with your Rust target, for example
-`yt-dlp-x86_64-pc-windows-msvc.exe` and `deno-x86_64-pc-windows-msvc.exe`.
+The installer lands in `apps/native/src-tauri/target/release/bundle/nsis/`. The app downloads yt-dlp and Deno
+from GitHub soon after its first start, checks them, and keeps yt-dlp up to date.
 
 ### Settings
 
@@ -84,7 +82,7 @@ Deno inside the app, so it runs without them on the PATH, put them in
 | ------------------- | ---------------------------------- | ----------------------------- |
 | `LOOPTONE_PORT`     | The port the server listens on     | `4517`                        |
 | `LOOPTONE_DATA_DIR` | Where your library is stored       | See below                     |
-| `LOOPTONE_YTDLP`    | The yt-dlp program to run          | `yt-dlp` on the PATH          |
+| `LOOPTONE_YTDLP`    | The yt-dlp program to run          | `yt-dlp` on the PATH, or the desktop app's own |
 
 Your library lives in `%APPDATA%\Looptone` on Windows, `~/Library/Application Support/Looptone`
 on macOS, and `~/.local/share/looptone` on Linux.

@@ -366,6 +366,7 @@ pub async fn app() -> Setup {
         karaoke_model: nowhere,
         karaoke_model_sha256: String::new(),
         yt_dlp,
+        toolbox: None,
         reveal: Box::new(move |path| lock(&shown).push(path.to_owned())),
     };
     let app = App::new(&folder.path("data"), "9.9.9".into(), outside).unwrap();

@@ -37,7 +37,10 @@ export function AboutSettings() {
 
 type Update = { state: "idle" } | { state: "running" } | { state: "failed"; message: string };
 
-/** yt-dlp plays every song, and YouTube changes break old copies: so it can be updated here. */
+/**
+ * yt-dlp is the backup for finding and playing songs, and YouTube changes break old copies. The
+ * desktop app keeps its own up to date; the owner's can be updated here.
+ */
 function YtDlpRow() {
   const client = useQueryClient();
   const status = useQuery(queries.ytDlp());
@@ -64,7 +67,9 @@ function YtDlpRow() {
       ? "Couldn't check yt-dlp."
       : "Checking…"
     : !s.version
-      ? "yt-dlp isn't installed, so songs can't play. Install it, then restart Looptone."
+      ? s.managed
+        ? "Not here yet. Looptone downloads it by itself."
+        : "yt-dlp isn't installed, so some songs can't play. Install it, then restart Looptone."
       : updatedTo && updatedTo === s.version
         ? `Updated to version ${s.version}.`
         : s.outdated
@@ -79,7 +84,9 @@ function YtDlpRow() {
         <span className="sound-label">yt-dlp</span>
         <span className="hint">{line}</span>
         <span className="hint">
-          Plays every song. YouTube changes often, so keep it up to date.
+          {s?.managed
+            ? "The backup for finding and playing songs. It updates by itself."
+            : "The backup for finding and playing songs. YouTube changes often, so keep it up to date."}
         </span>
         {update.state === "failed" && (
           <span className="settings-error" role="alert">

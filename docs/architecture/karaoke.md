@@ -141,9 +141,10 @@ Measured on 2026-12-23 on one Windows 11 PC with an RTX 3050 Ti, in Chrome, with
 
 The whole song took 36 s to make in the background, about 6 times faster than it plays.
 
-On the processor, measured on 2026-12-25 on a PC with 8 cores (Ryzen 7 5800H) and a made-up 1-minute
-song: the singer was gone 15 s after the click, and the whole song took 52 s to make. Held to 2
-threads, as a stand-in for a slow computer, the singer left at 0:46 and stayed away to the end.
+On the processor, measured on 2026-12-25 on a laptop with 8 cores (Ryzen 7 5800H), plugged in, and a
+made-up 1-minute song: the singer was gone 15 s after the click, and the whole song took 52 s to
+make. Held to 2 threads, as a stand-in for a slow computer, the singer left at 0:46 and stayed away
+to the end. On battery each chunk took about a fifth longer.
 
 The output matches the first version's: the largest difference in any sample was 0.0000002, where
 full volume is 1.

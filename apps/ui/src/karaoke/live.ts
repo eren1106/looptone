@@ -5,15 +5,21 @@ import { KARAOKE_SAMPLE_RATE, type Track } from "@looptone/core";
 import { karaokeModelUrl, streamUrl } from "../api";
 import { OPUS_CONFIG } from "./ogg";
 import { readSong } from "./song";
-import type { FromWorker, ToWorker } from "./worker";
+import type { Engine, FromWorker, ToWorker } from "./worker";
 
-type Gpu = { requestAdapter(): Promise<unknown> };
+type Adapter = { info?: { isFallbackAdapter?: boolean } };
+type Gpu = { requestAdapter(): Promise<Adapter | null> };
+
+/** The graphics card, or the processor where the browser can't use one. */
+export async function karaokeEngine(): Promise<Engine> {
+  const gpu = (navigator as Navigator & { gpu?: Gpu }).gpu;
+  const adapter = await gpu?.requestAdapter().catch(() => null);
+  // A fallback adapter is a graphics card played by the processor: slower than using it directly.
+  return adapter && !adapter.info?.isFallbackAdapter ? "graphics card" : "processor";
+}
 
 /** Null when this browser can take singers out, else why it can't. */
 export async function karaokeUnsupported(): Promise<string | null> {
-  const gpu = (navigator as Navigator & { gpu?: Gpu }).gpu;
-  const adapter = await gpu?.requestAdapter().catch(() => null);
-  if (!adapter) return "This browser can't use the graphics card, which karaoke needs.";
   if (typeof AudioEncoder === "undefined") return "This browser can't save karaoke songs.";
   const { supported } = await AudioEncoder.isConfigSupported(OPUS_CONFIG).catch(() => ({
     supported: false,
@@ -44,6 +50,11 @@ function workerOf(): Worker {
   return worker;
 }
 
+function endWorker(): void {
+  worker?.terminate();
+  worker = null;
+}
+
 const tell = (message: ToWorker, moved: Transferable[] = []) =>
   workerOf().postMessage(message, moved);
 
@@ -53,11 +64,12 @@ export type Spot = { seconds: number; playing: boolean };
 export type Effort = "none" | "ready" | "all";
 
 type Listener = {
-  /** More of the song can play without its singer. */
-  onMade: () => void;
+  /** More of the song can play without its singer, or it got to where it can, or the plan changed. */
+  onChange: () => void;
   /** The whole instrumental, to keep. Only when asked for. */
   onFile: (file: Blob) => void;
-  onFailed: (reason: string) => void;
+  /** `engine` is set when that is what let it down: another may still do it. */
+  onFailed: (reason: string, engine?: Engine) => void;
 };
 
 export class Live {
@@ -69,12 +81,20 @@ export class Live {
   private song: readonly [number, number] = [0, 0];
   private readonly made: (readonly [number, number])[] = [];
   private effort: Effort = "none";
+  /** The song plays without its singer where it is heard now. */
+  private clear = false;
+  /**
+   * The second from which on it plays without its singer, or null when it ends before that. Not
+   * known until all of the song is here.
+   */
+  clearFrom: number | null | undefined;
 
   constructor(
     readonly track: Track,
+    engine: Engine,
     private spot: Spot,
     /** The song's length in seconds. */
-    seconds: number,
+    private readonly seconds: number,
     save: boolean,
     private readonly listener: Listener,
   ) {
@@ -82,7 +102,8 @@ export class Live {
     this.player = port1;
     listening = this;
     window.clearTimeout(idle);
-    tell({ type: "open", id: this.id, model: karaokeModelUrl, player: port2, save }, [port2]);
+    const { id } = this;
+    tell({ type: "open", id, model: karaokeModelUrl, engine, player: port2, save }, [port2]);
     if (seconds > MAX_SECONDS) {
       queueMicrotask(() => listener.onFailed("This song is too long for karaoke."));
       return;
@@ -90,7 +111,7 @@ export class Live {
     readSong(streamUrl(track.id), spot.seconds, seconds, this.stop.signal, (sound, whole) => {
       this.song = [sound.from, sound.from + sound.left.length];
       tell({ type: "sound", id: this.id, sound, whole }, [sound.left.buffer, sound.right.buffer]);
-      this.listener.onMade();
+      this.listener.onChange();
     }).catch((e: unknown) => {
       if (!this.stop.signal.aborted) listener.onFailed((e as Error).message);
     });
@@ -99,9 +120,21 @@ export class Live {
   hear(message: FromWorker): void {
     if (message.type === "made") {
       this.made.push([message.from, message.to]);
-      this.listener.onMade();
+      this.listener.onChange();
+    } else if (message.type === "plan") {
+      this.clearFrom = message.from;
+      this.listener.onChange();
     } else if (message.type === "done") this.listener.onFile(message.file);
-    else this.listener.onFailed(message.reason);
+    else {
+      // A worker keeps to its engine, so another engine needs another worker.
+      if (message.engine) endWorker();
+      this.listener.onFailed(message.reason, message.engine);
+    }
+  }
+
+  /** Most of the song was heard. */
+  get heard(): boolean {
+    return this.spot.seconds > this.seconds / 2;
   }
 
   /** The song can play from memory at `seconds`. */
@@ -122,6 +155,10 @@ export class Live {
   follow(spot: Spot): void {
     this.spot = spot;
     this.ask();
+    const clear = this.covers(spot.seconds);
+    if (clear === this.clear) return;
+    this.clear = clear;
+    this.listener.onChange();
   }
 
   make(effort: Effort): void {
@@ -133,7 +170,8 @@ export class Live {
   private ask(): void {
     const reach = { none: 0, ready: READY_SAMPLES, all: Number.POSITIVE_INFINITY }[this.effort];
     const { seconds, playing } = this.spot;
-    tell({ type: "make", id: this.id, at: seconds * KARAOKE_SAMPLE_RATE, playing, reach });
+    const at = seconds * KARAOKE_SAMPLE_RATE;
+    tell({ type: "make", id: this.id, at, time: Date.now(), playing, reach });
   }
 
   close(): void {
@@ -142,9 +180,6 @@ export class Live {
     if (listening !== this) return;
     listening = null;
     window.clearTimeout(idle);
-    idle = window.setTimeout(() => {
-      worker?.terminate();
-      worker = null;
-    }, IDLE_MS);
+    idle = window.setTimeout(endWorker, IDLE_MS);
   }
 }

@@ -9,7 +9,8 @@ import {
   postKaraokeModel,
   putKaraokeSong,
 } from "../api";
-import { karaokeUnsupported, Live, type Spot } from "../karaoke/live";
+import { karaokeEngine, karaokeUnsupported, Live, type Spot } from "../karaoke/live";
+import type { Engine } from "../karaoke/worker";
 
 // Karaoke's setup, the song it is on for, and how loud its singer is, shared by the player bar,
 // Settings › Karaoke and the sound engine. Karaoke is turned on for one song at a time and goes off
@@ -20,6 +21,8 @@ import { karaokeUnsupported, Live, type Spot } from "../karaoke/live";
 const POLL_MS = 1000;
 /** A song made ready because the mouse was over the button is dropped after this long. */
 const READY_MS = 20_000;
+/** The singer leaves "in a moment" when it is no later than this, in seconds. */
+const MOMENT_S = 10;
 const SINGER_KEY = "looptone.karaoke.singer";
 
 export type KaraokeState = {
@@ -29,10 +32,17 @@ export type KaraokeState = {
   setup: KaraokeSetup | null;
   /** Why this browser can't take singers out, or null when it can (or isn't asked yet). */
   unsupported: string | null;
+  /** What takes singers out here, or null while the browser isn't asked yet. */
+  engine: Engine | null;
   /** How loud the singer is, from 0 for not at all to 1 for as in the song. */
   singer: number;
   /** The singer is being taken out for the first time, so the song still plays as it is. */
   starting: boolean;
+  /**
+   * The second at which the singer leaves the song, on a computer slower than the song. Null when
+   * the song ends before that, undefined when it is only a moment.
+   */
+  leavesAt: number | null | undefined;
   /** Why the singer can't be taken out of this song. */
   failed: string | null;
 };
@@ -46,14 +56,18 @@ let state: KaraokeState = {
   on: null,
   setup: null,
   unsupported: null,
+  engine: null,
   singer: loadSinger(),
   starting: false,
+  leavesAt: undefined,
   failed: null,
 };
 /** The song karaoke is on for or is made ready for, and whether the server has its instrumental. */
 let song: { track: Track; saved: boolean | null } | null = null;
 /** Takes the singer out of that song. Null when the server's instrumental does. */
 let live: Live | null = null;
+/** A song that was heard, and is still being made to be saved for the next time. */
+let finishing: Live | null = null;
 let spot: () => Spot & { duration: number } = () => ({ seconds: 0, playing: false, duration: 0 });
 let loaded = false;
 let pollTimer = 0;
@@ -110,19 +124,35 @@ function drop(): void {
   song = null;
 }
 
+/** How the singer of the live song leaves now. */
+function leaving(own: Live): Pick<KaraokeState, "starting" | "leavesAt"> {
+  const { seconds } = spot();
+  const from = own.clearFrom;
+  return {
+    starting: state.starting && !own.covers(seconds),
+    leavesAt: from != null && from < seconds + MOMENT_S ? undefined : from,
+  };
+}
+
 /** Start or go on taking the singer out, when that is needed and possible now. */
 function run(): void {
-  if (!song || song.saved === null || !karaokeReady(state.setup) || state.unsupported) return;
+  const { engine } = state;
+  if (!song || song.saved === null || !karaokeReady(state.setup) || !engine || state.unsupported)
+    return;
   const on = state.on === song.track.id;
   // The server's instrumental has no singer at all, so it can't play with a little of them.
   if (!live && !(song.saved && state.singer === 0)) {
     const { duration, ...at } = spot();
     const { track, saved } = song;
-    const own = new Live(track, at, duration || (track.durationMs ?? 0) / 1000, !saved, {
-      onMade: () => {
-        if (live === own) set({ starting: state.starting && !own.covers(spot().seconds) });
+    const length = duration || (track.durationMs ?? 0) / 1000;
+    // Only one song is made at a time, and the one being heard goes first.
+    endFinishing();
+    const own = new Live(track, engine, at, length, !saved, {
+      onChange: () => {
+        if (live === own) set(leaving(own));
       },
       onFile: (file) => {
+        if (finishing === own) endFinishing();
         putKaraokeSong(track.id, track, file).then(
           (setup) => {
             if (song?.track.id === track.id) song.saved = true;
@@ -132,10 +162,16 @@ function run(): void {
           () => {},
         );
       },
-      onFailed: (reason) => {
+      onFailed: (reason, failed) => {
+        if (finishing === own) endFinishing();
         if (live !== own) return;
         own.close();
         live = null;
+        if (failed === "graphics card") {
+          set({ engine: "processor" });
+          run();
+          return;
+        }
         song = null;
         set({ starting: false, failed: state.on === track.id ? reason : null });
       },
@@ -143,7 +179,13 @@ function run(): void {
     live = own;
   }
   live?.make(on ? "all" : "ready");
-  set({ starting: on && live !== null && !live.covers(spot().seconds) });
+  state = { ...state, starting: on && live !== null };
+  set(live ? leaving(live) : {});
+}
+
+function endFinishing(): void {
+  finishing?.close();
+  finishing = null;
 }
 
 /** Turn karaoke on for the song playing, or off with null. */
@@ -163,7 +205,16 @@ export function setKaraokeOn(track: Track | null): void {
 
 /** The song playing is another one now: karaoke goes off, and what was made for the last goes. */
 export function endKaraoke(now: TrackId | undefined): void {
-  if (song && song.track.id !== now) drop();
+  if (song && song.track.id !== now) {
+    // A computer slower than the song isn't done yet. It goes on, so that the song plays without
+    // its singer from the start the next time.
+    if (live?.heard && state.on === song.track.id && !song.saved) {
+      endFinishing();
+      finishing = live;
+      live = null;
+    }
+    drop();
+  }
   if (state.on !== null && state.on !== now) setKaraokeOn(null);
 }
 
@@ -200,6 +251,7 @@ export function downloadKaraokeModel(): void {
 export function removeKaraoke(): void {
   setKaraokeOn(null);
   drop();
+  endFinishing();
   deleteKaraokeModel().then(hearSetup, refreshSetup);
 }
 
@@ -239,7 +291,10 @@ export function useKaraoke(): KaraokeState {
   useEffect(() => {
     if (loaded) return;
     refreshSetup();
-    karaokeUnsupported().then((unsupported) => set({ unsupported }));
+    Promise.all([karaokeUnsupported(), karaokeEngine()]).then(([unsupported, engine]) => {
+      set({ unsupported, engine });
+      run();
+    });
   }, []);
   return useSyncExternalStore(subscribeKaraoke, getKaraoke);
 }

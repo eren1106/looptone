@@ -27,7 +27,7 @@ export function KaraokeSettings() {
 
 /** The model: download it, follow the download, or remove it with every song. */
 function VocalRemover() {
-  const { setup, unsupported } = useKaraoke();
+  const { setup, unsupported, engine } = useKaraoke();
   const [confirming, setConfirming] = useState(false);
 
   const model = setup?.model;
@@ -40,7 +40,7 @@ function VocalRemover() {
         : unsupported
           ? unsupported
           : model?.state === "ready"
-            ? `Ready · ${KARAOKE_MODEL_MB} MB · runs on your graphics card`
+            ? `Ready · ${KARAOKE_MODEL_MB} MB · runs on your ${engine === "processor" ? "processor, as there's no graphics card to use" : "graphics card"}`
             : `Not downloaded. Karaoke needs it: ${KARAOKE_MODEL_MB} MB, once.`;
 
   const button = (label: string, run: () => void) => (

@@ -22,7 +22,7 @@
 - **Synced lyrics**, with the song's video beside them.
 - **Crossfade, an equalizer, volume levelling** and a sleep timer.
 - **Karaoke**: turn the singer down, or off, while the song plays. The vocals are removed on your
-  own graphics card, and each song is kept so it plays straight away next time.
+  own computer, and each song is kept so it plays straight away next time.
 - **A mini player** on desktop, and a layout that fits phone-sized screens.
 - **Stats**: a heatmap of every day you listened, your streak, top songs and artists, when you
   listen, and liked songs you haven't played in a while.
@@ -51,7 +51,8 @@ You need:
 - [Bun](https://bun.sh) 1.2 or newer
 - For the browser version: [yt-dlp](https://github.com/yt-dlp/yt-dlp) on your PATH, and
   [Deno](https://deno.com), which yt-dlp uses for YouTube. The desktop app gets its own.
-- For karaoke: a browser with WebGPU (Chrome or Edge 113 or newer; the desktop app has it)
+- For karaoke: a recent browser (the desktop app has what it needs). It is quickest with a graphics
+  card the browser can use through WebGPU, as Chrome and Edge can, and runs on the processor without
 - For the desktop app only: [Rust](https://www.rust-lang.org/tools/install) 1.89 or newer and the
   [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/)
 
@@ -159,7 +160,8 @@ They and your own music play from disk and never touch YouTube.
 
 The page removes the vocals itself; the server never runs the model. This is **in-browser
 machine-learning inference**: [ONNX Runtime Web](https://onnxruntime.ai) runs UVR's
-**MDX-Net HQ 4**, a music source separation model, on your graphics card through **WebGPU**.
+**MDX-Net HQ 4**, a music source separation model, on your graphics card through **WebGPU**, or on
+the processor through **WebAssembly** where there is no graphics card to use.
 
 It works live: the song keeps playing, and the singer goes as soon as the part you are at is done.
 
@@ -171,7 +173,7 @@ It works live: the song keeps playing, and the singer goes as soon as the part y
 3. A **short-time Fourier transform (STFT)** turns each chunk into a spectrogram: a picture of how
    loud each pitch is over time.
 4. The model reads that picture and draws it again without the singer. This is the heavy part,
-   and the only part on the graphics card.
+   and the only part on the graphics card or on all of the processor's cores.
 5. An inverse STFT turns it back into sound, and the chunks are faded into each other.
 6. An **AudioWorklet** plays the song minus its singer. The singer is the song minus the
    instrumental, so the slider sets how much of that is taken away.
@@ -186,7 +188,11 @@ same models.
 - The model holds over 1 GB of memory while it is loaded, so it is let go 5 minutes after its last
   song.
 - Songs over 20 minutes long are left as they are.
-- Karaoke needs WebGPU. A browser without it explains why instead of offering to set it up.
+- A processor may be slower than the song. Then the singer goes at the first spot from which it can
+  stay ahead to the end, which the button tells you, and the rest is made after the song ends, so
+  that next time it plays without the singer from the start.
+- Threads need shared memory, which a browser only gives a **cross-origin isolated** page. The
+  servers send the page with the COOP and COEP headers that ask for it.
 
 ## Development
 

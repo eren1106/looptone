@@ -1,5 +1,6 @@
 import { KARAOKE_MODEL_MB, karaokeReady, type Track } from "@looptone/core";
 import { useEffect } from "react";
+import { formatTime } from "../format";
 import { inAndroidApp } from "../platform";
 import {
   downloadKaraokeModel,
@@ -103,20 +104,29 @@ function KaraokeControl({ track }: { track: Track | null }) {
 }
 
 /** What the button's tooltip says: a few words, and a line that explains them. */
-function tipOf({ unsupported, failed, starting, singer }: KaraokeState, on: boolean) {
+function tipOf(state: KaraokeState, on: boolean) {
+  const { unsupported, failed, starting, singer } = state;
   if (!on) return ["Karaoke", "Play this song without the singer."];
   if (unsupported) return ["Karaoke", unsupported];
   if (failed) return ["Couldn't remove the vocals", failed];
-  if (starting) return ["Removing vocals", "The singer fades out in a moment."];
+  if (starting) return ["Removing vocals", leaving(state)];
   const level = singer === 0 ? "The singer is off." : `The singer is at ${percent(singer)}.`;
   return ["Karaoke on", `${level} Click to change it or turn karaoke off.`];
+}
+
+/** When the singer leaves. A computer slower than the song needs a head start on it. */
+function leaving({ leavesAt }: KaraokeState): string {
+  if (leavesAt === undefined) return "The singer fades out in a moment.";
+  return leavesAt === null
+    ? "This song ends before that's done. Next time it plays without the singer."
+    : `The singer fades out at ${formatTime(leavesAt * 1000)}. Next time it's from the start.`;
 }
 
 const percent = (level: number) => `${Math.round(level * 100)}%`;
 
 /** The popover while karaoke is on: how loud the singer is, and turning it off. */
 function Singer({ state, on, close }: { state: KaraokeState; on: boolean; close: () => void }) {
-  const { singer, unsupported, failed } = state;
+  const { singer, unsupported, failed, starting } = state;
   const problem = unsupported ?? failed;
   return (
     <div className="karaoke-setup">
@@ -142,6 +152,7 @@ function Singer({ state, on, close }: { state: KaraokeState; on: boolean; close:
             style={sliderFill(singer)}
             onChange={(e) => setSinger(Number(e.target.value) / 100)}
           />
+          {starting && <span className="hint">{leaving(state)}</span>}
         </label>
       )}
       <div className="karaoke-actions">
@@ -173,7 +184,7 @@ function SetUp({
 }) {
   // The download may have finished elsewhere: ask again on each open.
   useEffect(refreshSetup, []);
-  const { setup, unsupported } = state;
+  const { setup, unsupported, engine } = state;
 
   const item = (label: string, run: () => void, primary = false) => (
     <button
@@ -213,7 +224,10 @@ function SetUp({
     ) : (
       <p className="hint">
         Plays songs without the singer. Setting it up downloads a {KARAOKE_MODEL_MB} MB vocal
-        remover, once. It runs on this computer's graphics card.
+        remover, once.{" "}
+        {engine === "processor"
+          ? "There's no graphics card to use here, so it runs on the processor, which is slower."
+          : "It runs on this computer's graphics card."}
       </p>
     );
     actions = (

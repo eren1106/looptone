@@ -28,10 +28,6 @@ jobs:
           distribution: temurin
           java-version: 17
       - uses: gradle/actions/setup-gradle@v4
-      - uses: actions/cache@v4
-        with:
-          path: apps/native/plugin/android/prebuilt/nodejs-mobile.zip
-          key: nodejs-mobile-v22.24.0-android
       - run: bun install --frozen-lockfile
       # The runner comes with the Android SDK and several NDKs.
       - name: Use the newest NDK

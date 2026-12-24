@@ -7,10 +7,6 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
-// What scripts/tauri.ts builds or downloads before Gradle runs: the server's Node build and the UI
-// build (assets/), and nodejs-mobile (libnode/).
-val prebuilt = file("prebuilt")
-
 android {
     namespace = "app.looptone"
     compileSdk = 36
@@ -19,38 +15,11 @@ android {
         minSdk = 24
         // Keeps the classes Tauri and Android find by name (proguard-rules.pro).
         consumerProguardFiles("proguard-rules.pro")
-        // Build for the CPU types the app is being built for (Tauri passes abiList), among those
-        // nodejs-mobile ships.
-        val nodeAbis = prebuilt.resolve("libnode/bin").list()?.toList().orEmpty()
-        val appAbis = (findProperty("abiList") as? String)?.split(',') ?: nodeAbis
-        ndk { abiFilters += appAbis.filter { it in nodeAbis } }
-        externalNativeBuild {
-            cmake {
-                arguments += "-DLIBNODE_DIR=${prebuilt.resolve("libnode").absolutePath}"
-                arguments += "-DANDROID_STL=c++_shared"
-            }
-        }
     }
 
-    // ServerPlugin, NodeService, PlaybackService and MediaBridge are in src/main/java.
-    // The server and the UI, which NodeService unpacks on first launch.
-    sourceSets["main"].assets.srcDir(prebuilt.resolve("assets"))
-    // nodejs-mobile's libnode.so, one folder per ABI.
-    sourceSets["main"].jniLibs.srcDir(prebuilt.resolve("libnode/bin"))
-
-    // liblooptone_node.so, which starts Node.
-    externalNativeBuild {
-        cmake { path = file("src/main/cpp/CMakeLists.txt") }
-    }
-
-    // Gradle wants the NDK's version as well as its folder, and the two must agree.
-    val ndkHome: String? = System.getenv("NDK_HOME")
-    if (ndkHome != null) {
-        ndkPath = ndkHome
-        val revision = file("$ndkHome/source.properties").readLines()
-            .firstOrNull { it.startsWith("Pkg.Revision") }?.substringAfter("=")?.trim()
-        if (revision != null) ndkVersion = revision
-    }
+    // The UI build, which scripts/tauri.ts puts here before Gradle runs and ServerPlugin unpacks on
+    // the phone.
+    sourceSets["main"].assets.srcDir("prebuilt/assets")
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_1_8

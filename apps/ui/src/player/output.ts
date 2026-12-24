@@ -1,6 +1,15 @@
 import { type Track, videoIdOf } from "@looptone/core";
 import { karaokeUrl, streamUrl } from "../api";
-import { getKaraoke, instrumentalReady, subscribeKaraoke } from "./karaokeStore";
+import type { Live } from "../karaoke/live";
+import type { FromPage } from "../karaoke/player.worklet";
+import playerUrl from "../karaoke/player.worklet?worker&url";
+import {
+  followSpot,
+  getKaraoke,
+  liveKaraoke,
+  playsInstrumental,
+  subscribeKaraoke,
+} from "./karaokeStore";
 import { BANDS, normalizationGain, SLEEP_FADE_S, type Sleep, transition } from "./sound";
 import { getSleep, getSound, setSleep, subscribe } from "./soundStore";
 
@@ -50,15 +59,37 @@ type Deck = {
   swapping: "playing" | "paused" | null;
 };
 
-/** The URL a song plays from: its instrumental while karaoke is on for it and it is made. */
-const srcOf = (track: Track): string =>
-  getKaraoke().on === track.id && instrumentalReady(track.id)
-    ? karaokeUrl(track.id)
-    : streamUrl(track.id);
+/**
+ * The URL a song plays from: its instrumental while karaoke is on for it and it is made. `now` is
+ * what plays already: an instrumental plays on until its song can play live, with some singer.
+ */
+const srcOf = (track: Track, now = ""): string => {
+  const instrumental = karaokeUrl(track.id);
+  const holds = now === instrumental && liveKaraoke(track.id) !== null;
+  return playsInstrumental(track.id) || holds ? instrumental : streamUrl(track.id);
+};
 
-/** deck → normalization → crossfade → equalizer → sleep fade → volume → speakers. */
+/**
+ * Karaoke's own player (player.worklet.ts), which plays a deck's song from memory with its singer
+ * turned down. The deck plays on, unheard, so that the song's time, its end and what follows work
+ * as ever, and the player keeps to the deck's time.
+ */
+type Karaoke = {
+  readonly live: Live;
+  readonly deck: Deck;
+  readonly node: AudioWorkletNode;
+  /** The player is heard instead of the deck. */
+  heard: boolean;
+};
+
+/** Changing between a deck and karaoke's player: too short to hear, long enough not to click. */
+const SWITCH_S = 0.01;
+
+/** deck, or karaoke's player → normalization → crossfade → equalizer → sleep fade → volume → speakers. */
 type Graph = {
   readonly ctx: AudioContext;
+  /** Silences a deck while karaoke's player plays its song. */
+  readonly own: readonly [GainNode, GainNode];
   readonly level: readonly [GainNode, GainNode];
   readonly fade: readonly [GainNode, GainNode];
   readonly eq: readonly BiquadFilterNode[];
@@ -120,6 +151,9 @@ export class Output extends EventTarget {
   private sleep: Sleep = { kind: "off" };
   private sleepTimers: number[] = [];
   private sleepFading = false;
+  private karaoke: Karaoke | null = null;
+  /** Loads karaoke's player into the audio engine, once. */
+  private playerCode: Promise<void> | null = null;
 
   constructor(volume: number) {
     super();
@@ -133,6 +167,7 @@ export class Output extends EventTarget {
     for (const d of this.decks)
       for (const type of FORWARD)
         d.el.addEventListener(type, () => {
+          if (d === this.karaoke?.deck) this.followDeck();
           if (this.duringSwap(d, type)) return;
           if (d === this.active) this.onEvent(type);
         });
@@ -253,6 +288,11 @@ export class Output extends EventTarget {
     update();
     const unsubscribe = subscribe(update);
     const unsubscribeKaraoke = subscribeKaraoke(() => this.applyKaraoke());
+    followSpot(() => ({
+      seconds: this.currentTime,
+      playing: !this.paused,
+      duration: Number.isFinite(this.duration) ? this.duration : 0,
+    }));
     return () => {
       unsubscribe();
       unsubscribeKaraoke();
@@ -279,17 +319,20 @@ export class Output extends EventTarget {
       from.connect(to);
       return to;
     });
+    const own = [gain(), gain()] as const;
     const level = [gain(), gain()] as const;
     const fade = [gain(), gain()] as const;
     this.decks.forEach((d, i) => {
       ctx
         .createMediaElementSource(d.el)
+        .connect(own[i] as GainNode)
         .connect(level[i] as GainNode)
         .connect(fade[i] as GainNode)
         .connect(eq[0] as BiquadFilterNode);
     });
-    this.graph = { ctx, level, fade, eq, sleep, master };
+    this.graph = { ctx, own, level, fade, eq, sleep, master };
     this.applySettings();
+    this.applyKaraoke();
     return this.graph;
   }
 
@@ -305,13 +348,15 @@ export class Output extends EventTarget {
   }
 
   /**
-   * Karaoke was turned on or off, or a song's instrumental was made: each deck changes to what its
-   * song should play from, at the same second, and keeps playing if it was.
+   * Karaoke was turned on or off, or more of its song was made: each deck changes to what its song
+   * should play from, at the same second, and keeps playing if it was.
    */
   private applyKaraoke(): void {
+    this.playLive();
     for (const deck of this.decks) {
-      if (!deck.track) continue;
-      const src = srcOf(deck.track);
+      // A song fading out ends as it is.
+      if (!deck.track || deck === this.fading?.deck) continue;
+      const src = srcOf(deck.track, deck.src);
       if (src === deck.src) continue;
       const at = deck.el.currentTime;
       deck.swapping = deck.el.paused ? "paused" : "playing";
@@ -320,6 +365,98 @@ export class Output extends EventTarget {
       deck.el.currentTime = at;
       if (deck.swapping === "playing") deck.el.play().catch(() => {});
     }
+  }
+
+  /** Give the song whose singer is taken out live to karaoke's player, or take it back. */
+  private playLive(): void {
+    const g = this.graph;
+    const { track } = this.active;
+    const live = track && liveKaraoke(track.id);
+    const { karaoke } = this;
+    if (karaoke && karaoke.live !== live) {
+      // The last song's player fades out with it.
+      if (karaoke.deck === this.fading?.deck) return;
+      this.endLive();
+    }
+    if (!g || !live) return;
+    if (this.karaoke && this.karaoke.deck !== this.active) this.moveLive(this.karaoke);
+    if (!this.karaoke) {
+      this.playerCode ??= g.ctx.audioWorklet.addModule(playerUrl);
+      this.playerCode.then(
+        () => {
+          // The song may be another one by now, or have its player already.
+          if (this.karaoke || this.active.track !== track || liveKaraoke(track.id) !== live) return;
+          const node = new AudioWorkletNode(g.ctx, "karaoke", {
+            numberOfInputs: 0,
+            outputChannelCount: [2],
+          });
+          node.connect(g.level[this.now] as GainNode);
+          this.karaoke = { live, deck: this.active, node, heard: false };
+          this.tellPlayer({ type: "sound", port: live.player }, [live.player]);
+          this.followDeck();
+        },
+        () => {
+          this.playerCode = null;
+        },
+      );
+      return;
+    }
+    this.followDeck();
+  }
+
+  /** The same song started over in the other deck: its player goes along. */
+  private moveLive({ live, deck, node, heard }: Karaoke): void {
+    node.disconnect();
+    node.connect(this.graph?.level[this.now] as GainNode);
+    this.karaoke = { live, deck: this.active, node, heard };
+    this.silence(this.active, heard);
+    if (deck !== this.fading?.deck) this.silence(deck, false);
+  }
+
+  private tellPlayer(message: FromPage, moved: Transferable[] = []): void {
+    this.karaoke?.node.port.postMessage(message, moved);
+  }
+
+  /** Keep karaoke's player at its deck's spot, and let it be heard once it can take over. */
+  private followDeck(): void {
+    const { karaoke, graph: g } = this;
+    if (!karaoke || !g) return;
+    const { live, deck } = karaoke;
+    const { el } = deck;
+    const on = getKaraoke().on === live.track.id;
+    const seconds = el.currentTime;
+    const stopped = el.paused || el.seeking || el.readyState < HTMLMediaElement.HAVE_FUTURE_DATA;
+    live.follow({ seconds, playing: !stopped });
+    // From then on it plays the song by itself, with its singer wherever they are not taken out yet.
+    const heard = live.has(seconds) && (karaoke.heard || (on && live.covers(seconds)));
+    // Karaoke goes off with the next song, but not for the end of this one.
+    if (deck !== this.fading?.deck)
+      this.tellPlayer({ type: "singer", level: on ? getKaraoke().singer : 1 });
+    if (stopped || !heard) this.tellPlayer({ type: "pause" });
+    else this.tellPlayer({ type: "play", at: seconds, time: g.ctx.currentTime });
+    if (heard === karaoke.heard) return;
+    karaoke.heard = heard;
+    this.silence(deck, heard);
+  }
+
+  /** Silence a deck because karaoke's player plays its song, or let it be heard again. */
+  private silence(deck: Deck, silent: boolean): void {
+    const g = this.graph;
+    const own = g?.own[this.decks.indexOf(deck)];
+    if (g && own) glide(own.gain, silent ? 0 : 1, g.ctx, SWITCH_S / 3);
+  }
+
+  private endLive(): void {
+    const { karaoke } = this;
+    if (!karaoke) return;
+    this.tellPlayer({ type: "pause" });
+    this.karaoke = null;
+    this.silence(karaoke.deck, false);
+    // Its last samples fade out first.
+    window.setTimeout(() => {
+      karaoke.node.port.postMessage({ type: "close" } satisfies FromPage);
+      karaoke.node.disconnect();
+    }, 200);
   }
 
   /**
@@ -364,6 +501,7 @@ export class Output extends EventTarget {
   }
 
   private setTrack(deck: Deck, track: Track): void {
+    if (this.karaoke?.deck === deck) this.endLive();
     deck.track = track;
     deck.loudnessDb = null;
     deck.swapping = null;
@@ -453,6 +591,7 @@ export class Output extends EventTarget {
         };
       } else fadeIn.gain.value = 1;
     }
+    this.playLive();
     // With no crossfade the last song plays out its final few ms and stops on its own.
     to.el.play().catch(() => {});
     this.announce();
@@ -465,6 +604,8 @@ export class Output extends EventTarget {
     this.fading = null;
     window.clearTimeout(f.timer);
     f.deck.el.pause();
+    if (this.karaoke?.deck !== f.deck) this.silence(f.deck, false);
+    this.playLive();
     const g = this.graph;
     if (!g) return;
     const at = g.ctx.currentTime;

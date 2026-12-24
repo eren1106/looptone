@@ -88,10 +88,7 @@ const FORMATS: Record<StreamKind, string> = {
   video: "bestvideo[height<=720][ext=mp4]/bestvideo[height<=720]",
 };
 
-/**
- * yt-dlp: about 2–4 s per URL. The youtubei.js iOS client is faster, but its URLs serve only the
- * first ~1.1 MB of a song without a PO token, so it cannot play a whole song.
- */
+/** yt-dlp: about 2–5 s per URL. The backup for when YouTube gives no direct link (direct.ts). */
 export const ytDlp: Resolver = async (videoId, kind) => {
   const { out, err, code } = await runYtDlp([
     "--no-playlist",

@@ -1,26 +1,31 @@
-//! Android: the server runs on Node, in a process of the app's own. The Kotlin side (android/,
-//! ServerPlugin and NodeService) unpacks the server and yt-dlp, starts Node with the server, and
-//! answers with the secret key the server was started with (apps/server/src/token.ts).
+//! What the server needs to know about the phone it runs on. The Kotlin side (android/, ServerPlugin
+//! and YtDlp) unpacks the UI and yt-dlp, and says where they are.
 
-use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
+use std::path::PathBuf;
+
+use looptone_server::{new_token, Config, Error, Program};
+use serde::Deserialize;
 use tauri::plugin::{Builder, PluginHandle, TauriPlugin};
-use tauri::{AppHandle, Manager, Wry};
+use tauri::{async_runtime, AppHandle, Manager, Wry};
 
 /// The Kotlin plugin, as registered in `plugin`.
 struct ServerPlugin(PluginHandle<Wry>);
 
-#[derive(Serialize)]
-struct StartArgs {
-    port: u16,
+/// ServerPlugin.kt, folders.
+#[derive(Deserialize)]
+struct Folders {
+    data: PathBuf,
+    ui: PathBuf,
 }
 
-/// What the Kotlin side answers once Node is starting.
+/// YtDlp.kt, prepare.
 #[derive(Deserialize)]
-pub struct Started {
-    /// The key every request to the server must carry.
-    pub token: String,
-    /// Where Node writes what it prints, for the error page.
-    pub log: String,
+#[serde(rename_all = "camelCase")]
+struct YtDlp {
+    path: String,
+    first_args: Vec<String>,
+    env: HashMap<String, String>,
 }
 
 pub fn plugin() -> TauriPlugin<Wry> {
@@ -33,38 +38,34 @@ pub fn plugin() -> TauriPlugin<Wry> {
         .build()
 }
 
-/// Start the server on `port`. Node starts once per process; a second call answers with the first
-/// start's key. The error is a message for the user.
-pub fn start(app: &AppHandle, port: u16) -> Result<Started, String> {
-    app.state::<ServerPlugin>()
-        .0
-        .run_mobile_plugin("startServer", StartArgs { port })
-        .map_err(|e| format!("Looptone can't start its server: {e}"))
-}
-
-#[derive(Deserialize)]
-struct Stopped {
-    stopped: bool,
-}
-
-/// Why the server stopped, once its process has ended.
-pub fn stopped(app: &AppHandle) -> Option<String> {
-    let answer: Stopped = app
-        .state::<ServerPlugin>()
-        .0
-        .run_mobile_plugin("serverStopped", ())
-        .ok()?;
-    answer.stopped.then(|| "its process ended".to_string())
-}
-
-/// The last lines of the server's log, for the error page.
-pub fn log_tail(path: &str) -> String {
-    let text = std::fs::read_to_string(path).unwrap_or_default();
-    let lines: Vec<&str> = text.lines().collect();
-    let tail = lines[lines.len().saturating_sub(20)..].join("\n");
-    if tail.is_empty() {
-        "The server printed nothing.".into()
-    } else {
-        format!("What it printed last:\n{tail}")
-    }
+/// The server's settings on this phone. The error is a message for the user.
+pub fn config(app: &AppHandle) -> Result<Config, String> {
+    let kotlin = app.state::<ServerPlugin>().0.clone();
+    let folders: Folders = kotlin
+        .run_mobile_plugin("folders", ())
+        .map_err(|e| format!("Looptone can't unpack its files: {e}"))?;
+    // Unpacking and updating yt-dlp takes seconds, and most songs play without it.
+    let yt_dlp = async_runtime::spawn(async move {
+        let found: YtDlp = kotlin
+            .run_mobile_plugin_async("ytDlp", ())
+            .await
+            .map_err(|e| Error::failed(format!("yt-dlp can't be unpacked: {e}")))?;
+        Ok(Program {
+            path: found.path.into(),
+            first_args: found.first_args,
+            env: found
+                .env
+                .into_iter()
+                .map(|(name, value)| (name, value.into()))
+                .collect(),
+        })
+    });
+    Ok(Config {
+        data_dir: folders.data,
+        ui_dir: folders.ui,
+        // Any app on the phone can connect to 127.0.0.1.
+        token: Some(new_token()),
+        yt_dlp: Box::pin(async { yt_dlp.await? }),
+        version: app.package_info().version.to_string(),
+    })
 }

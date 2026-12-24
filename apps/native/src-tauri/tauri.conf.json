@@ -29,7 +29,11 @@
     "macOS": {
       "signingIdentity": "-"
     },
-    "externalBin": ["binaries/looptone-server"],
+    "windows": {
+      "nsis": {
+        "installerHooks": "installer.nsh"
+      }
+    },
     "resources": {
       "../../ui/dist/": "ui/"
     },

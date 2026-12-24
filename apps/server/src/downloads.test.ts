@@ -1,8 +1,9 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Download, LocalId, Track, VideoId } from "@looptone/core";
 import { openDatabase } from "./db";
+import type { SaveSong } from "./direct";
 import { createDownloads, MAX_ACTIVE } from "./downloads";
 import { createLibrary } from "./library";
 import { libraryRoutes } from "./libraryRoutes";
@@ -167,6 +168,65 @@ describe("downloads", () => {
     expect(again.downloads.list()).toEqual([]);
     expect(savedFiles(again.dir)).toEqual([]);
     again.close();
+  });
+
+  /** A library whose direct links are the test's own, with the fake yt-dlp behind them. */
+  function withDirect(saveDirect: SaveSong) {
+    const db = openDatabase(":memory:");
+    const { ytDlp, runs } = fakeYtDlp();
+    const dir = tempDir();
+    const library = createLibrary(db);
+    return { dir, runs, downloads: createDownloads({ db, library, dir, saveDirect, ytDlp }) };
+  }
+
+  test("a song saves from its direct link, and yt-dlp never runs", async () => {
+    const { downloads, dir, runs } = withDirect(async (id, into, { onPercent }) => {
+      onPercent(60);
+      await Bun.sleep(20);
+      writeFileSync(join(into, `${id}.m4a`), "direct");
+      return `${id}.m4a`;
+    });
+    downloads.request([song(1)]);
+    const status = () => downloads.list()[0]?.status;
+    await until(() => Bun.deepEquals(status(), { state: "downloading", percent: 60 }));
+    await until(() => status()?.state === "done");
+    expect(downloads.file(song(1).id)).toBe(join(dir, "video_00001.m4a"));
+    expect(readFileSync(join(dir, "video_00001.m4a"), "utf8")).toBe("direct");
+    expect(runs).toEqual([]);
+  });
+
+  test("when the direct link fails partway, yt-dlp saves the song from the start", async () => {
+    const { downloads, dir, runs } = withDirect(async (id, into, { onPercent }) => {
+      writeFileSync(join(into, `${id}.part`), "half");
+      onPercent(50);
+      throw new Error("YouTube answered 403");
+    });
+    downloads.request([song(1)]);
+    await until(() => runs.length === 1);
+    expect(downloads.list()[0]?.status).toEqual({ state: "downloading", percent: 0 });
+    runs[0]?.finish("whole");
+    await until(() => downloads.list()[0]?.status.state === "done");
+    expect(readFileSync(join(dir, "video_00001.webm"), "utf8")).toBe("whole");
+  });
+
+  test("a removed song stops its direct download, and yt-dlp doesn't start", async () => {
+    let stopped = false;
+    const { downloads, dir, runs } = withDirect(
+      (_, __, { signal }) =>
+        new Promise((___, reject) => {
+          signal.addEventListener("abort", () => {
+            stopped = true;
+            reject(signal.reason);
+          });
+        }),
+    );
+    downloads.request([song(1)]);
+    downloads.remove(song(1).id);
+    await until(() => stopped);
+    await Bun.sleep(20);
+    expect(runs).toEqual([]);
+    expect(downloads.list()).toEqual([]);
+    expect(savedFiles(dir)).toEqual([]);
   });
 
   test("removing stops a running download or deletes the saved file", async () => {

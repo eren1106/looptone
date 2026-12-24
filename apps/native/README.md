@@ -1,11 +1,17 @@
 # Looptone apps
 
-One Tauri 2 project builds the Windows, Mac and Android apps. On desktop the app runs the server
-(`looptone-server.exe`, compiled with `bun build --compile`) on
-`127.0.0.1:4517`, waits until it answers, then loads the UI from it. The page
-and `/stream` share one origin, so Web Audio works (Phase 0, spike 2). Quitting
-the app stops the server. On Windows a job object also stops it, and any
-yt-dlp it started, if the app crashes.
+One Tauri 2 project builds the Windows, Mac and Android apps. The server is a part of the app:
+`server/`, a Rust library that the app runs in its own process on `127.0.0.1:4517`, then loads the
+UI from. The page and `/stream` share one origin, so Web Audio works (Phase 0, spike 2). Quitting
+the app stops the server. On Windows a job object also stops any yt-dlp it started, even if the app
+crashes.
+
+`server/` has the same API and the same library file as `apps/server`, the Bun server for the
+browser. It also runs on its own, with the same environment variables:
+
+```sh
+LOOPTONE_PORT=4518 LOOPTONE_DATA_DIR=<temp folder> cargo run --release   # in server/
+```
 
 ## Run and build
 
@@ -16,12 +22,12 @@ bun desktop:dev     # debug build, then opens the app
 bun desktop:build   # release build and the NSIS installer
 ```
 
-Both compile the server, build the UI, then run the Tauri CLI. Extra
+Both build the UI, then run the Tauri CLI. Extra
 arguments go to the CLI, for example `bun desktop:build --no-bundle` or
 `bun desktop:build --debug`.
 
 - The app: `src-tauri/target/release/looptone.exe` (`debug/` for dev builds),
-  with `looptone-server.exe` and the `ui/` folder next to it.
+  with the `ui/` folder next to it.
 - The installer: `src-tauri/target/release/bundle/nsis/`. The first bundled
   build downloads NSIS into Tauri's cache.
 
@@ -62,9 +68,8 @@ src-tauri/binaries/deno-x86_64-pc-windows-msvc.exe     # deno.exe from github.co
 ```
 
 Then build again. The build script adds each one it finds to
-`bundle.externalBin`, and the app passes the bundled yt-dlp to the server as
-`LOOPTONE_YTDLP`, with the app's folder first on the PATH so yt-dlp finds
-deno. The folder is ignored by git.
+`bundle.externalBin`, and the app's server runs the bundled yt-dlp, with the
+app's folder first on its PATH so yt-dlp finds deno. The folder is ignored by git.
 
 ## Android
 
@@ -74,8 +79,9 @@ build). It needs the Android SDK, the NDK (`NDK_HOME`) and a JDK. The APK is
 `src-tauri/gen/android/app/build/outputs/apk/universal/`, under `release` or `debug`.
 
 - `plugin/`: the Android half of the app, as a Tauri plugin, which Tauri adds to the build by
-  itself. Its Kotlin (`plugin/android`) starts the server on Node (nodejs-mobile) in a process of
-  its own, runs yt-dlp through youtubedl-android, and keeps playing with the screen off.
+  itself. Its Kotlin (`plugin/android`) unpacks the UI, unpacks and updates yt-dlp
+  (youtubedl-android) while the server already runs, and keeps playing with the screen off.
+- The log of the server and of yt-dlp's updates: `adb logcat -s RustStdoutStderr System.err`.
 - `src-tauri/gen/android`: Tauri's Android project. The build script makes it on each machine,
   since it holds that machine's paths, so it is not in git.
 - Icon: `src-tauri/icons/android`, made from `src-tauri/icons/android-source` with

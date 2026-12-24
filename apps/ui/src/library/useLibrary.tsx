@@ -36,6 +36,7 @@ import {
 } from "../api";
 import type { Notify } from "../player/usePlayer";
 import { createLikes } from "./likes";
+import { createMoves } from "./moves";
 import {
   initialLibrary,
   type LibraryState,
@@ -62,6 +63,8 @@ export type Library = {
   reload: () => void;
   isLiked: (id: TrackId) => boolean;
   toggleLike: (track: Track) => void;
+  /** Move a song in Liked songs. `tracks` is the list as the user sees it. */
+  moveLiked: (tracks: readonly Track[], from: number, to: number) => void;
   /** The playlists a song is in, in sidebar order. */
   playlistsWith: (id: TrackId) => readonly PlaylistSummary[];
   loadPlaylist: (id: PlaylistId) => Promise<PlaylistLoad>;
@@ -112,9 +115,16 @@ function useLibraryStore(notify: Notify): Library {
   /** The state as of the last render, for edits that need what was there before them. */
   const latest = useRef(state);
   latest.current = state;
+  const reloadLikes = useCallback(() => {
+    writes.readAll(getLikes).then(
+      (likes) => dispatch({ type: "likes", likes }),
+      () => {},
+    );
+  }, [writes]);
   const [writeLike] = useState(() =>
     createLikes({
       writes,
+      reload: reloadLikes,
       shown: (id) => latest.current.likes.find((l) => l.track.id === id) ?? null,
       show: (trackId, saved) =>
         dispatch(saved ? { type: "like", saved } : { type: "unlike", trackId }),
@@ -179,6 +189,18 @@ function useLibraryStore(notify: Notify): Library {
       }
     },
     [like, unlike, notify],
+  );
+
+  const moveLiked = useMemo(
+    () =>
+      createMoves({
+        list: "liked",
+        writes,
+        notify,
+        show: (trackId, above) => dispatch({ type: "moveLike", trackId, above }),
+        reload: reloadLikes,
+      }),
+    [writes, notify, reloadLikes],
   );
 
   /** Show the server's copy of a playlist, or drop it when the server no longer has it. */
@@ -360,6 +382,7 @@ function useLibraryStore(notify: Notify): Library {
       reload,
       isLiked: (id: TrackId) => liked.has(id),
       toggleLike,
+      moveLiked,
       playlistsWith: (id: TrackId) => membership.get(id) ?? [],
       loadPlaylist,
       createPlaylist,
@@ -375,6 +398,7 @@ function useLibraryStore(notify: Notify): Library {
       reload,
       liked,
       toggleLike,
+      moveLiked,
       membership,
       loadPlaylist,
       createPlaylist,

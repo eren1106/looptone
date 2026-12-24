@@ -33,17 +33,36 @@ describe("likes", () => {
     expect(likedIds(s)).toEqual([song(2).id, song(1).id]);
   });
 
+  // Put in this order by hand: the dates say nothing about it.
+  const loaded: LibraryAction = {
+    type: "loaded",
+    likes: [saved(1, 100), saved(3, 300), saved(2, 200)],
+    playlists: [],
+  };
+
   test("an undo that restores the old date puts the song back in its place", () => {
     const s = run(
-      {
-        type: "loaded",
-        likes: [saved(3, 300), saved(2, 200), saved(1, 100)],
-        playlists: [],
-      },
-      { type: "unlike", trackId: song(2).id },
-      { type: "like", saved: saved(2, 200) },
+      loaded,
+      { type: "unlike", trackId: song(3).id },
+      { type: "like", saved: saved(3, 300) },
     );
-    expect(likedIds(s)).toEqual([song(3).id, song(2).id, song(1).id]);
+    expect(likedIds(s)).toEqual([song(1).id, song(3).id, song(2).id]);
+  });
+
+  test("a song liked again later is new, and goes on top", () => {
+    const s = run(
+      loaded,
+      { type: "unlike", trackId: song(3).id },
+      { type: "like", saved: saved(3, 400) },
+    );
+    expect(likedIds(s)).toEqual([song(3).id, song(1).id, song(2).id]);
+  });
+
+  test("a song moves right above another one, or last", () => {
+    const up: LibraryAction = { type: "moveLike", trackId: song(2).id, above: song(1).id };
+    expect(likedIds(run(loaded, up))).toEqual([song(2).id, song(1).id, song(3).id]);
+    const last: LibraryAction = { type: "moveLike", trackId: song(1).id, above: null };
+    expect(likedIds(run(loaded, last))).toEqual([song(3).id, song(2).id, song(1).id]);
   });
 
   test("the server's copy of a like replaces the optimistic one, never doubles it", () => {

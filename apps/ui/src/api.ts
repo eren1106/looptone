@@ -19,6 +19,7 @@ import {
   type LinkProblem,
   type LocalLibrary,
   type Lyrics,
+  type MoveInList,
   type MoveTrack,
   type MusicFolders,
   type NewDownloads,
@@ -31,6 +32,7 @@ import {
   type RadioFrom,
   type SavedTrack,
   type SearchResults,
+  type SongList,
   type Stats,
   type StatsRange,
   type Suggestion,
@@ -153,6 +155,9 @@ export async function getLyrics(id: string): Promise<Lyrics> {
   const res = await fetch(`/api/lyrics/${encodeURIComponent(id)}`).catch(() => null);
   return res?.ok ? ((await res.json()) as Lyrics) : { kind: res ? "none" : "offline" };
 }
+/** Move a song in Liked songs, Downloaded or Local files. */
+export const patchSong = (list: SongList, id: TrackId, move: MoveInList) =>
+  send<void>("PATCH", `/api/lists/${list}/${id}`, move);
 /** "Not for me": the song is no longer suggested. */
 export const putDislike = (track: Track) =>
   send<void>("PUT", `/api/dislikes/${track.id}`, { track });

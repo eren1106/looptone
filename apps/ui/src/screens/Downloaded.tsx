@@ -5,17 +5,18 @@ import { ListMenu, ListPlayButton, ShufflePlayButton } from "../components/ListA
 import { DownloadedCover } from "../components/PlaylistCover";
 import { SongTable } from "../components/SongTable";
 import { formatBytes, formatLength, songCount } from "../format";
+import { LIST_NAME } from "../library/arrange";
 import { useDownloads } from "../library/useDownloads";
 import type { CurrentSong } from "../player/nowPlaying";
 import type { Player } from "../player/usePlayer";
 
-const NAME = "Downloaded";
+const NAME = LIST_NAME.downloaded;
 
 type Props = { player: Player; nowPlaying: CurrentSong | null };
 
-/** Songs saved on this computer, newest first, and the ones still on their way. */
+/** Songs saved on this computer, in the user's order, and the ones still on their way. */
 export function DownloadedScreen({ player, nowPlaying }: Props) {
-  const { list } = useDownloads();
+  const { list, move } = useDownloads();
   const [query, setQuery] = useState("");
   const saved: SavedTrack[] = [];
   const waiting: SavedTrack[] = [];
@@ -26,7 +27,6 @@ export function DownloadedScreen({ player, nowPlaying }: Props) {
       bytes += d.status.bytes;
     } else waiting.push({ track: d.track, addedAt: d.requestedAt });
   }
-  saved.sort((a, b) => b.addedAt - a.addedAt);
   const tracks = saved.map((s) => s.track);
   const length = formatLength(tracks.reduce((sum, t) => sum + t.durationMs, 0));
   const meta = [songCount(tracks.length), length, tracks.length > 0 ? formatBytes(bytes) : ""];
@@ -83,6 +83,7 @@ export function DownloadedScreen({ player, nowPlaying }: Props) {
           rows={saved}
           nowPlaying={nowPlaying}
           onPlay={(start) => player.play(tracks, start, true)}
+          onMove={(from, to) => move(tracks, from, to)}
           query={query}
           noMatch={`No downloaded songs match "${query.trim()}"`}
         />

@@ -12,6 +12,9 @@ import {
 import { deleteDownload, getDownloads, postDownloads } from "../api";
 import type { Notify } from "../player/usePlayer";
 import { anyActive, queueLocally } from "./downloadState";
+import { createMoves } from "./moves";
+import { moveAbove } from "./order";
+import { createWrites } from "./writes";
 
 /**
  * How often the list is asked for while a download waits or runs. Short polling instead of a pushed
@@ -23,13 +26,18 @@ const POLL_MS = 1000;
 const OFFLINE = "Check that the Looptone server is running.";
 
 export type Downloads = {
-  /** Every song the user asked to download, the latest request first. */
+  /** The songs on their way, the latest request on top, then the saved ones in the user's order. */
   list: readonly Download[];
   statusOf: (id: TrackId) => DownloadStatus | null;
-  /** Queue songs. Songs already downloaded or on their way are left alone; failed ones try again. */
-  download: (tracks: readonly Track[]) => void;
+  /**
+   * Queue songs. Songs already downloaded or on their way are left alone; failed ones try again.
+   * `undo` brings removed songs back to their place in the list.
+   */
+  download: (tracks: readonly Track[], undo?: boolean) => void;
   /** Stop downloads, or delete downloaded files. */
   remove: (tracks: readonly Track[]) => void;
+  /** Move a saved song. `tracks` is the saved songs as the user sees them. */
+  move: (tracks: readonly Track[], from: number, to: number) => void;
 };
 
 const DownloadsContext = createContext<Downloads | null>(null);
@@ -59,7 +67,11 @@ export function DownloadsProvider({ notify, children }: { notify: Notify; childr
       setList(answer);
     });
   }, []);
-  const refresh = useCallback(() => ask(getDownloads).catch(() => {}), [ask]);
+  const [writes] = useState(createWrites);
+  const refresh = useCallback(
+    () => ask(() => writes.readAll(getDownloads)).catch(() => {}),
+    [ask, writes],
+  );
 
   useEffect(() => {
     refresh();
@@ -73,12 +85,12 @@ export function DownloadsProvider({ notify, children }: { notify: Notify; childr
   }, [active, refresh]);
 
   const download = useCallback(
-    (tracks: readonly Track[]) => {
+    (tracks: readonly Track[], undo = false) => {
       if (tracks.length === 0) return;
       applied.current = ++sent.current;
       setList(queueLocally(latest.current, tracks, Date.now()));
       if (tracks.length > 1) notify(`Downloading ${quoted(tracks)}`);
-      ask(() => postDownloads({ tracks: [...tracks] })).catch(() => {
+      ask(() => postDownloads({ tracks: [...tracks], undo })).catch(() => {
         notify(`Couldn't download ${quoted(tracks)}. ${OFFLINE}`, "error");
         refresh();
       });
@@ -97,7 +109,7 @@ export function DownloadsProvider({ notify, children }: { notify: Notify; childr
           ? `Removed the download of ${quoted(tracks)}`
           : `Removed ${tracks.length} downloads`,
         "info",
-        { label: "Undo", run: () => download(tracks) },
+        { label: "Undo", run: () => download(tracks, true) },
       );
       Promise.all(tracks.map((t) => deleteDownload(t.id))).then(refresh, () => {
         notify(`Couldn't remove the download of ${quoted(tracks)}. ${OFFLINE}`, "error");
@@ -107,10 +119,25 @@ export function DownloadsProvider({ notify, children }: { notify: Notify; childr
     [refresh, notify, download],
   );
 
+  const move = useMemo(
+    () =>
+      createMoves({
+        list: "downloaded",
+        writes,
+        notify,
+        show: (id, above) => {
+          applied.current = ++sent.current;
+          setList((shown) => moveAbove(shown, id, above));
+        },
+        reload: refresh,
+      }),
+    [writes, notify, refresh],
+  );
+
   const byId = useMemo(() => new Map(list.map((d) => [d.track.id, d.status])), [list]);
   const value = useMemo(
-    () => ({ list, statusOf: (id: TrackId) => byId.get(id) ?? null, download, remove }),
-    [list, byId, download, remove],
+    () => ({ list, statusOf: (id: TrackId) => byId.get(id) ?? null, download, remove, move }),
+    [list, byId, download, remove, move],
   );
   return <DownloadsContext.Provider value={value}>{children}</DownloadsContext.Provider>;
 }

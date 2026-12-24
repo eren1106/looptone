@@ -220,7 +220,7 @@ export function App() {
       case "downloaded":
         return <DownloadedScreen player={player} nowPlaying={nowPlaying} />;
       case "local":
-        return <LocalFilesScreen player={player} nowPlaying={nowPlaying} />;
+        return <LocalFilesScreen player={player} nowPlaying={nowPlaying} notify={notify} />;
       case "playlist":
         return (
           <PlaylistScreen

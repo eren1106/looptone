@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import type { SavedTrack, Track, TrackId } from "@looptone/core";
 import * as fc from "fast-check";
 import { createLikes } from "./likes";
+import { createMoves } from "./moves";
 import { initialLibrary, type LibraryAction, type LibraryState, libraryReducer } from "./state";
 import { createWrites } from "./writes";
 
@@ -20,20 +21,30 @@ const settle = () => new Promise<void>((resolve) => setImmediate(resolve));
 /**
  * The screen's library against a server the test runs by hand. Each request waits twice: until the
  * server handles it, and until its answer arrives, so answers can come late and out of order.
+ * The server keeps its songs with the screen's own code: apps/server's likedOrder.test.ts shows
+ * that both make the same edits.
  */
 function setup(likedAtFirst: readonly number[]) {
-  const server = new Map<TrackId, SavedTrack>(
-    likedAtFirst.map((n) => [song(n).id, { track: song(n), addedAt: n }]),
-  );
+  let server = libraryReducer(initialLibrary, {
+    type: "likes",
+    likes: likedAtFirst.map((n) => ({ track: song(n), addedAt: n })),
+  });
+  /** The server went away for good: from then on it can't be read either. */
+  let gone = false;
+  let clock = 100;
   const requests: { handle?: (ok: boolean) => void; answer?: () => void }[] = [];
-  function request<T>(work: () => T, canFail = true): Promise<T> {
+  function request<T>(work: () => T, kind: "load" | "read" | "write" = "write"): Promise<T> {
     return new Promise((resolve, reject) => {
       const r: (typeof requests)[number] = {
         handle: (ok) => {
           delete r.handle;
-          if (ok || !canFail) {
-            const value = work();
-            r.answer = () => resolve(value);
+          if (kind === "load" || (kind === "read" ? !gone : ok)) {
+            try {
+              const value = work();
+              r.answer = () => resolve(value);
+            } catch (e) {
+              r.answer = () => reject(e);
+            }
           } else r.answer = () => reject(new Error("offline"));
         },
       };
@@ -46,36 +57,68 @@ function setup(likedAtFirst: readonly number[]) {
     state = libraryReducer(state, a);
   };
   const writes = createWrites();
-  const shown = (id: TrackId) => state.likes.find((l) => l.track.id === id) ?? null;
+  const find = (s: LibraryState, id: TrackId) => s.likes.find((l) => l.track.id === id) ?? null;
+  const shown = (id: TrackId) => find(state, id);
+  const read = (kind: "load" | "read") => writes.readAll(() => request(() => server.likes, kind));
+  const reload = () =>
+    void read("read").then(
+      (likes) => dispatch({ type: "likes", likes }),
+      () => {},
+    );
   const write = createLikes({
     writes,
     shown,
     show: (trackId, saved) =>
       dispatch(saved ? { type: "like", saved } : { type: "unlike", trackId }),
+    reload,
   });
+  const messages: string[] = [];
+  const move = createMoves({
+    list: "liked",
+    writes,
+    notify: (text) => messages.push(text),
+    show: (trackId, above) => dispatch({ type: "moveLike", trackId, above }),
+    reload,
+    send: (_, trackId, { above }) =>
+      request(() => {
+        if (!find(server, trackId) || (above && !find(server, above))) throw new Error("changed");
+        server = libraryReducer(server, { type: "moveLike", trackId, above });
+      }),
+  });
+  const like = (saved: SavedTrack) =>
+    write(saved.track.id, saved, () =>
+      request(() => {
+        // Liking again keeps the first date.
+        if (!find(server, saved.track.id)) server = libraryReducer(server, { type: "like", saved });
+        return find(server, saved.track.id) as SavedTrack;
+      }),
+    );
 
   return {
-    load: () =>
-      writes
-        .readAll(() => request(() => [...server.values()], false))
-        .then((likes) => dispatch({ type: "loaded", likes, playlists: [] })),
+    load: () => read("load").then((likes) => dispatch({ type: "loaded", likes, playlists: [] })),
     /** Press the heart: like the song, or take the like back. */
     press(n: number) {
       const { id } = song(n);
       if (shown(id))
         return write(id, null, () =>
           request(() => {
-            server.delete(id);
+            server = libraryReducer(server, { type: "unlike", trackId: id });
             return null;
           }),
         );
-      const saved = { track: song(n), addedAt: 100 + n };
-      return write(id, saved, () =>
-        request(() => {
-          // Liking again keeps the first date.
-          if (!server.has(id)) server.set(id, saved);
-          return server.get(id) as SavedTrack;
-        }),
+      return like({ track: song(n), addedAt: ++clock });
+    },
+    /** Press Undo on the message about the song taken out, if there is one. */
+    async undo(n: number) {
+      const old = state.likePlaces.find((l) => l.removed && l.track.id === song(n).id);
+      if (old) await like({ track: old.track, addedAt: old.addedAt });
+    },
+    move: (from: number, to: number) => {
+      const count = state.likes.length;
+      return move(
+        state.likes.map((l) => l.track),
+        from % count,
+        to % count,
       );
     },
     handle: (at: number, ok: boolean) => {
@@ -91,6 +134,7 @@ function setup(likedAtFirst: readonly number[]) {
     },
     /** Let the server handle and answer every request, those that follow from an answer included. */
     async finish(ok: boolean): Promise<void> {
+      gone = !ok;
       await settle();
       while (requests.length > 0) {
         this.handle(0, ok);
@@ -98,8 +142,9 @@ function setup(likedAtFirst: readonly number[]) {
         await settle();
       }
     },
-    screen: () => state.likes.map((l) => l.track.id).sort(),
-    stored: () => [...server.keys()].sort(),
+    messages,
+    screen: () => state.likes.map((l) => l.track.id),
+    stored: () => server.likes.map((l) => l.track.id),
   };
 }
 
@@ -129,11 +174,33 @@ test("a like made while the library loads stays on screen", async () => {
   expect(app.screen()).toEqual([song(1).id]);
 });
 
-test("whatever is pressed, late or refused, the hearts end up as the server has them", async () => {
+test("a move above a song just liked waits for the like", async () => {
+  const app = setup([1, 2]);
+  await Promise.all([app.load(), app.finish(true)]);
+  const both = [app.press(3), app.move(2, 0)];
+  await settle();
+  // The latest request goes first, if both were sent.
+  app.handle(1, true);
+  await app.finish(true);
+  await Promise.all(both);
+  expect(app.messages).toEqual([]);
+  expect(app.screen()).toEqual([song(2).id, song(3).id, song(1).id]);
+  expect(app.stored()).toEqual(app.screen());
+});
+
+test("whatever is pressed and moved, late or refused, the list ends up as the server has it", async () => {
   const step = fc.oneof(
     {
       weight: 3,
-      arbitrary: fc.record({ do: fc.constant("press"), at: fc.nat(1), ok: fc.boolean() }),
+      arbitrary: fc.record({ do: fc.constant("press"), at: fc.nat(2), ok: fc.boolean() }),
+    },
+    {
+      weight: 1,
+      arbitrary: fc.record({ do: fc.constant("undo"), at: fc.nat(2), ok: fc.boolean() }),
+    },
+    {
+      weight: 3,
+      arbitrary: fc.record({ do: fc.constant("move"), at: fc.nat(8), ok: fc.boolean() }),
     },
     {
       weight: 4,
@@ -144,7 +211,7 @@ test("whatever is pressed, late or refused, the hearts end up as the server has 
       arbitrary: fc.record({ do: fc.constant("answer"), at: fc.nat(3), ok: fc.boolean() }),
     },
   );
-  const liked = fc.uniqueArray(fc.nat(1));
+  const liked = fc.uniqueArray(fc.nat(2));
   await fc.assert(
     fc.asyncProperty(
       liked,
@@ -156,6 +223,8 @@ test("whatever is pressed, late or refused, the hearts end up as the server has 
         await settle();
         for (const s of steps) {
           if (s.do === "press") all.push(app.press(s.at));
+          else if (s.do === "undo") all.push(app.undo(s.at));
+          else if (s.do === "move") all.push(app.move(s.at, Math.floor(s.at / 3)));
           else if (s.do === "handle") app.handle(s.at, s.ok);
           else app.answer(s.at);
           await settle();
@@ -163,7 +232,9 @@ test("whatever is pressed, late or refused, the hearts end up as the server has 
         // What is still on its way goes through, or the server never comes back.
         await app.finish(back);
         await Promise.all(all);
-        expect(app.screen()).toEqual(app.stored());
+        // The place of a song is the server's to say. Without it, the hearts are still right.
+        if (back) expect(app.screen()).toEqual(app.stored());
+        else expect(app.screen().sort()).toEqual(app.stored().sort());
       },
     ),
     { numRuns: 1500 },

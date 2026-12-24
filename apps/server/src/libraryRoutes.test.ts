@@ -84,6 +84,41 @@ describe("likes", () => {
   });
 });
 
+describe("moving songs in Liked songs, Downloaded and Local files", () => {
+  test("a liked song moves above the one named, or last", async () => {
+    const { call, json } = setup();
+    for (const n of [1, 2, 3]) await json("PUT", `/api/likes/${song(n).id}`, { track: song(n) });
+    const order = async () =>
+      (await json<SavedTrack[]>("GET", "/api/likes")).map((l) => l.track.title);
+    const [top, middle, bottom] = (await json<SavedTrack[]>("GET", "/api/likes")).map(
+      (l) => l.track,
+    ) as [Track, Track, Track];
+    const move = (track: Track, above: Track | null) =>
+      call("PATCH", `/api/lists/liked/${track.id}`, { above: above?.id ?? null });
+    expect((await move(bottom, top)).status).toBe(204);
+    expect(await order()).toEqual([bottom.title, top.title, middle.title]);
+    expect((await move(bottom, null)).status).toBe(204);
+    expect(await order()).toEqual([top.title, middle.title, bottom.title]);
+  });
+
+  test("a move is refused when it is malformed or names a song outside the list", async () => {
+    const { call, json } = setup();
+    await json("PUT", `/api/likes/${song(1).id}`, { track: song(1) });
+    const path = `/api/lists/liked/${song(1).id}`;
+    expect((await call("PATCH", path, {})).status).toBe(400);
+    expect((await call("PATCH", path, { above: 3 })).status).toBe(400);
+    expect((await call("PATCH", path, { above: "bad" })).status).toBe(400);
+    expect((await call("PATCH", "/api/lists/liked/bad", { above: null })).status).toBe(400);
+    expect((await call("PATCH", `/api/lists/mixes/${song(1).id}`, { above: null })).status).toBe(
+      400,
+    );
+    expect((await call("PATCH", path, { above: song(2).id })).status).toBe(409);
+    expect((await call("PATCH", `/api/lists/local/${song(1).id}`, { above: null })).status).toBe(
+      404,
+    );
+  });
+});
+
 describe("playlists", () => {
   test("creating with no body gives a default name; the list shows counts and covers", async () => {
     const { call, json } = setup();

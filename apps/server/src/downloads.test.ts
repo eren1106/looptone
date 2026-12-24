@@ -248,6 +248,41 @@ describe("downloads", () => {
   });
 });
 
+test("saved songs keep the order the user gave them, below the songs on their way", async () => {
+  const { library, downloads, runs } = memoryLibrary();
+  const order = () => downloads.list().map((d) => Number(d.track.id.slice(6)));
+  const save = async (n: number) => {
+    await until(() => runs.some((r) => r.args.at(-1)?.endsWith(song(n).id)));
+    runs.findLast((r) => r.args.at(-1)?.endsWith(song(n).id))?.finish();
+    await until(() => states(downloads.list())[song(n).id] === "done");
+    // The next song is saved in a later millisecond.
+    await Bun.sleep(2);
+  };
+  for (const n of [1, 2, 3]) {
+    downloads.request([song(n)]);
+    await save(n);
+  }
+  expect(order()).toEqual([3, 2, 1]);
+  library.order.move("downloaded", song(3).id, null);
+  expect(order()).toEqual([2, 1, 3]);
+
+  // A song on its way is not in the list yet: it can't be moved, and comes in on top.
+  downloads.request([song(4)]);
+  expect(library.order.move("downloaded", song(4).id, null)).toBe("not-found");
+  await save(4);
+  expect(order()).toEqual([4, 2, 1, 3]);
+
+  // An undo brings a removed song back to its place. Downloaded again later, it is a new song.
+  downloads.remove(song(1).id);
+  downloads.request([song(1)], true);
+  await save(1);
+  expect(order()).toEqual([4, 2, 1, 3]);
+  downloads.remove(song(1).id);
+  downloads.request([song(1)]);
+  await save(1);
+  expect(order()).toEqual([1, 4, 2, 3]);
+});
+
 describe("the downloads API", () => {
   function api() {
     const { library, downloads, local, runs } = memoryLibrary();

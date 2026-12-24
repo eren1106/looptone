@@ -13,12 +13,14 @@ import {
   type PlayReport,
   removeAt,
   type SavedTrack,
+  type SongList,
   type Track,
   type TrackId,
   type TrackKind,
 } from "@looptone/core";
 import { transaction } from "./db";
 import { createPlayLog } from "./plays";
+import { createSongOrder } from "./songOrder";
 import type { Database } from "./sqlite";
 
 /** The result of a playlist edit. "conflict" means the playlist is not in the state the edit assumed. */
@@ -107,9 +109,6 @@ export function createLibrary(db: Database, now: () => number = Date.now) {
        WHERE ta.position = 0 AND ta.track_id IN (SELECT value FROM json_each($ids))`,
     ),
 
-    likes: db.prepare<{ track_id: TrackId; at: number }, []>(
-      "SELECT track_id, at FROM feedback WHERE kind = 'like' ORDER BY at DESC, track_id",
-    ),
     like: db.prepare(
       `INSERT INTO feedback (track_id, kind, at) VALUES ($trackId, 'like', $at)
        ON CONFLICT (track_id, kind) DO NOTHING`,
@@ -194,6 +193,7 @@ export function createLibrary(db: Database, now: () => number = Date.now) {
   };
 
   const plays = createPlayLog(db);
+  const order = createSongOrder(db);
   /** Each song's lead artist, once asked for. Null for a song that credits none. */
   const leads = new Map<TrackId, Lead | null>();
 
@@ -249,6 +249,15 @@ export function createLibrary(db: Database, now: () => number = Date.now) {
     const found = tracksById(ids);
     return ids.flatMap((id) => found.get(id) ?? []);
   };
+
+  function listSongs(list: SongList): SavedTrack[] {
+    const songs = order.songs(list);
+    const found = tracksById(songs.map((s) => s.trackId));
+    return songs.flatMap((s) => {
+      const track = found.get(s.trackId);
+      return track ? [{ track, addedAt: s.at }] : [];
+    });
+  }
 
   /** The lead artist of each song that credits one. */
   function leadsOf(ids: Iterable<TrackId>): ReadonlyMap<TrackId, Lead | null> {
@@ -388,22 +397,28 @@ export function createLibrary(db: Database, now: () => number = Date.now) {
     /** Every listen, for the Stats page and for suggestions. */
     plays,
 
-    likes(): SavedTrack[] {
-      const rows = q.likes.all();
-      const found = tracksById(rows.map((r) => r.track_id));
-      return rows.flatMap((r) => {
-        const track = found.get(r.track_id);
-        return track ? [{ track, addedAt: r.at }] : [];
-      });
-    },
+    /** The order of Liked songs, Downloaded and Local files. */
+    order,
 
-    /** Like a song. Liking it again keeps the first date. */
-    like(track: Track, likedAt: number = now()): SavedTrack {
+    /** The songs of one of those lists, from top to bottom. */
+    listSongs,
+
+    likes: (): SavedTrack[] => listSongs("liked"),
+
+    /**
+     * Like a song. Liking it again keeps the first date and its place. `likedAt` is an undo: the
+     * song gets back the date and the place it had.
+     */
+    like(track: Track, likedAt?: number): SavedTrack {
       return transaction(db, () => {
         saveTrack(track);
-        q.like.run({ trackId: track.id, at: likedAt });
-        const at = q.likedAt.get({ trackId: track.id })?.at ?? likedAt;
-        return { track: orderedTracks([track.id])[0] as Track, addedAt: at };
+        const at = likedAt ?? now();
+        const isNew = q.like.run({ trackId: track.id, at }).changes > 0;
+        if (isNew && likedAt === undefined) order.forget("liked", track.id);
+        return {
+          track: orderedTracks([track.id])[0] as Track,
+          addedAt: q.likedAt.get({ trackId: track.id })?.at ?? at,
+        };
       });
     },
 
@@ -558,6 +573,7 @@ export function createLibrary(db: Database, now: () => number = Date.now) {
     /** Release the prepared statements. The library is unusable afterwards. */
     close(): void {
       plays.close();
+      order.close();
       for (const statement of Object.values(q)) statement.finalize();
     },
   };

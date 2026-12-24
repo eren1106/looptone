@@ -197,6 +197,18 @@ export type AddTracks = { tracks: Track[]; position?: number; addedAt?: number }
  */
 export type MoveTrack = { to: number; trackId: TrackId };
 
+/**
+ * The lists Looptone keeps by itself. Like a playlist, each can be put in any order by hand. Songs
+ * that come in later go on top, the newest first.
+ */
+export type SongList = "liked" | "downloaded" | "local";
+
+/**
+ * PATCH /api/lists/:list/:id puts that song right above another one, or last when `above` is null.
+ * It names a song and not a position, because songs can come in while the user drags.
+ */
+export type MoveInList = { above: TrackId | null };
+
 /** PUT /api/likes/:id. `likedAt` lets an undo restore a song's place in Liked songs. */
 export type Like = { track: Track; likedAt?: number };
 
@@ -260,14 +272,18 @@ export type DownloadStatus =
   | { state: "done"; bytes: number; savedAt: number }
   | { state: "failed"; reason: string };
 
-/** GET /api/downloads: every song the user asked to download, the latest request first. */
+/**
+ * GET /api/downloads: every song the user asked to download. The ones not saved yet come first, the
+ * latest request on top, then the saved ones in the order of the Downloaded list.
+ */
 export type Download = { track: Track; requestedAt: number; status: DownloadStatus };
 
 /**
  * POST /api/downloads. Songs already downloaded or on their way stay as they are; a failed one tries
- * again. Local files are on this computer already, so they are refused.
+ * again. Local files are on this computer already, so they are refused. `undo` brings back removed
+ * songs: they return to their place in the list instead of the top.
  */
-export type NewDownloads = { tracks: Track[] };
+export type NewDownloads = { tracks: Track[]; undo?: boolean };
 
 // Local files: songs in the user's own music folders, read by the server.
 
@@ -282,7 +298,7 @@ export type LocalScan = {
   unreadable: string[];
 };
 
-/** GET /api/local: the music folders, how scanning goes, and every song found, newest first. */
+/** GET /api/local: the music folders, how scanning goes, and every song found, in the list's order. */
 export type LocalLibrary = {
   folders: string[];
   /** Songs found so far while a scan runs; null when none runs. */

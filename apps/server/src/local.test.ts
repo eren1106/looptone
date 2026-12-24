@@ -210,6 +210,34 @@ describe("scanning music folders", () => {
     await fc.assert(fc.asyncProperty(fc.array(change, { maxLength: 6 }), run), { numRuns: 40 });
   });
 
+  test("songs stay in the order the user gave them, and new files go on top", async () => {
+    const { library, local } = memoryLibrary();
+    const root = tempDir();
+    const file = (n: number) => join(root, `Mock Song ${n}.wav`);
+    const id = (n: number) => localId(file(n));
+    const order = () => local.state().tracks.map((t) => Number(t.track.title.at(-1)));
+    for (const n of [1, 2, 3]) put(file(n), wav(0.1));
+    await local.setFolders([root]);
+    library.order.move("local", id(1), null);
+    library.order.move("local", id(3), id(2));
+    expect(order()).toEqual([3, 2, 1]);
+
+    put(file(4), wav(0.1));
+    // A changed file is the same song.
+    put(file(2), wav(0.2));
+    await local.scan();
+    expect(order()).toEqual([4, 3, 2, 1]);
+
+    // A file that goes away and comes back is a new one.
+    rmSync(file(2));
+    await local.scan();
+    expect(order()).toEqual([4, 3, 1]);
+    library.order.move("local", id(4), null);
+    put(file(2), wav(0.1));
+    await local.scan();
+    expect(order()).toEqual([2, 3, 1, 4]);
+  });
+
   test("a folder that cannot be read keeps its songs; a folder taken out of the list loses them", async () => {
     const { local } = memoryLibrary();
     const first = tempDir();

@@ -70,9 +70,6 @@ export function createLocalFiles({ db, library, now = Date.now }: Options) {
        ON CONFLICT (key) DO UPDATE SET value = excluded.value`,
     ),
     files: db.prepare<FileRow, []>("SELECT * FROM local_files"),
-    listed: db.prepare<{ track_id: LocalId; found_at: number }, []>(
-      "SELECT track_id, found_at FROM local_files ORDER BY found_at DESC, path",
-    ),
     path: db.prepare<{ path: string }, { trackId: string }>(
       "SELECT path FROM local_files WHERE track_id = $trackId",
     ),
@@ -175,6 +172,7 @@ export function createLocalFiles({ db, library, now = Date.now }: Options) {
       for (const row of known.values())
         if (!seen.has(row.track_id)) {
           q.dropFile.run({ trackId: row.track_id });
+          library.order.forget("local", row.track_id);
           removed++;
         }
     });
@@ -214,16 +212,11 @@ export function createLocalFiles({ db, library, now = Date.now }: Options) {
     scan,
 
     state(): LocalLibrary {
-      const rows = q.listed.all();
-      const tracks = new Map(library.tracks(rows.map((r) => r.track_id)).map((t) => [t.id, t]));
       return {
         folders: readSetting<string[]>(FOLDERS_KEY, []),
         scanning: scanning && { ...scanning },
         lastScan: readSetting<LocalScan | null>(LAST_SCAN_KEY, null),
-        tracks: rows.flatMap((r) => {
-          const track = tracks.get(r.track_id);
-          return track ? [{ track, addedAt: r.found_at }] : [];
-        }),
+        tracks: library.listSongs("local"),
       };
     },
 

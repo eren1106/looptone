@@ -14,11 +14,14 @@ jobs:
         include:
           - os: windows-latest
             bundles: nsis
-            files: apps/native/src-tauri/target/release/bundle/nsis/*.exe
+            files: apps/native/src-tauri/target/release/bundle/nsis/*.exe*
           # macos-latest is Apple Silicon, so this app runs on M1 and later Macs only.
           - os: macos-latest
-            bundles: dmg
-            files: apps/native/src-tauri/target/release/bundle/dmg/*.dmg
+            # "app" is what an installed app updates to.
+            bundles: app,dmg
+            files: |
+              apps/native/src-tauri/target/release/bundle/dmg/*.dmg
+              apps/native/src-tauri/target/release/bundle/macos/*.app.tar.gz*
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -28,7 +31,11 @@ jobs:
         with:
           workspaces: apps/native/src-tauri -> target
       - run: bun install --frozen-lockfile
+      # Without the secret the installers still build, but installed apps can't update to them.
       - run: bun desktop:build --bundles ${{ matrix.bundles }}
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
       - uses: actions/upload-artifact@v4
         with:
           name: looptone-${{ matrix.os }}
@@ -48,6 +55,8 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
       - uses: actions/download-artifact@v4
         with:
           path: artifacts
@@ -56,13 +65,24 @@ jobs:
       # releases/latest/download/<name> and the click starts the download.
       - name: Give the installers fixed names
         run: |
+          # Some files keep their folders from the upload: bring them up beside the others.
+          find artifacts -mindepth 2 -type f -exec mv {} artifacts/ \;
+          find artifacts -mindepth 1 -type d -empty -delete
           mv artifacts/*.exe artifacts/Looptone-Setup.exe
           mv artifacts/*.dmg artifacts/Looptone.dmg
-          # The APK keeps its folders (universal/release/) from the upload: bring it up beside them.
-          find artifacts -mindepth 2 -name '*.apk' -exec mv {} artifacts/ \;
           # Until the repo has a signing key the APK is a debug build: drop "-debug" so the landing
           # site's download button still finds it.
           for f in artifacts/*-debug.apk; do if [ -e "$f" ]; then mv "$f" "${f%-debug.apk}.apk"; fi; done
+      # Installed apps read latest.json to find out about this release.
+      - name: Tell installed apps
+        run: |
+          if [ ! -e artifacts/Looptone.app.tar.gz.sig ]; then
+            echo "::warning::No TAURI_SIGNING_PRIVATE_KEY: installed apps won't update to this release."
+            exit 0
+          fi
+          mv artifacts/*.exe.sig artifacts/Looptone-Setup.exe.sig
+          bun run apps/native/scripts/latest.ts artifacts "$GITHUB_REPOSITORY" "$GITHUB_REF_NAME"
+          rm artifacts/*.sig
       - uses: softprops/action-gh-release@v2
         with:
           draft: true

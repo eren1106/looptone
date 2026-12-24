@@ -2,11 +2,13 @@ import type { YtDlpStatus } from "@looptone/core";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { updateYtDlp } from "../api";
+import { restartToUpdate } from "../platform";
 import { queries } from "../queries";
 
 /** Settings › About: the version, where the library lives, yt-dlp, and the license. */
 export function AboutSettings() {
   const about = useQuery(queries.about());
+  const update = useQuery(queries.appUpdate()).data;
   return (
     <>
       <div className="settings-row">
@@ -15,7 +17,17 @@ export function AboutSettings() {
           <span className="hint">
             {about.data ? `Version ${about.data.version}` : about.isError ? "Version unknown" : "…"}
           </span>
+          {update && (
+            <span className="hint">
+              Version {update} is ready. It installs when you close Looptone.
+            </span>
+          )}
         </span>
+        {update && (
+          <button type="button" className="ghost-btn done-btn" onClick={restartToUpdate}>
+            Restart now
+          </button>
+        )}
       </div>
       <div className="settings-row">
         <span className="track-text">

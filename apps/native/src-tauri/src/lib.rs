@@ -2,6 +2,9 @@
 // (apps/native/server). What only Android needs is in the plugin in apps/native/plugin.
 
 #[cfg(desktop)]
+mod updates;
+
+#[cfg(desktop)]
 use looptone_server::{Config, Program, Source};
 use tauri::{async_runtime, AppHandle, Manager, Url, WindowEvent};
 #[cfg(mobile)]
@@ -22,7 +25,14 @@ struct Server {
 pub fn run() {
     let builder = tauri::Builder::default();
     #[cfg(desktop)]
-    let builder = builder.invoke_handler(tauri::generate_handler![open_mini_player]);
+    let builder = builder
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .manage(updates::Updates::default())
+        .invoke_handler(tauri::generate_handler![
+            open_mini_player,
+            updates::ready_update,
+            updates::restart_to_update
+        ]);
     #[cfg(mobile)]
     let builder = builder.plugin(plugin());
     builder
@@ -35,6 +45,11 @@ pub fn run() {
             app.manage(Server { url });
             #[cfg(desktop)]
             show_server(app.handle(), port);
+            // A build of the owner's own, in development, stays as it is.
+            #[cfg(desktop)]
+            if !cfg!(debug_assertions) {
+                updates::watch(app.handle().clone());
+            }
             // After an install or an update the phone unpacks the UI first: the main window shows
             // "Starting Looptone…" from the bundled page until then.
             #[cfg(mobile)]
@@ -50,8 +65,14 @@ pub fn run() {
                 window.app_handle().exit(0);
             }
         })
-        .run(tauri::generate_context!())
-        .expect("error while running the Looptone app");
+        .build(tauri::generate_context!())
+        .expect("error while starting the Looptone app")
+        .run(|_app, _event| {
+            #[cfg(desktop)]
+            if let tauri::RunEvent::Exit = _event {
+                updates::install(_app, false);
+            }
+        });
 }
 
 /// Start the server and show its page in the main window, or why it can't start.

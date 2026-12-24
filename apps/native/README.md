@@ -49,10 +49,28 @@ raises it but you.
 1. Raise `"version"`, for example to `0.2.0`, and commit it.
 2. Push a tag with the same number: `git tag v0.2.0` then `git push origin v0.2.0`. The
    release workflow builds from the tag and doesn't check that it matches the file.
-3. Publish the draft release on GitHub once its files look right.
+3. Publish the draft release on GitHub once its files look right. From then on installed desktop
+   apps update to it.
 
 Android won't install an APK over one with a higher version, so a release never goes back
 down. The same version again is fine.
+
+## How the desktop app updates itself
+
+The app reads `latest.json` of the newest published release 30 seconds after it starts and every 12
+hours (`src-tauri/src/updates.rs`, with Tauri's updater). It downloads a newer app while the music
+plays and installs it when the owner closes Looptone, or at once from Settings › About.
+
+An app only installs a file signed with the key whose public half is in `tauri.conf.json`
+(`plugins.updater.pubkey`). The private half is the repository secret `TAURI_SIGNING_PRIVATE_KEY`.
+Without that secret a release still has its installers, but no `latest.json`, so installed apps stay
+as they are.
+
+**Keep a copy of the private key.** Apps that are already installed trust no other, so if it is
+lost, everybody has to install the next version by hand. A new pair:
+`bun x tauri signer generate -w <file>`, run in this folder.
+
+The Android app doesn't update itself.
 
 ## yt-dlp and deno
 

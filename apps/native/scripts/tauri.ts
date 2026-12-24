@@ -41,7 +41,10 @@ function run(cmd: string[], cwd = root): void {
 
 function buildDesktop(mode: "dev" | "build"): void {
   run(["bun", "run", "--filter", "@looptone/ui", "build"]);
-  run(["bun", tauri, mode, ...tauriArgs], appDir);
+  // With the owner's signing key, a build also makes what installed apps update to (README.md).
+  const createUpdaterArtifacts = Boolean(process.env.TAURI_SIGNING_PRIVATE_KEY);
+  const config = JSON.stringify({ bundle: { createUpdaterArtifacts } });
+  run(["bun", tauri, mode, "--config", config, ...tauriArgs], appDir);
 }
 
 function buildAndroid(): void {

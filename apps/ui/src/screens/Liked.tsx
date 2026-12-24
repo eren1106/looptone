@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { ListDownloadButton } from "../components/DownloadButton";
 import { FindBox } from "../components/FindBox";
-import { ListPlayButton, ShufflePlayButton } from "../components/ListActions";
+import { ListMenu, ListPlayButton, ShufflePlayButton } from "../components/ListActions";
 import { LikedCover } from "../components/PlaylistCover";
 import { SongTable } from "../components/SongTable";
 import { LoadError, Loading } from "../components/Status";
@@ -33,9 +33,10 @@ export function LikedScreen({ player, nowPlaying }: Props) {
       </header>
 
       <div className="list-actions">
-        <ListPlayButton player={player} tracks={tracks} name={LIKED_NAME} />
+        <ListPlayButton player={player} tracks={tracks} name={LIKED_NAME} loop />
         <ShufflePlayButton player={player} tracks={tracks} name={LIKED_NAME} />
         <ListDownloadButton tracks={tracks} name={LIKED_NAME} />
+        {count > 0 && <ListMenu list="liked" name={LIKED_NAME} />}
         <span className="grow" />
         {count > 0 && (
           <FindBox
@@ -55,7 +56,7 @@ export function LikedScreen({ player, nowPlaying }: Props) {
             label={LIKED_NAME}
             rows={state.likes}
             nowPlaying={nowPlaying}
-            onPlay={(start) => player.play(tracks, start)}
+            onPlay={(start) => player.play(tracks, start, true)}
             query={query}
             noMatch={`No liked songs match "${query.trim()}"`}
           />

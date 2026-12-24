@@ -3,7 +3,7 @@ import { type FormEvent, useCallback, useEffect, useId, useRef, useState } from 
 import { FolderRefused, getLocal, postScan, putMusicFolders } from "../api";
 import { FindBox } from "../components/FindBox";
 import { CloseIcon } from "../components/Icons";
-import { ListPlayButton, ShufflePlayButton } from "../components/ListActions";
+import { ListMenu, ListPlayButton, ShufflePlayButton } from "../components/ListActions";
 import { LocalCover } from "../components/PlaylistCover";
 import { SongTable } from "../components/SongTable";
 import { LoadError, Loading } from "../components/Status";
@@ -85,8 +85,9 @@ export function LocalFilesScreen({ player, nowPlaying }: Props) {
       {tracks.length > 0 && (
         <>
           <div className="list-actions">
-            <ListPlayButton player={player} tracks={tracks} name={NAME} />
+            <ListPlayButton player={player} tracks={tracks} name={NAME} loop />
             <ShufflePlayButton player={player} tracks={tracks} name={NAME} />
+            <ListMenu list="local" name={NAME} />
             <span className="grow" />
             <FindBox
               id="find-in-local"
@@ -99,7 +100,7 @@ export function LocalFilesScreen({ player, nowPlaying }: Props) {
             label={NAME}
             rows={local.tracks}
             nowPlaying={nowPlaying}
-            onPlay={(start) => player.play(tracks, start)}
+            onPlay={(start) => player.play(tracks, start, true)}
             query={query}
             noMatch={`No local files match "${query.trim()}"`}
           />

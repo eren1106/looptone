@@ -164,7 +164,7 @@ function PlaylistView({ playlist, fresh, player, nowPlaying }: ViewProps) {
 
       <div className="list-actions">
         <ListPlayButton player={player} tracks={tracks} name={name} loop />
-        <ShufflePlayButton player={player} tracks={tracks} name={name} loop />
+        <ShufflePlayButton player={player} tracks={tracks} name={name} />
         <ListDownloadButton tracks={tracks} name={name} />
         <Menu
           label={`More options for ${name}`}

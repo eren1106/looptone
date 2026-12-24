@@ -1,7 +1,7 @@
 import type { SavedTrack } from "@looptone/core";
 import { useState } from "react";
 import { FindBox } from "../components/FindBox";
-import { ListPlayButton, ShufflePlayButton } from "../components/ListActions";
+import { ListMenu, ListPlayButton, ShufflePlayButton } from "../components/ListActions";
 import { DownloadedCover } from "../components/PlaylistCover";
 import { SongTable } from "../components/SongTable";
 import { formatBytes, formatLength, songCount } from "../format";
@@ -43,8 +43,9 @@ export function DownloadedScreen({ player, nowPlaying }: Props) {
       </header>
 
       <div className="list-actions">
-        <ListPlayButton player={player} tracks={tracks} name={NAME} />
+        <ListPlayButton player={player} tracks={tracks} name={NAME} loop />
         <ShufflePlayButton player={player} tracks={tracks} name={NAME} />
+        {tracks.length > 0 && <ListMenu list="downloaded" name={NAME} />}
         <span className="grow" />
         {tracks.length > 0 && (
           <FindBox
@@ -81,7 +82,7 @@ export function DownloadedScreen({ player, nowPlaying }: Props) {
           label={NAME}
           rows={saved}
           nowPlaying={nowPlaying}
-          onPlay={(start) => player.play(tracks, start)}
+          onPlay={(start) => player.play(tracks, start, true)}
           query={query}
           noMatch={`No downloaded songs match "${query.trim()}"`}
         />

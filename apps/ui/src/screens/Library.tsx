@@ -86,8 +86,7 @@ export function LibraryScreen({ player, notify }: Props) {
         return;
       }
     }
-    if (tracks.length > 0)
-      player.dispatch({ type: "playNow", tracks, start: 0, loop: shelf.kind === "playlist" });
+    if (tracks.length > 0) player.dispatch({ type: "playNow", tracks, start: 0, loop: true });
   };
 
   const songs = (shelf: Shelf) =>

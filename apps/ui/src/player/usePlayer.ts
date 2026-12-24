@@ -37,7 +37,7 @@ export type ToastAction = { label: string; run: () => void };
 
 export type Notify = (text: string, tone?: "info" | "error", action?: ToastAction) => void;
 
-/** Where a radio starts: a song plays first; an artist or a playlist leads to similar songs. */
+/** Where a radio starts: a song plays first; an artist or a list of songs leads to similar songs. */
 export type RadioSource =
   | { from: "song"; track: Track }
   | { from: RadioFrom; id: string; name: string };

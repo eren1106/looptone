@@ -20,6 +20,7 @@ class ServerPlugin(activity: Activity) : Plugin(activity) {
     override fun load(webView: WebView) {
         super.load(webView)
         MediaBridge.attach(webView)
+        Splash.cover(webView)
     }
 
     /** The folder of the library, and the folder of the UI. */

@@ -6,13 +6,15 @@ mod updates;
 
 #[cfg(desktop)]
 use looptone_server::{Config, Program, Source};
-use tauri::{async_runtime, AppHandle, Manager, Url, WindowEvent};
+use tauri::{
+    async_runtime, AppHandle, Manager, Url, WebviewUrl, WebviewWindowBuilder, WindowEvent,
+};
 #[cfg(mobile)]
 use tauri_plugin_looptone::{config, plugin};
 #[cfg(desktop)]
 use {
     std::fs::{self, File},
-    tauri::{State, WebviewUrl, WebviewWindowBuilder},
+    tauri::State,
 };
 
 /// The Looptone server the app runs. Every window loads its pages from `url`, so the page and
@@ -50,8 +52,7 @@ pub fn run() {
             if !cfg!(debug_assertions) {
                 updates::watch(app.handle().clone());
             }
-            // After an install or an update the phone unpacks the UI first: the main window shows
-            // "Starting Looptone…" from the bundled page until then.
+            // After an install or an update the phone unpacks the UI first, which can take a second.
             #[cfg(mobile)]
             {
                 let handle = app.handle().clone();
@@ -77,13 +78,28 @@ pub fn run() {
 
 /// Start the server and show its page in the main window, or why it can't start.
 fn show_server(app: &AppHandle, port: u16) {
-    let Some(main) = app.get_webview_window("main") else {
-        return;
-    };
     let page = start_server(app, port).unwrap_or_else(|message| error_page(&message));
-    if let Err(e) = main.navigate(page) {
+    if let Err(e) = show(app, page) {
         eprintln!("Looptone: can't show the main window's page: {e}");
     }
+}
+
+#[cfg(desktop)]
+fn show(app: &AppHandle, page: Url) -> tauri::Result<()> {
+    match app.get_webview_window("main") {
+        Some(main) => main.navigate(page),
+        None => Ok(()),
+    }
+}
+
+/// A phone's main window opens on `page` itself (tauri.android.conf.json makes none before it).
+/// Android loads a window's first page late, so one shown until the server is ready could replace
+/// the server's page and stay. The Back button could return to it too. The phone
+/// keeps its splash screen until `page` says that it shows (Splash.kt).
+#[cfg(mobile)]
+fn show(app: &AppHandle, page: Url) -> tauri::Result<()> {
+    WebviewWindowBuilder::new(app, "main", WebviewUrl::External(page)).build()?;
+    Ok(())
 }
 
 /// Open the mini player, or bring it forward if it is already open. The UI calls this through
@@ -185,12 +201,14 @@ fn print_to(log: File) {
 }
 
 /// A page that shows `message`. A data URL, so it shows even before the bundled page has loaded.
+/// Its script ends the phone's splash screen, as the UI does (apps/ui/src/player/androidMedia.ts).
 fn error_page(message: &str) -> Url {
     let html = format!(
         "<!doctype html><meta charset=utf-8><title>Looptone</title>\
          <body style=\"margin:0;height:100vh;display:grid;place-items:center;background:#000;\
          color:#bbb;font:15px system-ui,sans-serif\"><p style=\"max-width:36em;padding:0 2em;\
-         line-height:1.5;white-space:pre-wrap\">{}</p>",
+         line-height:1.5;white-space:pre-wrap\">{}</p>\
+         <script>window.LooptoneAndroid?.shown()</script>",
         escape_html(message)
     );
     let mut encoded = String::from("data:text/html;charset=utf-8,");

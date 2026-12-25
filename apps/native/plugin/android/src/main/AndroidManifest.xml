@@ -9,7 +9,13 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <!-- Plain http to the server inside the app only (res/xml/network_security_config.xml). -->
-    <application android:networkSecurityConfig="@xml/network_security_config">
+    <application
+        android:name="app.looptone.LooptoneApp"
+        android:networkSecurityConfig="@xml/network_security_config">
+        <!-- Tauri's activity, with the splash screen for a theme (res/values/splash.xml). -->
+        <activity
+            android:name="${applicationId}.MainActivity"
+            android:theme="@style/Theme.Looptone.Splash" />
         <service
             android:name="app.looptone.PlaybackService"
             android:exported="false"

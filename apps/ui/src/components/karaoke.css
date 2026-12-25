@@ -35,6 +35,24 @@
   width: 100%;
 }
 
+/* In line with the slider above it, and lit from edge to edge like the menu's other items. */
+.autoplay-toggle.karaoke-backing {
+  margin: 0 -6px;
+  padding: 6px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.karaoke-backing:hover,
+.karaoke-backing:focus-visible {
+  background: var(--hover);
+}
+
+.karaoke-singer .hint,
+.karaoke-backing .hint {
+  font-weight: 400;
+}
+
 /* Elsewhere a slider shows its handle on hover. Here the handle says that this is a slider. */
 .karaoke-singer .slider::-webkit-slider-thumb {
   opacity: 1;

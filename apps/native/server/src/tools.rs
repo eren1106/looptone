@@ -1,5 +1,5 @@
-//! YouTube changes often break old copies of yt-dlp. This says how old the owner's copy is, and
-//! updates it in place when yt-dlp can update itself.
+//! YouTube changes often break old copies of yt-dlp. This says how old the one here is, and updates
+//! it: Looptone's own through the toolbox, the owner's in place, when that one can update itself.
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -11,8 +11,9 @@ use serde_json::Value;
 
 use crate::error::{Error, Result};
 use crate::jobs::{Jobs, Kept};
+use crate::toolbox::Toolbox;
 use crate::youtube::unreachable;
-use crate::ytdlp::YtDlp;
+use crate::ytdlp::{Output, YtDlp};
 
 /// Says which yt-dlp is the newest.
 pub const LATEST_URL: &str = "https://api.github.com/repos/yt-dlp/yt-dlp/releases/latest";
@@ -28,6 +29,8 @@ pub struct Status {
     /// None when GitHub can't be asked.
     pub latest: Option<String>,
     pub outdated: bool,
+    /// It is Looptone's own copy, which is kept up to date without asking.
+    pub managed: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -44,10 +47,14 @@ fn released(version: &str) -> Option<NaiveDate> {
     NaiveDate::parse_from_str(version.get(..10)?, "%Y.%m.%d").ok()
 }
 
-/// Versions are dates with an optional build number, so they order as numbers part by part.
+/// A version's parts, to put versions in order: yt-dlp's are dates with an optional build number,
+/// and deno's are like "v2.9.10".
+pub fn version_numbers(version: &str) -> Vec<u64> {
+    version.trim_start_matches('v').split('.').map(|n| n.parse().unwrap_or(0)).collect()
+}
+
 fn is_older(version: &str, than: &str) -> bool {
-    let numbers = |v: &str| v.split('.').map(|n| n.parse().unwrap_or(0)).collect::<Vec<u64>>();
-    numbers(version) < numbers(than)
+    version_numbers(version) < version_numbers(than)
 }
 
 fn is_outdated(version: Option<&str>, latest: Option<&str>, today: NaiveDate) -> bool {
@@ -68,6 +75,8 @@ fn reason(said: &str) -> String {
 
 pub struct Tools {
     yt_dlp: YtDlp,
+    /// Holds yt-dlp when it is Looptone's own.
+    toolbox: Option<Arc<Toolbox>>,
     http: Client,
     latest_url: String,
     latest: Kept<String>,
@@ -75,12 +84,22 @@ pub struct Tools {
 }
 
 impl Tools {
-    pub fn new(yt_dlp: YtDlp, http: Client, latest_url: &str) -> Arc<Tools> {
+    pub fn new(
+        yt_dlp: YtDlp,
+        toolbox: Option<Arc<Toolbox>>,
+        http: Client,
+        latest_url: &str,
+    ) -> Arc<Tools> {
         let (latest, updating) = (Kept::new(KEEP), Jobs::default());
-        Arc::new(Tools { yt_dlp, http, latest_url: latest_url.into(), latest, updating })
+        let latest_url = latest_url.into();
+        Arc::new(Tools { yt_dlp, toolbox, http, latest_url, latest, updating })
     }
 
     async fn installed(&self) -> Option<String> {
+        // Asking it would download it.
+        if let Some(toolbox) = &self.toolbox {
+            return toolbox.version();
+        }
         let output = self.yt_dlp.run(&["--version"]).await.ok().filter(|output| output.ok)?;
         Some(output.out.trim().to_owned()).filter(|version| !version.is_empty())
     }
@@ -106,14 +125,22 @@ impl Tools {
     pub async fn status(&self) -> Status {
         let (version, latest) = tokio::join!(self.installed(), self.newest());
         let outdated = is_outdated(version.as_deref(), latest.as_deref(), Utc::now().date_naive());
-        Status { version, latest, outdated }
+        Status { version, latest, outdated, managed: self.toolbox.is_some() }
+    }
+
+    async fn renew(&self) -> Result<Output> {
+        let Some(toolbox) = &self.toolbox else {
+            return self.yt_dlp.update().await;
+        };
+        toolbox.renew().await?;
+        Ok(Output { out: String::new(), err: String::new(), ok: true })
     }
 
     /// One update at a time: a second click waits for the first.
     pub async fn update(self: &Arc<Self>) -> Result<Update> {
         let me = self.clone();
         let update = async move {
-            let message = match me.yt_dlp.update().await {
+            let message = match me.renew().await {
                 Ok(output) if output.ok => None,
                 Ok(output) => Some(reason(&format!("{}\n{}", output.out, output.err))),
                 Err(e) => Some(e.message().to_owned()),
@@ -128,9 +155,8 @@ impl Tools {
 mod tests {
     use super::*;
     use crate::jobs::lock;
-    use crate::testing::serve;
+    use crate::testing::{serve, TempFolder};
     use crate::youtube::http_client;
-    use crate::ytdlp::Output;
     use axum::routing::get;
     use axum::{Json, Router};
     use futures_util::FutureExt;
@@ -191,7 +217,7 @@ mod tests {
         };
         let release = get(|| async { Json(json!({ "tag_name": NEW })) });
         let url = serve(Router::new().route("/", release)).await;
-        (Tools::new(YtDlp::fake(run), http_client().unwrap(), &url), calls)
+        (Tools::new(YtDlp::fake(run), None, http_client().unwrap(), &url), calls)
     }
 
     #[tokio::test]
@@ -201,12 +227,28 @@ mod tests {
             version: Some(version.into()),
             latest: Some(NEW.into()),
             outdated,
+            managed: false,
         };
         assert_eq!(tools.status().await, status("2026.08.19", true));
         let (one, two) = tokio::join!(tools.update(), tools.update());
         assert_eq!(one, Ok(Update { ok: true, message: None, status: status(NEW, false) }));
         assert_eq!(one, two);
         assert_eq!(lock(&calls).iter().filter(|call| *call == "--update").count(), 1);
+    }
+
+    #[tokio::test]
+    async fn looptones_own_copy_is_not_asked_and_not_downloaded_to_know_its_version() {
+        let never = YtDlp::fake(|args, _| panic!("ran yt-dlp {args:?}"));
+        let (http, nowhere) = (http_client().unwrap(), "http://no-such-host.invalid");
+        let folder = TempFolder::new();
+        let toolbox = Toolbox::new(folder.path("tools"), http.clone(), nowhere);
+        let tools = Tools::new(never, Some(toolbox), http, nowhere);
+        let nothing = Status { version: None, latest: None, outdated: false, managed: true };
+        assert_eq!(tools.status().await, nothing);
+        let update = tools.update().await.unwrap();
+        assert!(!update.ok && update.message.unwrap().starts_with("No answer"));
+        folder.write("tools/yt-dlp/2026.08.19/.whole", b"");
+        assert_eq!(tools.status().await.version.as_deref(), Some("2026.08.19"));
     }
 
     #[tokio::test]
@@ -217,8 +259,10 @@ mod tests {
         assert!(update.status.outdated);
         let missing =
             YtDlp::fake(|_, _| async { Err(Error::failed("yt-dlp isn't installed.")) }.boxed());
-        let tools = Tools::new(missing, http_client().unwrap(), "http://no-such-host.invalid");
-        assert_eq!(tools.status().await, Status { version: None, latest: None, outdated: false });
+        let nowhere = "http://no-such-host.invalid";
+        let tools = Tools::new(missing, None, http_client().unwrap(), nowhere);
+        let nothing = Status { version: None, latest: None, outdated: false, managed: false };
+        assert_eq!(tools.status().await, nothing);
         assert_eq!(
             tools.update().await.unwrap().message.as_deref(),
             Some("yt-dlp isn't installed.")

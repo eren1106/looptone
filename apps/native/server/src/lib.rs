@@ -6,6 +6,7 @@ mod catalog;
 mod db;
 mod downloads;
 mod error;
+mod fetch;
 mod files;
 mod import;
 mod jobs;
@@ -28,6 +29,7 @@ mod taste;
 #[cfg(test)]
 mod testing;
 mod token;
+mod toolbox;
 mod tools;
 mod types;
 mod youtube;
@@ -35,15 +37,19 @@ mod ytdlp;
 
 use std::net::TcpListener;
 use std::path::PathBuf;
+use std::sync::Arc;
 
 use axum::serve::ListenerExt;
 use axum::Router;
-use futures_util::future::BoxFuture;
+
+use toolbox::{Toolbox, GITHUB};
+use youtube::http_client;
+use ytdlp::YtDlp;
 
 pub use db::data_dir;
 pub use error::{Error, Result};
 pub use token::new_token;
-pub use ytdlp::Program;
+pub use ytdlp::{Program, Source};
 
 /// The server's port, unless the owner picks another. The same one every time: the page keeps its
 /// settings in localStorage, which belongs to one origin, so a new port would forget them.
@@ -61,9 +67,7 @@ pub struct Config {
     pub ui_dir: PathBuf,
     /// A key every request must carry (token.rs). None on a computer.
     pub token: Option<String>,
-    /// How to start yt-dlp. A phone has to unpack it first: what needs yt-dlp waits for this, and
-    /// the rest of the server doesn't.
-    pub yt_dlp: BoxFuture<'static, Result<Program>>,
+    pub yt_dlp: Source,
     /// The app's version, for Settings.
     pub version: String,
 }
@@ -72,18 +76,30 @@ pub struct Config {
 pub struct Server {
     listener: TcpListener,
     router: Router,
+    toolbox: Option<Arc<Toolbox>>,
 }
 
 impl Server {
     /// Fails when the library can't be opened.
     pub async fn open(listener: TcpListener, config: Config) -> Result<Server> {
-        let outside = app::Outside::real(ytdlp::YtDlp::new(config.yt_dlp));
+        let (yt_dlp, toolbox) = match config.yt_dlp {
+            Source::Given(program) => (YtDlp::new(program), None),
+            Source::Own => {
+                let folder = config.data_dir.join("tools");
+                let toolbox = Toolbox::new(folder, http_client()?, GITHUB);
+                (YtDlp::own(toolbox.clone()), Some(toolbox))
+            }
+        };
+        let outside = app::Outside::real(yt_dlp, toolbox.clone());
         let app = app::App::new(&config.data_dir, config.version, outside)?;
-        Ok(Server { listener, router: app::router(app, config.ui_dir, config.token) })
+        Ok(Server { listener, router: app::router(app, config.ui_dir, config.token), toolbox })
     }
 
     /// Answer requests for as long as the program runs.
     pub async fn run(self) -> Result<()> {
+        if let Some(toolbox) = self.toolbox {
+            tokio::spawn(toolbox.keep_new());
+        }
         self.listener.set_nonblocking(true)?;
         // Send every piece at once: a small one must not wait for the page to confirm the last.
         let listener = tokio::net::TcpListener::from_std(self.listener)?.tap_io(|connection| {

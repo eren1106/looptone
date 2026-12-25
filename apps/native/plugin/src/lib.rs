@@ -4,7 +4,7 @@
 use std::collections::HashMap;
 use std::path::PathBuf;
 
-use looptone_server::{new_token, Config, Error, Program};
+use looptone_server::{new_token, Config, Error, Program, Source};
 use serde::Deserialize;
 use tauri::plugin::{Builder, PluginHandle, TauriPlugin};
 use tauri::{async_runtime, AppHandle, Manager, Wry};
@@ -65,7 +65,7 @@ pub fn config(app: &AppHandle) -> Result<Config, String> {
         ui_dir: folders.ui,
         // Any app on the phone can connect to 127.0.0.1.
         token: Some(new_token()),
-        yt_dlp: Box::pin(async { yt_dlp.await? }),
+        yt_dlp: Source::Given(Box::pin(async { yt_dlp.await? })),
         version: app.package_info().version.to_string(),
     })
 }

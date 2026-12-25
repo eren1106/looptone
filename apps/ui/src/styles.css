@@ -683,11 +683,13 @@ p {
   transition: transform 0.15s;
 }
 
-[aria-pressed="true"] > .switch {
+[aria-pressed="true"] > .switch,
+[aria-checked="true"] > .switch {
   background: var(--pink);
 }
 
-[aria-pressed="true"] > .switch::after {
+[aria-pressed="true"] > .switch::after,
+[aria-checked="true"] > .switch::after {
   transform: translateX(16px);
 }
 

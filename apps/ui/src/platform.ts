@@ -19,3 +19,12 @@ export const inAndroidApp = inApp && /Android/i.test(navigator.userAgent);
 
 /** Inside the desktop app, where the mini player is a window of its own that the app opens. */
 export const inDesktopApp = inApp && !inAndroidApp;
+
+/** The newer Looptone the desktop app installs when it closes, or null when there is none. */
+export async function readyUpdate(): Promise<string | null> {
+  if (!inDesktopApp) return null;
+  return ((await window.__TAURI_INTERNALS__?.invoke("ready_update")) as string | null) ?? null;
+}
+
+/** Install that newer Looptone now, and open it. */
+export const restartToUpdate = () => window.__TAURI_INTERNALS__?.invoke("restart_to_update");

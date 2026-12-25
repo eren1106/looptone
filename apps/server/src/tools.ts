@@ -83,7 +83,9 @@ export function createTools({
 
   async function status(): Promise<YtDlpStatus> {
     const [version, newestVersion] = await Promise.all([installed(), newest()]);
-    return { version, latest: newestVersion, outdated: isOutdated(version, newestVersion, now()) };
+    const outdated = isOutdated(version, newestVersion, now());
+    // This server runs the owner's yt-dlp. The apps bring their own (apps/native/server).
+    return { version, latest: newestVersion, outdated, managed: false };
   }
 
   async function runUpdate(): Promise<UpdateResult> {

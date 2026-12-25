@@ -27,6 +27,8 @@ libc = "0.2"
 # The Android half of the app (../plugin).
 [target.'cfg(target_os = "android")'.dependencies]
 tauri-plugin-looptone = { path = "../plugin" }
+# The page that says why the server can't start is a data URL.
+tauri = { version = "2", features = ["webview-data-url"] }
 
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
 tauri-plugin-updater = "2"

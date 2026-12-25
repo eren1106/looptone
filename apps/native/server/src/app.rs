@@ -21,7 +21,7 @@ use crate::db::{now_ms, Db};
 use crate::downloads::Downloads;
 use crate::error::{Error, Result};
 use crate::files::{serve_page, serve_song};
-use crate::karaoke::{self, Karaoke};
+use crate::karaoke::{self, Karaoke, Voices};
 use crate::link::{playlist_in, LinkProblem};
 use crate::local::LocalFiles;
 use crate::lrc::Lyrics;
@@ -31,6 +31,7 @@ use crate::reveal::reveal;
 use crate::stats::{self, StatsRange};
 use crate::streams::{StreamKind, Streams};
 use crate::taste::Taste;
+use crate::toolbox::Toolbox;
 use crate::tools::{self, Tools};
 use crate::types::{
     parse_taste_picks, parse_track, Album, Artist, ArtistSummary, Charts, ImportPreview,
@@ -53,22 +54,23 @@ pub struct Outside {
     pub lrclib: String,
     /// Says which yt-dlp is the newest.
     pub latest_yt_dlp: String,
-    pub karaoke_model: String,
-    pub karaoke_model_sha256: String,
+    pub karaoke_models: karaoke::Each<karaoke::Model>,
     pub yt_dlp: YtDlp,
+    /// Holds yt-dlp when it is Looptone's own.
+    pub toolbox: Option<Arc<Toolbox>>,
     /// Opens the file manager.
     pub reveal: Box<dyn Fn(&FilePath) + Send + Sync>,
 }
 
 impl Outside {
-    pub fn real(yt_dlp: YtDlp) -> Outside {
+    pub fn real(yt_dlp: YtDlp, toolbox: Option<Arc<Toolbox>>) -> Outside {
         Outside {
             youtube: YOUTUBE.into(),
             lrclib: LRCLIB.into(),
             latest_yt_dlp: tools::LATEST_URL.into(),
-            karaoke_model: karaoke::MODEL_URL.into(),
-            karaoke_model_sha256: karaoke::MODEL_SHA256.into(),
+            karaoke_models: karaoke::models(),
             yt_dlp,
+            toolbox,
             reveal: Box::new(reveal),
         }
     }
@@ -91,7 +93,7 @@ pub struct App {
     pub downloads: Arc<Downloads>,
     pub local: Arc<LocalFiles>,
     pub lyrics: Arc<LyricsStore>,
-    pub karaoke: Arc<Karaoke>,
+    pub karaoke: Karaoke,
     pub taste: Arc<Taste>,
     pub recommender: Recommender,
     pub tools: Arc<Tools>,
@@ -120,13 +122,12 @@ impl App {
         let folder = data_dir.join("downloads");
         let downloads =
             Downloads::new(db.clone(), streams.clone(), outside.yt_dlp.clone(), folder, on_saved)?;
-        let (model, sha256) = (&outside.karaoke_model, &outside.karaoke_model_sha256);
-        let karaoke = Karaoke::new(&data_dir.join("karaoke"), http.clone(), model, sha256)?;
+        let karaoke = Karaoke::new(&data_dir.join("karaoke"), &http, outside.karaoke_models)?;
         let taste = Taste::new(db.clone(), catalog.clone());
         Ok(Arc::new(App {
             about: About { version, data_dir: data_dir.display().to_string() },
             recommender: Recommender::new(db.clone(), catalog.clone(), taste.clone()),
-            tools: Tools::new(outside.yt_dlp, http, &outside.latest_yt_dlp),
+            tools: Tools::new(outside.yt_dlp, outside.toolbox, http, &outside.latest_yt_dlp),
             local: LocalFiles::new(db.clone()),
             reveal: outside.reveal,
             db,
@@ -167,11 +168,14 @@ pub fn router(app: Shared, ui: PathBuf, token: Option<String>) -> Router {
         .route("/stats/{range}", get(stats))
         .route("/stats/day/{day}", get(day_stats))
         .route("/karaoke", get(karaoke_setup))
-        .route("/karaoke/model", get(karaoke_model).post(download_model).delete(remove_karaoke))
         .route("/karaoke/made", get(instrumentals_made))
         .route("/karaoke/songs", get(instrumentals_ready).delete(clear_instrumentals))
         .route(
-            "/karaoke/songs/{id}",
+            "/karaoke/{voices}/model",
+            get(karaoke_model).post(download_model).delete(remove_karaoke),
+        )
+        .route(
+            "/karaoke/{voices}/songs/{id}",
             axum::routing::put(save_instrumental).delete(clear_instrumental),
         )
         .route("/tools/yt-dlp", get(yt_dlp_status))
@@ -180,7 +184,7 @@ pub fn router(app: Shared, ui: PathBuf, token: Option<String>) -> Router {
     let router = Router::new()
         .nest("/api", api)
         .route("/stream/{id}", get(stream))
-        .route("/stream/{id}/karaoke", get(instrumental))
+        .route("/stream/{id}/karaoke/{voices}", get(instrumental))
         .route("/video/{id}", get(video))
         .with_state(app)
         .fallback(move |method, uri| page(ui, method, uri))
@@ -397,14 +401,20 @@ async fn day_stats(State(app): AppState, Path(day): Path<String>) -> Answer<stat
     app.db.read(|c| stats::day_stats(c, day)).map(Json)
 }
 
-async fn karaoke_setup(State(app): AppState) -> Answer<karaoke::Setup> {
+type KaraokeSetup = karaoke::Each<karaoke::Setup>;
+
+async fn karaoke_setup(State(app): AppState) -> Answer<KaraokeSetup> {
     app.karaoke.setup().map(Json)
 }
 
 /// The model itself, for the page to run.
-async fn karaoke_model(State(app): AppState, headers: HeaderMap) -> Result<Response> {
+async fn karaoke_model(
+    State(app): AppState,
+    Path(voices): Path<Voices>,
+    headers: HeaderMap,
+) -> Result<Response> {
     let missing = || Error::missing("The model isn't downloaded");
-    let file = app.karaoke.model_file().ok_or_else(missing)?;
+    let file = app.karaoke.of(voices).model_file().ok_or_else(missing)?;
     serve_song(&file, &headers).await.ok_or_else(missing)
 }
 
@@ -418,15 +428,16 @@ fn typed(headers: &HeaderMap, kind: &str) -> Result<()> {
 
 async fn download_model(
     State(app): AppState,
+    Path(voices): Path<Voices>,
     headers: HeaderMap,
-) -> Result<(StatusCode, Json<karaoke::Setup>)> {
+) -> Result<(StatusCode, Json<KaraokeSetup>)> {
     typed(&headers, "application/json")?;
-    app.karaoke.download_model();
+    app.karaoke.of(voices).download_model();
     Ok((StatusCode::ACCEPTED, Json(app.karaoke.setup()?)))
 }
 
-async fn remove_karaoke(State(app): AppState) -> Answer<karaoke::Setup> {
-    app.karaoke.remove_all()?;
+async fn remove_karaoke(State(app): AppState, Path(voices): Path<Voices>) -> Answer<KaraokeSetup> {
+    app.karaoke.of(voices).remove_all()?;
     app.karaoke.setup().map(Json)
 }
 
@@ -439,43 +450,43 @@ async fn instrumentals_ready(State(app): AppState, Query(asked): Query<Asked>) -
     Json(serde_json::json!(app.karaoke.ready(&ids)))
 }
 
-async fn clear_instrumentals(State(app): AppState) -> Answer<karaoke::Setup> {
+async fn clear_instrumentals(State(app): AppState) -> Answer<KaraokeSetup> {
     app.karaoke.clear_songs()?;
     app.karaoke.setup().map(Json)
 }
 
 async fn clear_instrumental(
     State(app): AppState,
-    Path(id): Path<String>,
-) -> Answer<karaoke::Setup> {
-    app.karaoke.clear_song(&track_id(&id)?);
+    Path((voices, id)): Path<(Voices, String)>,
+) -> Answer<KaraokeSetup> {
+    app.karaoke.of(voices).clear_song(&track_id(&id)?);
     app.karaoke.setup().map(Json)
 }
 
 /// An instrumental the page made. The song it was made from rides in a header: the body is the sound.
 async fn save_instrumental(
     State(app): AppState,
-    Path(id): Path<String>,
+    Path((voices, id)): Path<(Voices, String)>,
     headers: HeaderMap,
     body: Body,
-) -> Answer<karaoke::Setup> {
+) -> Answer<KaraokeSetup> {
     let id = track_id(&id)?;
     typed(&headers, "audio/ogg")?;
     let track =
         headers.get("x-looptone-track").and_then(|track| track.to_str().ok()).unwrap_or_default();
     let track = parse_track(&json_in(&percent_decode_str(track).collect::<Vec<u8>>()));
-    app.karaoke.save(&id, body, track).await?;
+    app.karaoke.of(voices).save(&id, body, track).await?;
     app.karaoke.setup().map(Json)
 }
 
 /// A song's instrumental, with byte ranges for seeking.
 async fn instrumental(
     State(app): AppState,
-    Path(id): Path<String>,
+    Path((id, voices)): Path<(String, Voices)>,
     headers: HeaderMap,
 ) -> Result<Response> {
     let missing = || Error::missing("No instrumental for this song yet");
-    let file = app.karaoke.file(&track_id(&id)?).ok_or_else(missing)?;
+    let file = app.karaoke.of(voices).file(&track_id(&id)?).ok_or_else(missing)?;
     serve_song(&file, &headers).await.ok_or_else(missing)
 }
 
@@ -620,7 +631,7 @@ mod tests {
     #[tokio::test]
     async fn an_instrumental_is_sent_as_ogg_then_streams() {
         let s = app().await;
-        let path = "/api/karaoke/songs/video_00001";
+        let path = "/api/karaoke/all/songs/video_00001";
         let put = |kind: &'static str, body: &'static str| {
             let track = percent_encoding::utf8_percent_encode(
                 &json!(Track { title: "Mock Söng".into(), ..song(1, "A") }).to_string(),
@@ -642,15 +653,24 @@ mod tests {
             (&json!("Mock Söng"), &json!(9))
         );
         let ready = s.get("/api/karaoke/songs?ids=video_00001,video_00002,bad").await;
-        assert_eq!(ready, json!({ "video_00001": { "state": "ready" } }));
-        let served = s.send(Method::GET, "/stream/video_00001/karaoke", &[], "").await;
+        assert_eq!(ready, json!({ "video_00001": ["all"] }));
+        let served = s.send(Method::GET, "/stream/video_00001/karaoke/all", &[], "").await;
         assert_eq!(served.headers()[CONTENT_TYPE], "audio/ogg");
-        assert_eq!(s.status(Method::GET, "/stream/video_00002/karaoke", Value::Null).await, 404);
-        assert_eq!(s.status(Method::GET, "/api/karaoke/model", Value::Null).await, 404);
-        assert_eq!(s.send(Method::POST, "/api/karaoke/model", &[], "").await.status(), 415);
-        assert_eq!(s.ok(Method::DELETE, path, Value::Null).await["songs"], 0);
+        assert_eq!(
+            s.status(Method::GET, "/stream/video_00002/karaoke/all", Value::Null).await,
+            404
+        );
+        assert_eq!(
+            s.status(Method::GET, "/stream/video_00001/karaoke/lead", Value::Null).await,
+            404
+        );
+        assert_eq!(s.status(Method::GET, "/api/karaoke/lead/model", Value::Null).await, 404);
+        assert_eq!(s.status(Method::GET, "/api/karaoke/nobody/model", Value::Null).await, 400);
+        assert_eq!(s.send(Method::POST, "/api/karaoke/lead/model", &[], "").await.status(), 415);
+        assert_eq!(s.ok(Method::DELETE, path, Value::Null).await["all"]["songs"], 0);
         let missing = json!({ "model": { "state": "missing" }, "songs": 0, "bytes": 0 });
+        let missing = json!({ "all": missing, "lead": missing });
         assert_eq!(s.ok(Method::DELETE, "/api/karaoke/songs", Value::Null).await, missing);
-        assert_eq!(s.ok(Method::DELETE, "/api/karaoke/model", Value::Null).await, missing);
+        assert_eq!(s.ok(Method::DELETE, "/api/karaoke/all/model", Value::Null).await, missing);
     }
 }

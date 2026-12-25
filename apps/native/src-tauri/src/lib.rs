@@ -2,14 +2,16 @@
 // (apps/native/server). What only Android needs is in the plugin in apps/native/plugin.
 
 #[cfg(desktop)]
-use looptone_server::{Config, Program};
+mod updates;
+
+#[cfg(desktop)]
+use looptone_server::{Config, Program, Source};
 use tauri::{async_runtime, AppHandle, Manager, Url, WindowEvent};
 #[cfg(mobile)]
 use tauri_plugin_looptone::{config, plugin};
 #[cfg(desktop)]
 use {
     std::fs::{self, File},
-    std::path::{Path, PathBuf},
     tauri::{State, WebviewUrl, WebviewWindowBuilder},
 };
 
@@ -23,7 +25,14 @@ struct Server {
 pub fn run() {
     let builder = tauri::Builder::default();
     #[cfg(desktop)]
-    let builder = builder.invoke_handler(tauri::generate_handler![open_mini_player]);
+    let builder = builder
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .manage(updates::Updates::default())
+        .invoke_handler(tauri::generate_handler![
+            open_mini_player,
+            updates::ready_update,
+            updates::restart_to_update
+        ]);
     #[cfg(mobile)]
     let builder = builder.plugin(plugin());
     builder
@@ -36,6 +45,11 @@ pub fn run() {
             app.manage(Server { url });
             #[cfg(desktop)]
             show_server(app.handle(), port);
+            // A build of the owner's own, in development, stays as it is.
+            #[cfg(desktop)]
+            if !cfg!(debug_assertions) {
+                updates::watch(app.handle().clone());
+            }
             // After an install or an update the phone unpacks the UI first: the main window shows
             // "Starting Looptone…" from the bundled page until then.
             #[cfg(mobile)]
@@ -51,8 +65,14 @@ pub fn run() {
                 window.app_handle().exit(0);
             }
         })
-        .run(tauri::generate_context!())
-        .expect("error while running the Looptone app");
+        .build(tauri::generate_context!())
+        .expect("error while starting the Looptone app")
+        .run(|_app, _event| {
+            #[cfg(desktop)]
+            if let tauri::RunEvent::Exit = _event {
+                updates::install(_app, false);
+            }
+        });
 }
 
 /// Start the server and show its page in the main window, or why it can't start.
@@ -121,31 +141,22 @@ fn start_server(app: &AppHandle, port: u16) -> Result<Url, String> {
 #[cfg(desktop)]
 fn config(app: &AppHandle) -> Result<Config, String> {
     let resources = app.path().resource_dir().map_err(|e| e.to_string())?;
-    let yt_dlp = yt_dlp()?;
     Ok(Config {
         data_dir: looptone_server::data_dir(),
         ui_dir: resources.join("ui"),
         token: None,
-        yt_dlp: Box::pin(async { Ok(yt_dlp) }),
+        yt_dlp: yt_dlp(),
         version: app.package_info().version.to_string(),
     })
 }
 
-/// yt-dlp and deno sit next to the app when the build had them (README.md). Otherwise the server
-/// runs the yt-dlp on the PATH.
+/// The server downloads yt-dlp and keeps it up to date, unless the owner names one of their own.
 #[cfg(desktop)]
-fn yt_dlp() -> Result<Program, String> {
-    let exe_dir = std::env::current_exe()
-        .ok()
-        .and_then(|exe| exe.parent().map(Path::to_path_buf))
-        .ok_or("Can't find the folder Looptone runs from.")?;
-    let mut program = Program::from_env();
-    let bundled = exe_dir.join(format!("yt-dlp{}", std::env::consts::EXE_SUFFIX));
-    if bundled.exists() {
-        program.path = bundled.into();
+fn yt_dlp() -> Source {
+    match std::env::var_os("LOOPTONE_YTDLP") {
+        Some(_) => Source::Given(Box::pin(async { Ok(Program::from_env()) })),
+        None => Source::Own,
     }
-    program.env.push(("PATH".into(), path_with(&exe_dir)?));
-    Ok(program)
 }
 
 /// Keep what the app and its server print in a file. A program with a window has nowhere else to
@@ -171,14 +182,6 @@ fn print_to(log: File) {
     use std::os::fd::AsRawFd;
     // SAFETY: a plain system call on two open files.
     unsafe { libc::dup2(log.as_raw_fd(), libc::STDERR_FILENO) };
-}
-
-/// PATH with the app's folder first: yt-dlp looks for deno on the PATH.
-#[cfg(desktop)]
-fn path_with(dir: &Path) -> Result<std::ffi::OsString, String> {
-    let path = std::env::var_os("PATH").unwrap_or_default();
-    let dirs = std::iter::once(dir.to_path_buf()).chain(std::env::split_paths(&path));
-    std::env::join_paths(dirs.collect::<Vec<PathBuf>>()).map_err(|e| e.to_string())
 }
 
 /// A page that shows `message`. A data URL, so it shows even before the bundled page has loaded.

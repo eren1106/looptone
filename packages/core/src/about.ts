@@ -16,6 +16,8 @@ export type YtDlpStatus = {
   latest: string | null;
   /** True when a newer release is out, or, with no word from GitHub, when it is 90 days old. */
   outdated: boolean;
+  /** It is Looptone's own copy, which the app downloads and keeps up to date without asking. */
+  managed: boolean;
 };
 
 /** POST /api/tools/yt-dlp/update */

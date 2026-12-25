@@ -12,6 +12,7 @@ use tokio::io::{AsyncBufReadExt, AsyncRead, AsyncReadExt, BufReader};
 use tokio::process::{Child, Command};
 
 use crate::error::{Error, Result};
+use crate::toolbox::Toolbox;
 
 pub struct Output {
     pub out: String,
@@ -40,6 +41,15 @@ impl Program {
     }
 }
 
+/// Where yt-dlp comes from.
+pub enum Source {
+    /// Looptone's own copy, which it downloads and keeps up to date (toolbox.rs).
+    Own,
+    /// The owner's, or the one a phone unpacks first: what needs yt-dlp waits for this, and the rest
+    /// of the server doesn't.
+    Given(BoxFuture<'static, Result<Program>>),
+}
+
 type Run = dyn Fn(Vec<String>, OnLine) -> BoxFuture<'static, Result<Output>> + Send + Sync;
 
 #[derive(Clone)]
@@ -49,8 +59,23 @@ impl YtDlp {
     /// Until `program` says how to start yt-dlp, everything that needs it waits.
     pub fn new(program: impl Future<Output = Result<Program>> + Send + 'static) -> YtDlp {
         let program = program.boxed().shared();
+        YtDlp::found_by(move || program.clone())
+    }
+
+    /// The toolbox's yt-dlp: whichever version is the newest when it runs.
+    pub fn own(toolbox: Arc<Toolbox>) -> YtDlp {
+        YtDlp::found_by(move || {
+            let toolbox = toolbox.clone();
+            async move { toolbox.program().await }
+        })
+    }
+
+    fn found_by<F>(find: impl Fn() -> F + Send + Sync + 'static) -> YtDlp
+    where
+        F: Future<Output = Result<Program>> + Send + 'static,
+    {
         YtDlp(Arc::new(move |args, on_line| {
-            let program = program.clone();
+            let program = find();
             Box::pin(async move {
                 let program = program.await?;
                 let mut command = Command::new(program.path);

@@ -1,5 +1,6 @@
-import { KARAOKE_MODEL_MB, karaokeReady, type Track } from "@looptone/core";
+import { KARAOKE_MODELS, karaokeVoices, type Track } from "@looptone/core";
 import { useEffect } from "react";
+import { formatTime } from "../format";
 import { inAndroidApp } from "../platform";
 import {
   downloadKaraokeModel,
@@ -8,6 +9,7 @@ import {
   refreshSetup,
   removeKaraoke,
   setKaraokeOn,
+  setKaraokeVoices,
   setSinger,
   useKaraoke,
 } from "../player/karaokeStore";
@@ -34,7 +36,7 @@ function KaraokeControl({ track }: { track: Track | null }) {
   const karaoke = useKaraoke();
   const { setup } = karaoke;
 
-  if (karaokeReady(setup)) {
+  if (karaokeVoices(setup, karaoke.voices)) {
     const on = track !== null && karaoke.on === track.id;
     const starting = on && karaoke.starting && !karaoke.unsupported;
     const [head, text] = tipOf(karaoke, on);
@@ -82,7 +84,7 @@ function KaraokeControl({ track }: { track: Track | null }) {
     );
   }
 
-  const model = setup?.model;
+  const model = setup?.all.model;
   return (
     <Menu
       label={model?.state === "downloading" ? "Karaoke, setting up" : "Karaoke, not set up"}
@@ -103,20 +105,29 @@ function KaraokeControl({ track }: { track: Track | null }) {
 }
 
 /** What the button's tooltip says: a few words, and a line that explains them. */
-function tipOf({ unsupported, failed, starting, singer }: KaraokeState, on: boolean) {
+function tipOf(state: KaraokeState, on: boolean) {
+  const { unsupported, failed, starting, singer } = state;
   if (!on) return ["Karaoke", "Play this song without the singer."];
   if (unsupported) return ["Karaoke", unsupported];
   if (failed) return ["Couldn't remove the vocals", failed];
-  if (starting) return ["Removing vocals", "The singer fades out in a moment."];
+  if (starting) return ["Removing vocals", leaving(state)];
   const level = singer === 0 ? "The singer is off." : `The singer is at ${percent(singer)}.`;
   return ["Karaoke on", `${level} Click to change it or turn karaoke off.`];
+}
+
+/** When the singer leaves. A computer slower than the song needs a head start on it. */
+function leaving({ leavesAt }: KaraokeState): string {
+  if (leavesAt === undefined) return "The singer fades out in a moment.";
+  return leavesAt === null
+    ? "This song ends before that's done. Next time it plays without the singer."
+    : `The singer fades out at ${formatTime(leavesAt * 1000)}. Next time it's from the start.`;
 }
 
 const percent = (level: number) => `${Math.round(level * 100)}%`;
 
 /** The popover while karaoke is on: how loud the singer is, and turning it off. */
 function Singer({ state, on, close }: { state: KaraokeState; on: boolean; close: () => void }) {
-  const { singer, unsupported, failed } = state;
+  const { singer, unsupported, failed, starting } = state;
   const problem = unsupported ?? failed;
   return (
     <div className="karaoke-setup">
@@ -127,22 +138,26 @@ function Singer({ state, on, close }: { state: KaraokeState; on: boolean; close:
       ) : problem ? (
         <p className="hint">Couldn't remove the vocals. {problem}</p>
       ) : (
-        <label className="karaoke-singer">
-          <span className="sound-row">
-            <span>Singer</span>
-            <span className="sound-value">{singer === 0 ? "Off" : percent(singer)}</span>
-          </span>
-          <input
-            type="range"
-            className="slider"
-            aria-valuetext={singer === 0 ? "Off" : percent(singer)}
-            min={0}
-            max={100}
-            value={Math.round(singer * 100)}
-            style={sliderFill(singer)}
-            onChange={(e) => setSinger(Number(e.target.value) / 100)}
-          />
-        </label>
+        <>
+          <label className="karaoke-singer">
+            <span className="sound-row">
+              <span>Singer</span>
+              <span className="sound-value">{singer === 0 ? "Off" : percent(singer)}</span>
+            </span>
+            <input
+              type="range"
+              className="slider"
+              aria-valuetext={singer === 0 ? "Off" : percent(singer)}
+              min={0}
+              max={100}
+              value={Math.round(singer * 100)}
+              style={sliderFill(singer)}
+              onChange={(e) => setSinger(Number(e.target.value) / 100)}
+            />
+            {starting && <span className="hint">{leaving(state)}</span>}
+          </label>
+          <BackingVocals state={state} />
+        </>
       )}
       <div className="karaoke-actions">
         <button
@@ -161,6 +176,35 @@ function Singer({ state, on, close }: { state: KaraokeState; on: boolean; close:
   );
 }
 
+/** Taking out only the lead singer. A model of its own does that, downloaded when first asked for. */
+function BackingVocals({ state: { setup, voices } }: { state: KaraokeState }) {
+  const model = setup?.[voices].model;
+  const coming = model?.state === "downloading";
+  const kept = (coming ? voices : karaokeVoices(setup, voices)) === "lead";
+  const line = coming
+    ? `Downloading… ${model.percent}%`
+    : model?.state === "failed"
+      ? `Couldn't download it. ${model.reason}`
+      : setup?.lead.model.state === "ready"
+        ? "Takes out the lead singer only"
+        : `Takes out the lead singer only. Needs a ${KARAOKE_MODELS.lead.mb} MB download, once.`;
+  return (
+    <button
+      type="button"
+      role="menuitemcheckbox"
+      aria-checked={kept}
+      className="autoplay-toggle karaoke-backing"
+      onClick={() => setKaraokeVoices(kept ? "all" : "lead")}
+    >
+      <span className="track-text">
+        <span>Keep backing vocals</span>
+        <span className="hint">{line}</span>
+      </span>
+      <span className="switch" />
+    </button>
+  );
+}
+
 /** The popover's words and actions for each step of the setup. */
 function SetUp({
   state,
@@ -173,7 +217,9 @@ function SetUp({
 }) {
   // The download may have finished elsewhere: ask again on each open.
   useEffect(refreshSetup, []);
-  const { setup, unsupported } = state;
+  const { unsupported, engine } = state;
+  const setup = state.setup?.all;
+  const { mb } = KARAOKE_MODELS.all;
 
   const item = (label: string, run: () => void, primary = false) => (
     <button
@@ -200,7 +246,7 @@ function SetUp({
     actions = (
       <>
         {item("Cancel download", () => {
-          removeKaraoke();
+          removeKaraoke("all");
           close();
         })}
         {item("Close", close)}
@@ -212,16 +258,18 @@ function SetUp({
       <p className="hint">Couldn't download the vocal remover. {failed}</p>
     ) : (
       <p className="hint">
-        Plays songs without the singer. Setting it up downloads a {KARAOKE_MODEL_MB} MB vocal
-        remover, once. It runs on this computer's graphics card.
+        Plays songs without the singer. Setting it up downloads a {mb} MB vocal remover, once.{" "}
+        {engine === "processor"
+          ? "There's no graphics card to use here, so it runs on the processor, which is slower."
+          : "It runs on this computer's graphics card."}
       </p>
     );
     actions = (
       <>
         {item(
-          failed ? "Try again" : `Set up · ${KARAOKE_MODEL_MB} MB`,
+          failed ? "Try again" : `Set up · ${mb} MB`,
           () => {
-            downloadKaraokeModel();
+            downloadKaraokeModel("all");
             // Karaoke starts for the song playing as soon as the vocal remover is here.
             if (track) setKaraokeOn(track);
             close();

@@ -22,6 +22,14 @@ test("serves built files and index.html for screens", async () => {
   expect(await (await app.request("/playlist/abc")).text()).toBe("<p>app</p>");
 });
 
+test("lets the page and its workers use threads", async () => {
+  for (const path of ["/", "/assets/app.js"]) {
+    const { headers } = await app.request(path);
+    expect(headers.get("cross-origin-opener-policy")).toBe("same-origin");
+    expect(headers.get("cross-origin-embedder-policy")).toBe("credentialless");
+  }
+});
+
 test("leaves API routes alone and answers unknown API paths with 404", async () => {
   expect(await (await app.request("/api/ping")).text()).toBe("pong");
   expect((await app.request("/api/nothing")).status).toBe(404);

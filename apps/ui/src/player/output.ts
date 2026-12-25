@@ -6,8 +6,8 @@ import playerUrl from "../karaoke/player.worklet?worker&url";
 import {
   followSpot,
   getKaraoke,
+  instrumentalOf,
   liveKaraoke,
-  playsInstrumental,
   subscribeKaraoke,
 } from "./karaokeStore";
 import { BANDS, normalizationGain, SLEEP_FADE_S, type Sleep, transition } from "./sound";
@@ -59,14 +59,10 @@ type Deck = {
   swapping: "playing" | "paused" | null;
 };
 
-/**
- * The URL a song plays from: its instrumental while karaoke is on for it and it is made. `now` is
- * what plays already: an instrumental plays on until its song can play live, with some singer.
- */
-const srcOf = (track: Track, now = ""): string => {
-  const instrumental = karaokeUrl(track.id);
-  const holds = now === instrumental && liveKaraoke(track.id) !== null;
-  return playsInstrumental(track.id) || holds ? instrumental : streamUrl(track.id);
+/** The URL a song plays from: its instrumental while karaoke is on for it and it is made. */
+const srcOf = (track: Track): string => {
+  const voices = instrumentalOf(track.id);
+  return voices ? karaokeUrl(track.id, voices) : streamUrl(track.id);
 };
 
 /**
@@ -356,8 +352,8 @@ export class Output extends EventTarget {
     for (const deck of this.decks) {
       // A song fading out ends as it is.
       if (!deck.track || deck === this.fading?.deck) continue;
-      const src = srcOf(deck.track, deck.src);
-      if (src === deck.src) continue;
+      const src = srcOf(deck.track);
+      if (src === deck.src || (src === streamUrl(deck.track.id) && this.holds(deck))) continue;
       const at = deck.el.currentTime;
       deck.swapping = deck.el.paused ? "paused" : "playing";
       deck.src = src;
@@ -365,6 +361,15 @@ export class Output extends EventTarget {
       deck.el.currentTime = at;
       if (deck.swapping === "playing") deck.el.play().catch(() => {});
     }
+  }
+
+  /**
+   * What a deck plays is good until its song can play live, and after that nobody hears the deck.
+   * An instrumental would otherwise stop for a singer who leaves again in a moment.
+   */
+  private holds(deck: Deck): boolean {
+    if (!deck.track || !liveKaraoke(deck.track.id)) return false;
+    return getKaraoke().on === deck.track.id || (this.karaoke?.deck === deck && this.karaoke.heard);
   }
 
   /** Give the song whose singer is taken out live to karaoke's player, or take it back. */

@@ -4,8 +4,8 @@ Karaoke turns the singer of any song down, or off, while the song plays. The tec
 **music source separation**, done live in small chunks: an AI model splits the song into music and
 singer, and the app plays as much of the singer as the listener wants.
 
-It all happens in the page, on the listener's own graphics card. The server only stores the model
-and the finished songs.
+It all happens in the page, on the listener's own graphics card, or on the processor where there is
+no graphics card to use. The server only stores the models and the finished songs.
 
 ## How the singer is removed
 
@@ -20,6 +20,28 @@ and the finished songs.
    chunks fade into each other, so the joins can't be heard.
 
 The model is **UVR-MDX-NET-Inst_HQ_4**, 56 MB, run by ONNX Runtime Web through **WebGPU**.
+
+## Keeping the backing vocals
+
+"Keep backing vocals" uses a second model, **UVR_MDXNET_KARA_2** (53 MB), which was trained to take
+out the lead singer only. It is downloaded the first time the switch is turned on, and karaoke goes
+on with the first model until it is here.
+
+Both models work the same way, on the same chunks. The second one sees pitches up to 17.6 kHz
+instead of 22 kHz, and its answers come back about 6% too quiet, so they are turned up.
+
+Only one model is loaded at a time. A song is saved separately for each, so switching back and
+forth on a song that was made both ways takes under a second.
+
+Measured on a made-up song with a voice in the middle and a quieter one spread to the sides:
+
+| Left in the song | Music | Lead voice | Backing voice |
+| --- | --- | --- | --- |
+| All vocals out | 98% | 2% | 15% |
+| Lead singer out | 99% | 2% | 89% |
+
+Real recordings weren't measured. A lead voice that is doubled or spread wide may be taken for
+backing vocals, and the other way round.
 
 ## Why it starts fast
 
@@ -48,6 +70,38 @@ flowchart LR
 
 Until a part is made, the song plays as it is. If the song catches up with what is made, the singer
 fades back in and the song never stops.
+
+## Without a graphics card
+
+Some computers have no graphics card a browser can use. There the same model runs on the processor,
+through **WebAssembly** with threads, one for each core up to 8. The page also changes over by
+itself when a graphics card fails.
+
+A processor can be slower than the song. Making the part being heard would then switch the singer
+off and on again every few seconds. So the chunks are planned backwards from the song's end, as in
+**deadline scheduling**: each must be made before the song gets to it.
+
+```text
+fast enough:  |--singer--|------------- no singer --------------|
+too slow:     |----------- singer -----------|--- no singer ----|
+                                             ^ from here on it stays ahead
+```
+
+- **The singer leaves once and doesn't come back.** The button says at what time that will be. The
+  plan is made again after every chunk, so it moves when the computer turns out faster or slower.
+- **The song's last chunk is made first**, to find out how fast the computer is. It is needed
+  anyway, and nobody is waiting for it.
+- **Chunks overlap less**: a new one starts every 5.8 seconds, not every 4.4, which is a quarter
+  less work. Only the poor edges of a chunk are covered twice.
+- **The rest is made after the song ends**, if most of the song was heard, so the next time it plays
+  without its singer from the start.
+- **Hovering the button only loads the model.** Making chunks would keep every core busy for
+  nothing.
+
+Threads need memory they share, and a browser only gives that to a **cross-origin isolated** page.
+Both servers send the page with the two headers that ask for it: `Cross-Origin-Opener-Policy:
+same-origin` and `Cross-Origin-Embedder-Policy: credentialless`. Without them karaoke still works,
+on one core.
 
 ## How the slider works
 
@@ -87,6 +141,11 @@ Measured on 2026-12-23 on one Windows 11 PC with an RTX 3050 Ti, in Chrome, with
 
 The whole song took 36 s to make in the background, about 6 times faster than it plays.
 
+On the processor, measured on 2026-12-25 on a laptop with 8 cores (Ryzen 7 5800H), plugged in, and a
+made-up 1-minute song: the singer was gone 15 s after the click, and the whole song took 52 s to
+make. Held to 2 threads, as a stand-in for a slow computer, the singer left at 0:46 and stayed away
+to the end. On battery each chunk took about a fifth longer.
+
 The output matches the first version's: the largest difference in any sample was 0.0000002, where
 full volume is 1.
 
@@ -94,16 +153,14 @@ full volume is 1.
 
 - **The model guesses.** Backing vocals, heavy echo, or an instrument that sounds like a voice can
   leave a faint singer behind, or take a little music away.
-- **It needs WebGPU.** Without it the button says why karaoke can't run. There is no fallback to
-  the processor.
+- **A slow computer without a graphics card can't start at once.** The first time a song plays, its
+  singer may stay for much of it.
 - **The Android app doesn't have it.**
 - **Memory.** The loaded model holds over 1 GB, so it is dropped 5 minutes after the last karaoke
   song.
 - **Songs over 20 minutes** are refused, because they would fill too much memory.
 - **M4A and MP3 files start slower in the middle of a song.** Only WebM files are read from the
   middle; others wait for the whole file to be decoded.
-- **All vocals go.** Removing only the lead singer and keeping the backing vocals needs a second
-  model, and isn't built.
 
 ## Where the code is
 
@@ -116,4 +173,4 @@ full volume is 1.
 | One song's karaoke, start to end | `apps/ui/src/karaoke/live.ts` |
 | Turning it on, the slider, saved songs | `apps/ui/src/player/karaokeStore.ts` |
 | Switching between the player and karaoke | `apps/ui/src/player/output.ts` |
-| Storing the model and the songs | `apps/server/src/karaoke.ts`, `apps/native/server/src/karaoke.rs` |
+| Storing the models and the songs | `apps/server/src/karaoke.ts`, `apps/native/server/src/karaoke.rs` |

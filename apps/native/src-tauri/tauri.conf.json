@@ -23,6 +23,15 @@
       "csp": null
     }
   },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDczMzAzQjVCNEE3MzNCMkUKUldRdU8zTktXenN3YzRuaVZYMnFROHFFWXpNUXJrR2V4T3VkRS9BaU04bkpYd01pQkh1dndzTWIK",
+      "endpoints": ["https://github.com/eren1106/looptone/releases/latest/download/latest.json"],
+      "windows": {
+        "installMode": "quiet"
+      }
+    }
+  },
   "bundle": {
     "active": true,
     "targets": ["nsis"],

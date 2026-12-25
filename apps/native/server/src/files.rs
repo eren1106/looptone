@@ -8,7 +8,7 @@ use axum::body::Body;
 use axum::http::header::{
     ACCEPT_RANGES, CACHE_CONTROL, CONTENT_LENGTH, CONTENT_RANGE, CONTENT_TYPE, RANGE,
 };
-use axum::http::{HeaderMap, StatusCode};
+use axum::http::{HeaderMap, HeaderName, StatusCode};
 use axum::response::{IntoResponse, Response};
 use tokio::fs::File;
 use tokio::io::{AsyncReadExt, AsyncSeekExt};
@@ -125,6 +125,10 @@ pub async fn serve_page(build: &Path, path: &str) -> Option<Response> {
         (CONTENT_TYPE, page_type(&path).to_owned()),
         (CONTENT_LENGTH, size.to_string()),
         (CACHE_CONTROL, keep.to_owned()),
+        // With these a browser lets the page's threads share memory, which karaoke needs to be
+        // quick on the processor. "credentialless" still lets it show pictures from other sites.
+        (HeaderName::from_static("cross-origin-opener-policy"), "same-origin".to_owned()),
+        (HeaderName::from_static("cross-origin-embedder-policy"), "credentialless".to_owned()),
     ];
     Some((headers, Body::from_stream(ReaderStream::with_capacity(file, CHUNK))).into_response())
 }
@@ -187,6 +191,8 @@ mod tests {
             let build = build.clone();
             async move {
                 let answer = serve_page(&build, path).await.unwrap();
+                assert_eq!(answer.headers()["cross-origin-opener-policy"], "same-origin");
+                assert_eq!(answer.headers()["cross-origin-embedder-policy"], "credentialless");
                 let keep = answer.headers()[CACHE_CONTROL].to_str().unwrap().to_owned();
                 (String::from_utf8(read(answer).await).unwrap(), keep)
             }

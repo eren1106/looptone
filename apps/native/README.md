@@ -33,8 +33,7 @@ arguments go to the CLI, for example `bun desktop:build --no-bundle` or
 
 A Mac build needs a Mac. Pushing a tag like `v0.2.0` makes GitHub Actions
 (`.github/workflows/release.yml`) build the Windows installer and an Apple
-Silicon `.dmg`, both with yt-dlp and deno inside, and attach them to a draft
-release. "Run workflow" on the Actions tab builds the same files without a
+Silicon `.dmg`, and attach them to a draft release. "Run workflow" on the Actions tab builds the same files without a
 release, as downloads on the run's page. The Mac app is ad-hoc signed, not notarized, so macOS asks once
 before it opens (System Settings → Privacy & Security → Open Anyway).
 
@@ -50,26 +49,39 @@ raises it but you.
 1. Raise `"version"`, for example to `0.2.0`, and commit it.
 2. Push a tag with the same number: `git tag v0.2.0` then `git push origin v0.2.0`. The
    release workflow builds from the tag and doesn't check that it matches the file.
-3. Publish the draft release on GitHub once its files look right.
+3. Publish the draft release on GitHub once its files look right. From then on installed desktop
+   apps update to it.
 
 Android won't install an APK over one with a higher version, so a release never goes back
 down. The same version again is fine.
 
+## How the desktop app updates itself
+
+The app reads `latest.json` of the newest published release 30 seconds after it starts and every 12
+hours (`src-tauri/src/updates.rs`, with Tauri's updater). It downloads a newer app while the music
+plays and installs it when the owner closes Looptone, or at once from Settings › About.
+
+An app only installs a file signed with the key whose public half is in `tauri.conf.json`
+(`plugins.updater.pubkey`). The private half is the repository secret `TAURI_SIGNING_PRIVATE_KEY`.
+Without that secret a release still has its installers, but no `latest.json`, so installed apps stay
+as they are.
+
+**Keep a copy of the private key.** Apps that are already installed trust no other, so if it is
+lost, everybody has to install the next version by hand. A new pair:
+`bun x tauri signer generate -w <file>`, run in this folder.
+
+The Android app doesn't update itself.
+
 ## yt-dlp and deno
 
-The server needs yt-dlp, and yt-dlp needs deno for YouTube. Without bundled
-copies the app uses the ones on the PATH. To ship them inside the app, put
-them in `src-tauri/binaries/` with the target triple in the name (`rustc
---print host-tuple` prints it):
+The server needs yt-dlp as its backup, and yt-dlp needs deno for YouTube. The desktop app doesn't
+bring them. It downloads both from GitHub 20 seconds after its first start, or as soon as a song
+needs them, and checks each file against the fingerprint GitHub gives (`server/src/toolbox.rs`).
 
-```
-src-tauri/binaries/yt-dlp-x86_64-pc-windows-msvc.exe   # yt-dlp.exe from github.com/yt-dlp/yt-dlp/releases
-src-tauri/binaries/deno-x86_64-pc-windows-msvc.exe     # deno.exe from github.com/denoland/deno/releases
-```
-
-Then build again. The build script adds each one it finds to
-`bundle.externalBin`, and the app's server runs the bundled yt-dlp, with the
-app's folder first on its PATH so yt-dlp finds deno. The folder is ignored by git.
+- They live in `tools/` in the data folder, one folder for each version, about 140 MB.
+- A newer yt-dlp is looked for at every start and every 12 hours, and used from the next song on.
+  Deno is renewed every 180 days.
+- `LOOPTONE_YTDLP` makes the app run that yt-dlp instead, and download nothing.
 
 ## Android
 

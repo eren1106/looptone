@@ -15,6 +15,7 @@ import {
   StatsIcon,
 } from "@looptone/ui/components/Icons";
 import favicon from "@looptone/ui/favicon.svg?url";
+import Analytics from "@vercel/analytics/astro";
 import homeDesktop from "../../../../docs/screenshots/home-desktop.png";
 import homeMobile from "../../../../docs/screenshots/home-mobile.png";
 import playlistMobile from "../../../../docs/screenshots/playlist-mobile.png";
@@ -123,6 +124,7 @@ const WAVE = Array.from(
       // Scroll entrances hide content until it is seen, so they only switch on when scripts run.
       document.documentElement.classList.add("js");
     </script>
+    <Analytics />
   </head>
   <body>
     <nav class="top">

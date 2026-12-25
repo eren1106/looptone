@@ -18,6 +18,7 @@ import type { Downloads } from "./downloads";
 import type { Edit, Library } from "./library";
 import type { LocalFiles } from "./local";
 import { reveal as openFileManager, type Reveal } from "./reveal";
+import { isSongList } from "./songOrder";
 
 const MAX_NAME = 200;
 const MAX_TRACKS = 1000;
@@ -136,6 +137,23 @@ export function libraryRoutes({
     const trackId = trackParam(c);
     if (!trackId) return bad(c, "track id");
     library.unlike(trackId);
+    return c.body(null, 204);
+  });
+
+  /** Move a song in Liked songs, Downloaded or Local files. */
+  api.patch("/lists/:list/:id", async (c) => {
+    const list = c.req.param("list");
+    const trackId = trackParam(c);
+    const input = await body(c);
+    if (!isSongList(list)) return bad(c, "list");
+    if (!trackId) return bad(c, "track id");
+    if (!isRecord(input)) return bad(c, "body");
+    const above = typeof input.above === "string" ? parseTrackId(input.above) : null;
+    if (above === null && input.above !== null) return bad(c, "above");
+    const move = library.order.move(list, trackId, above);
+    if (move === "not-found") return c.json({ error: "This song isn't in the list" }, 404);
+    if (move === "conflict")
+      return c.json({ error: "The list changed. Reload it and try again." }, 409);
     return c.body(null, 204);
   });
 
@@ -270,7 +288,7 @@ export function libraryRoutes({
     if (!tracks || tracks.length === 0) return bad(c, "songs");
     if (tracks.some((t) => isLocalId(t.id)))
       return c.json({ error: "Local files are on this computer already" }, 400);
-    downloads.request(tracks);
+    downloads.request(tracks, isRecord(input) && input.undo === true);
     return c.json(downloads.list(), 202);
   });
 

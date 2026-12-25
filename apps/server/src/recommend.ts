@@ -11,6 +11,7 @@ import {
   rank,
   type Signal,
   type Suggestion,
+  swapQuery,
   type Taste,
   type Track,
   type TrackId,
@@ -20,11 +21,12 @@ import {
 import { Hono } from "hono";
 import type { Catalog } from "./catalog";
 import type { Library } from "./library";
+import { isSongList } from "./songOrder";
 import type { Database } from "./sqlite";
 
 const SUGGESTIONS = 20;
 const RADIO_SIZE = 25;
-const PLAYLIST_SEEDS = 4;
+const LIST_SEEDS = 4;
 const PLAYLIST_ID = /^[A-Za-z0-9_-]{1,64}$/;
 
 type PlayRow = { track_id: TrackId; played_at: number; ms_listened: number; ended: number };
@@ -32,7 +34,7 @@ type PlayRow = { track_id: TrackId; played_at: number; ms_listened: number; ende
 type Options = {
   db: Database;
   library: Library;
-  catalog: Pick<Catalog, "upNext" | "song" | "artist">;
+  catalog: Pick<Catalog, "upNext" | "song" | "artist" | "searchSongs">;
   /** Artists the owner picked on first launch. */
   picked?: () => readonly { id: string; name: string }[];
   now?: () => number;
@@ -93,9 +95,13 @@ export function createRecommender({
     return buildTaste(signals, now(), picked());
   }
 
-  /** "Up next" for a song: what YouTube Music plays after it, each led there by its artist. */
+  /**
+   * "Up next" for a song: what YouTube Music plays after it, each led there by its artist. YouTube
+   * doesn't know the user's own files, so for one of those it is the song a search finds.
+   */
   async function upNext(seed: Track): Promise<Candidate[]> {
-    const id = videoIdOf(seed.id);
+    const song = videoIdOf(seed.id) ? seed : (await catalog.searchSongs(swapQuery(seed)))[0];
+    const id = song && videoIdOf(song.id);
     if (!id) return [];
     const name = seed.artists[0]?.name || seed.title;
     return (await catalog.upNext(id)).map((track) => ({ track, seed: name }));
@@ -105,6 +111,14 @@ export function createRecommender({
     const seed = library.tracks([id])[0] ?? (await catalog.song(id));
     if (!seed) return [];
     return rank(listening(), await upNext(seed), { now: now(), limit: SUGGESTIONS });
+  }
+
+  /** The songs of a playlist, or of Liked songs, Downloaded or Local files. */
+  function songsOf(from: "playlist" | "list", id: string): Track[] | null {
+    if (from === "list")
+      return isSongList(id) ? library.listSongs(id).map((saved) => saved.track) : null;
+    const playlist = PLAYLIST_ID.test(id) ? library.playlist(id as PlaylistId) : null;
+    return playlist?.tracks.map((saved) => saved.track) ?? null;
   }
 
   async function radio(from: RadioFrom, id: string): Promise<Suggestion[] | null> {
@@ -121,13 +135,12 @@ export function createRecommender({
       ];
       return rank(taste, candidates, { now: now(), limit: RADIO_SIZE, perArtist: 4 });
     }
-    const playlist = PLAYLIST_ID.test(id) ? library.playlist(id as PlaylistId) : null;
-    if (!playlist) return null;
-    const seeds = playlist.tracks
-      .map((t) => t.track)
-      .filter((t) => videoIdOf(t.id))
+    const songs = songsOf(from, id);
+    if (!songs) return null;
+    const online = songs.filter((t) => videoIdOf(t.id));
+    const seeds = (online.length > 0 ? online : songs)
       .sort((a, b) => (taste.tracks.get(b.id) ?? 0) - (taste.tracks.get(a.id) ?? 0))
-      .slice(0, PLAYLIST_SEEDS);
+      .slice(0, LIST_SEEDS);
     const candidates = (await gather(seeds.map(upNext))).flat();
     return rank(taste, candidates, { now: now(), limit: RADIO_SIZE });
   }
@@ -141,7 +154,7 @@ export function createRecommender({
   };
 }
 
-const RADIO_FROM: readonly RadioFrom[] = ["artist", "playlist"];
+const RADIO_FROM: readonly RadioFrom[] = ["artist", "playlist", "list"];
 
 export function recommendRoutes(recommender: Recommender) {
   const app = new Hono();

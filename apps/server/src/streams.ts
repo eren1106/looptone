@@ -11,6 +11,11 @@ export type Resolver = (videoId: VideoId, kind: StreamKind) => Promise<string>;
 /** Stop using a URL this long before YouTube's expiry, so that a song never starts on a dying URL. */
 export const EXPIRY_MARGIN_MS = 5 * 60_000;
 
+/** Songs looked up at once on a guess. One without a direct link keeps yt-dlp busy for seconds. */
+export const MAX_GUESSING = 2;
+/** Guesses kept waiting. The user has moved on from older ones. */
+export const MAX_GUESSES = 3;
+
 export type YtDlpResult = { out: string; err: string; code: number };
 
 /** `onLine` hears each line yt-dlp prints as it prints it; `signal` stops yt-dlp. */
@@ -137,6 +142,10 @@ export function createStreams(
   const pending = new Map<string, Promise<StreamUrl>>();
   const loudness = new Map<VideoId, Promise<number | null>>();
 
+  /** Songs the user may play, the latest guess last. */
+  const guesses: VideoId[] = [];
+  let guessing = 0;
+
   async function resolve(videoId: VideoId, kind: StreamKind): Promise<StreamUrl> {
     const errors: string[] = [];
     for (const resolver of resolvers) {
@@ -150,25 +159,58 @@ export function createStreams(
     throw new Error(`No stream URL for ${videoId}: ${errors.join(" | ")}`);
   }
 
+  function get(videoId: VideoId, kind: StreamKind = "audio"): Promise<StreamUrl> {
+    const key = `${kind}:${videoId}`;
+    const hit = cache.get(key);
+    if (hit && hit.expiresAt - EXPIRY_MARGIN_MS > now()) return Promise.resolve(hit);
+    const inFlight = pending.get(key);
+    if (inFlight) return inFlight;
+    const job = resolve(videoId, kind)
+      .then((stream) => {
+        cache.set(key, stream);
+        return stream;
+      })
+      .finally(() => pending.delete(key));
+    pending.set(key, job);
+    return job;
+  }
+
+  /** Look up the latest guesses first, a few at a time. */
+  function lookUpGuesses(): void {
+    while (guessing < MAX_GUESSING) {
+      const id = guesses.pop();
+      if (!id) return;
+      guessing++;
+      get(id)
+        // Only a guess: if the user does play the song, playing it says what is wrong.
+        .catch(() => {})
+        .finally(() => {
+          guessing--;
+          lookUpGuesses();
+        });
+    }
+  }
+
   return {
-    get(videoId: VideoId, kind: StreamKind = "audio"): Promise<StreamUrl> {
-      const key = `${kind}:${videoId}`;
-      const hit = cache.get(key);
-      if (hit && hit.expiresAt - EXPIRY_MARGIN_MS > now()) return Promise.resolve(hit);
-      const inFlight = pending.get(key);
-      if (inFlight) return inFlight;
-      const job = resolve(videoId, kind)
-        .then((stream) => {
-          cache.set(key, stream);
-          return stream;
-        })
-        .finally(() => pending.delete(key));
-      pending.set(key, job);
-      return job;
+    get,
+    /**
+     * The user may play this song soon: get its URL now, so that it starts at once. Never holds up
+     * a song that is really asked for, and drops old guesses rather than fall behind.
+     */
+    guess(videoId: VideoId): void {
+      const waiting = guesses.indexOf(videoId);
+      if (waiting >= 0) guesses.splice(waiting, 1);
+      guesses.push(videoId);
+      if (guesses.length > MAX_GUESSES) guesses.shift();
+      lookUpGuesses();
     },
-    /** Forget a URL that YouTube refused, so that the next get makes a new one. */
-    drop(videoId: VideoId, kind: StreamKind = "audio"): void {
-      cache.delete(`${kind}:${videoId}`);
+    /**
+     * Forget a URL that YouTube refused, so that the next get makes a new one. Only that URL: two
+     * requests can be refused at once, and the second must not throw away what the first just made.
+     */
+    drop(videoId: VideoId, url: string, kind: StreamKind = "audio"): void {
+      const key = `${kind}:${videoId}`;
+      if (cache.get(key)?.url === url) cache.delete(key);
     },
     /** Null when YouTube does not know or cannot be reached; a failure is asked again next time. */
     loudness(videoId: VideoId): Promise<number | null> {

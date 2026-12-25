@@ -258,8 +258,14 @@ export function createDownloads({
   pump();
 
   return {
+    /** The songs not saved yet, the latest request on top, then the saved ones in their order. */
     list(): Download[] {
-      const rows = q.all.all();
+      const all = q.all.all();
+      const byId = new Map<TrackId, Row>(all.map((r) => [r.track_id, r]));
+      const rows = [
+        ...all.filter((r) => r.path === null),
+        ...library.order.songs("downloaded").flatMap((s) => byId.get(s.trackId) ?? []),
+      ];
       const tracks = new Map(library.tracks(rows.map((r) => r.track_id)).map((t) => [t.id, t]));
       return rows.flatMap((row) => {
         const track = tracks.get(row.track_id);
@@ -267,8 +273,11 @@ export function createDownloads({
       });
     },
 
-    /** Queue YouTube songs, in the order given. Local files are left out: they are here already. */
-    request(tracks: readonly Track[]): void {
+    /**
+     * Queue YouTube songs, in the order given. Local files are left out: they are here already.
+     * `undo` brings back removed songs, to the place they had in the list.
+     */
+    request(tracks: readonly Track[], undo = false): void {
       const songs = tracks.flatMap((t) => {
         const id = videoIdOf(t.id);
         return id ? [{ track: t, id }] : [];
@@ -277,7 +286,10 @@ export function createDownloads({
       transaction(db, () => {
         library.saveTracks(songs.map((s) => s.track));
         // A millisecond apart, so that a playlist downloads in its own order.
-        for (const [i, s] of songs.entries()) q.request.run({ trackId: s.id, at: at + i });
+        for (const [i, s] of songs.entries()) {
+          if (!undo && !q.one.get({ trackId: s.id })) library.order.forget("downloaded", s.id);
+          q.request.run({ trackId: s.id, at: at + i });
+        }
       });
       pump();
     },

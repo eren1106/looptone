@@ -8,7 +8,7 @@ use axum::extract::{Path, Query, State};
 use axum::http::header::{CACHE_CONTROL, CONTENT_TYPE, X_CONTENT_TYPE_OPTIONS};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
-use axum::routing::{delete, get, post, put};
+use axum::routing::{delete, get, patch, post, put};
 use axum::{Json, Router};
 use serde_json::Value;
 
@@ -18,6 +18,7 @@ use crate::error::{Error, Result};
 use crate::library;
 use crate::link::parse_list_id;
 use crate::local::{parse_folders, picture_type, LocalLibrary};
+use crate::song_order::{move_song, SongList};
 use crate::types::{
     is_id_byte, parse_count, parse_play_report, parse_track, Download, HistoryPage, LastPlay,
     Playlist, PlaylistSummary, SavedTrack, Track,
@@ -33,6 +34,7 @@ pub fn routes() -> Router<Shared> {
     Router::new()
         .route("/likes", get(likes))
         .route("/likes/{id}", put(like).delete(unlike))
+        .route("/lists/{list}/{id}", patch(move_in_list))
         .route("/dislikes/{id}", put(dislike).delete(undislike))
         .route("/playlists", get(playlists).post(create_playlist))
         .route("/playlists/{id}", get(playlist).patch(rename_playlist).delete(delete_playlist))
@@ -102,13 +104,29 @@ async fn likes(State(app): AppState) -> Answer<Vec<SavedTrack>> {
 async fn like(State(app): AppState, Path(id): Path<String>, body: Bytes) -> Answer<SavedTrack> {
     let body = json_in(&body);
     let track = named_track(&id, &body)?;
-    let at = count_in(&body, "likedAt")?.unwrap_or_else(now_ms);
-    app.db.write(|c| library::like(c, &track, at)).map(Json)
+    let liked_at = count_in(&body, "likedAt")?;
+    app.db.write(|c| library::like(c, &track, liked_at)).map(Json)
 }
 
 async fn unlike(State(app): AppState, Path(id): Path<String>) -> Result<StatusCode> {
     let id = track_id(&id)?;
     app.db.write(|c| library::unlike(c, &id)).map(|()| StatusCode::NO_CONTENT)
+}
+
+/// Move a song in Liked songs, Downloaded or Local files.
+async fn move_in_list(
+    State(app): AppState,
+    Path((list, id)): Path<(String, String)>,
+    body: Bytes,
+) -> Result<StatusCode> {
+    let list = SongList::parse(&list).ok_or_else(|| Error::bad("list"))?;
+    let id = track_id(&id)?;
+    let above = match json_in(&body).get("above") {
+        Some(Value::Null) => None,
+        Some(Value::String(above)) => Some(track_id(above).map_err(|_| Error::bad("above"))?),
+        _ => return Err(Error::bad("above")),
+    };
+    app.db.write(|c| move_song(c, list, &id, above.as_ref())).map(|()| StatusCode::NO_CONTENT)
 }
 
 /// "Not for me" on a suggestion. DELETE takes it back.
@@ -249,7 +267,8 @@ async fn request_downloads(
     State(app): AppState,
     body: Bytes,
 ) -> Result<(StatusCode, Json<Vec<Download>>)> {
-    let tracks = parse_tracks(&json_in(&body)["tracks"], MAX_IMPORT)?;
+    let body = json_in(&body);
+    let tracks = parse_tracks(&body["tracks"], MAX_IMPORT)?;
     if tracks.is_empty() {
         return Err(Error::bad("songs"));
     }
@@ -257,7 +276,7 @@ async fn request_downloads(
         let here = "Local files are on this computer already";
         return Err(Error::Refused(StatusCode::BAD_REQUEST, here.into()));
     }
-    app.downloads.request(&tracks)?;
+    app.downloads.request(&tracks, body["undo"] == true)?;
     Ok((StatusCode::ACCEPTED, Json(app.downloads.list()?)))
 }
 
@@ -361,6 +380,38 @@ mod tests {
         let path = format!("/api/dislikes/{}", id(1));
         assert_eq!(s.status(Method::PUT, &path, sent(&song(1, "A"))).await, 204);
         assert_eq!(s.status(Method::DELETE, &path, Value::Null).await, 204);
+    }
+
+    #[tokio::test]
+    async fn a_song_moves_in_a_list_above_another_or_to_the_end() {
+        let s = app().await;
+        for n in 1..=3 {
+            let like = json!({ "track": song(n, "A"), "likedAt": n });
+            s.ok(Method::PUT, &format!("/api/likes/{}", id(n)), like).await;
+        }
+        let path = format!("/api/lists/liked/{}", id(1));
+        assert_eq!(s.status(Method::PATCH, &path, json!({ "above": id(3) })).await, 204);
+        assert_eq!(
+            titles(&s.get("/api/likes").await),
+            ["Mock Song 1", "Mock Song 3", "Mock Song 2"]
+        );
+        assert_eq!(s.status(Method::PATCH, &path, json!({ "above": null })).await, 204);
+        assert_eq!(
+            titles(&s.get("/api/likes").await),
+            ["Mock Song 3", "Mock Song 2", "Mock Song 1"]
+        );
+        let last = || json!({ "above": null });
+        for (path, body, status) in [
+            (path.clone(), json!({}), 400),
+            (path.clone(), json!({ "above": 3 }), 400),
+            (path.clone(), json!({ "above": "bad" }), 400),
+            ("/api/lists/liked/bad".into(), last(), 400),
+            (format!("/api/lists/mixes/{}", id(1)), last(), 400),
+            (path.clone(), json!({ "above": id(9) }), 409),
+            (format!("/api/lists/local/{}", id(1)), last(), 404),
+        ] {
+            assert_eq!(s.status(Method::PATCH, &path, body.clone()).await, status, "{path} {body}");
+        }
     }
 
     #[tokio::test]

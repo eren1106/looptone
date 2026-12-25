@@ -28,6 +28,7 @@ use crate::lrc::Lyrics;
 use crate::lyrics::{LyricsStore, LRCLIB};
 use crate::recommend::Recommender;
 use crate::reveal::reveal;
+use crate::song_order::SongList;
 use crate::stats::{self, StatsRange};
 use crate::streams::{StreamKind, Streams};
 use crate::taste::Taste;
@@ -382,6 +383,11 @@ async fn radio(
     match from.as_str() {
         "artist" => app.recommender.artist_radio(&id).await.map(Json),
         "playlist" => app.recommender.playlist_radio(&id).await.map(Json),
+        "list" => {
+            let list =
+                SongList::parse(&id).ok_or_else(|| Error::missing("Nothing to start from"))?;
+            app.recommender.list_radio(list).await.map(Json)
+        }
         _ => Err(Error::bad("radio source")),
     }
 }
@@ -545,6 +551,8 @@ mod tests {
             ("/api/album/MPRE1", 502),
             ("/api/radio/song/video_00001", 400),
             ("/api/radio/playlist/none", 404),
+            ("/api/radio/list/mixes", 404),
+            ("/api/radio/list/liked", 200),
             ("/api/stats/decade", 400),
             ("/api/stats/day/2026-02-30", 400),
             ("/api/import/preview?url=https://example.test/", 400),
@@ -591,7 +599,7 @@ mod tests {
     async fn prefetch_warms_up_songs_that_are_not_on_this_computer() {
         let s = app().await;
         (1..=5).for_each(|n| s.youtube.put(n, b"song"));
-        s.app.downloads.request(&[song(1, "A")]).unwrap();
+        s.app.downloads.request(&[song(1, "A")], false).unwrap();
         until(|| s.app.downloads.file(&id(1)).unwrap().is_some()).await;
         s.youtube.tube().asked.clear();
         let ids = json!([id(1), "bad", 7, id(2), id(3), id(4), id(5)]);

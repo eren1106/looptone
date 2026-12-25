@@ -624,7 +624,7 @@ mod tests {
         let old = now - 120 * DAY_MS;
         for n in 1..=4 {
             let at = if n == 4 { now } else { old - n as i64 };
-            me.db.write(|c| like(c, &song(n, "A"), at)).unwrap();
+            me.db.write(|c| like(c, &song(n, "A"), Some(at))).unwrap();
         }
         me.hears(&song(1, "A"), old, 60);
         me.hears(&song(2, "A"), now - HOUR, 60);

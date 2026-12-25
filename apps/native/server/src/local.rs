@@ -25,7 +25,8 @@ use crate::db::{now_ms, Db};
 use crate::error::{Error, Result};
 use crate::files::extension;
 use crate::jobs::lock;
-use crate::library::{all, first, put_setting, save_track, setting, tracks_by_id};
+use crate::library::{all, first, list_songs, put_setting, save_track, setting};
+use crate::song_order::{self, SongList};
 use crate::types::{Named, SavedTrack, Track, TrackId, TrackKind};
 
 /// The audio files a scan picks up.
@@ -232,7 +233,7 @@ pub struct Scanning {
     pub found: usize,
 }
 
-/// The music folders, how scanning goes, and every song found, newest first.
+/// The music folders, how scanning goes, and every song found, in the list's order.
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct LocalLibrary {
@@ -364,6 +365,7 @@ impl LocalFiles {
         self.db.write(|c| {
             for id in gone {
                 c.prepare_cached("DELETE FROM local_files WHERE track_id = ?1")?.execute([id])?;
+                song_order::forget(c, SongList::Local, id)?;
             }
             put_setting(c, LAST_SCAN, &result)
         })
@@ -411,17 +413,13 @@ impl LocalFiles {
     pub fn state(&self) -> Result<LocalLibrary> {
         let running = lock(&self.running).is_some();
         self.db.read(|c| {
-            let sql = "SELECT track_id, found_at FROM local_files ORDER BY found_at DESC, path";
-            let rows: Vec<(TrackId, i64)> = all(c, sql, [], |r| Ok((r.get(0)?, r.get(1)?)))?;
-            let mut tracks = tracks_by_id(c, rows.iter().map(|(id, _)| id))?;
-            let saved = |(id, added_at)| Some(SavedTrack { track: tracks.remove(&id)?, added_at });
             let last_scan = setting(c, LAST_SCAN)?.map(|json| serde_json::from_str(&json));
             Ok(LocalLibrary {
                 folders: setting(c, FOLDERS)?
                     .map_or(Ok(Vec::new()), |json| serde_json::from_str(&json))?,
                 scanning: running.then(|| Scanning { found: self.found.load(Ordering::Relaxed) }),
                 last_scan: last_scan.transpose()?,
-                tracks: rows.into_iter().filter_map(saved).collect(),
+                tracks: list_songs(c, SongList::Local)?,
             })
         })
     }
@@ -555,6 +553,33 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn songs_stay_in_the_users_order_and_new_files_go_on_top() {
+        let (local, folder) = (files(), TempFolder::new());
+        let name = |n: usize| format!("Mock Song {n}.wav");
+        let add = |n: usize, ms| drop(folder.write(&name(n), &wav(ms, &[])));
+        let order = |state: &LocalLibrary| -> Vec<String> {
+            state.tracks.iter().map(|t| t.track.title[10..].to_owned()).collect()
+        };
+        let put_last = |n: usize| {
+            let id = local_id(&folder.path(&name(n)));
+            local.db.write(|c| song_order::move_song(c, SongList::Local, &id, None)).unwrap();
+        };
+        (1..=3).for_each(|n| add(n, 100));
+        scan(&local, &[&folder.path("")]).await;
+        [3, 2, 1].into_iter().for_each(put_last);
+        add(4, 100);
+        // A changed file is the same song.
+        add(2, 200);
+        assert_eq!(order(&scan(&local, &[&folder.path("")]).await), ["4", "3", "2", "1"]);
+        // A file that goes away and comes back is a new one.
+        fs::remove_file(folder.path(&name(2))).unwrap();
+        scan(&local, &[&folder.path("")]).await;
+        put_last(4);
+        add(2, 100);
+        assert_eq!(order(&scan(&local, &[&folder.path("")]).await), ["2", "3", "1", "4"]);
+    }
+
+    #[tokio::test]
     async fn an_unplugged_drive_keeps_its_songs_and_a_folder_taken_out_loses_them() {
         let (local, folder) = (files(), TempFolder::new());
         folder.write("first/a.wav", &wav(100, &[("INAM", "From First")]));
@@ -575,7 +600,7 @@ mod tests {
         let (local, folder) = (files(), TempFolder::new());
         folder.write("mock song.wav", &wav(100, &[]));
         let before = scan(&local, &[&folder.path("")]).await;
-        local.db.write(|c| like(c, &before.tracks[0].track, 5)).unwrap();
+        local.db.write(|c| like(c, &before.tracks[0].track, Some(5))).unwrap();
         fs::rename(folder.path("mock song.wav"), folder.path("Mock Song.wav")).unwrap();
         let after = scan(&local, &[&folder.path("")]).await;
         assert_eq!(titles(&after), ["Mock Song"]);

@@ -1,4 +1,4 @@
-import type { PlaylistSummary, SavedTrack } from "@looptone/core";
+import type { PlaylistSummary, SavedTrack, SongList } from "@looptone/core";
 import { matchesName } from "./find";
 
 export type LibrarySort = "recent" | "name";
@@ -7,6 +7,11 @@ export const SORT_LABEL: Record<LibrarySort, string> = { recent: "Recent", name:
 export const NEXT_SORT: Record<LibrarySort, LibrarySort> = { recent: "name", name: "recent" };
 
 export const LIKED_NAME = "Liked songs";
+export const LIST_NAME: Record<SongList, string> = {
+  liked: LIKED_NAME,
+  downloaded: "Downloaded",
+  local: "Local files",
+};
 
 /** One entry on the Library screen. */
 export type Shelf =
@@ -29,7 +34,8 @@ export function arrangeLibrary(
   sort: LibrarySort,
   query: string,
 ): Shelf[] {
-  const liked: Shelf = { kind: "liked", songs: likes.length, updatedAt: likes[0]?.addedAt ?? null };
+  const lastLike = likes.reduce((last, l) => Math.max(last, l.addedAt), 0);
+  const liked: Shelf = { kind: "liked", songs: likes.length, updatedAt: lastLike || null };
   const sorted = [...playlists].sort(
     sort === "name" ? byName : (a, b) => b.updatedAt - a.updatedAt,
   );

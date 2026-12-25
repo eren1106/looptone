@@ -103,7 +103,7 @@ test("a refused link goes to yt-dlp on the same network, and is made again on a 
   const { direct } = youtube(() => offers(sound(251, { url: link(`${++n}`, ip) })));
   const streams = createStreams([direct.resolve, async () => link("yt-dlp", ip)]);
   const next = async () => {
-    streams.drop(id);
+    streams.drop(id, (await streams.get(id)).url);
     return (await streams.get(id)).url;
   };
   expect((await streams.get(id)).url).toBe(link("1"));

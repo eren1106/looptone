@@ -37,7 +37,7 @@ export type ToastAction = { label: string; run: () => void };
 
 export type Notify = (text: string, tone?: "info" | "error", action?: ToastAction) => void;
 
-/** Where a radio starts: a song plays first; an artist or a playlist leads to similar songs. */
+/** Where a radio starts: a song plays first; an artist or a list of songs leads to similar songs. */
 export type RadioSource =
   | { from: "song"; track: Track }
   | { from: RadioFrom; id: string; name: string };
@@ -212,7 +212,7 @@ export function usePlayer(notify: Notify): Player {
     if (askedFor.current === seed) return;
     askedFor.current = seed;
     getSuggestions(seed).then(
-      (suggestions) => dispatch({ type: "suggestions", suggestions }),
+      (suggestions) => dispatch({ type: "suggestions", after: seed, suggestions }),
       // Autoplay is extra. When it fails, the queue ends as it would with autoplay off.
       () => {},
     );

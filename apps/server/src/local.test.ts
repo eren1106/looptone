@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { mkdirSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { basename, dirname, join } from "node:path";
 import type { LocalLibrary, Playlist, SavedTrack, Track } from "@looptone/core";
+import * as fc from "fast-check";
 import { createApp } from "./app";
 import type { Catalog } from "./catalog";
 import { localId } from "./local";
@@ -154,6 +155,87 @@ describe("scanning music folders", () => {
     expect(after.tracks.find((t) => t.track.title === "Quiet One")?.addedAt).toBe(
       foundAt as number,
     );
+  });
+
+  test("a file renamed only in letter case stays in the library", async () => {
+    const { local } = memoryLibrary();
+    const root = tempDir();
+    put(join(root, "mock song.wav"), wav(0.1));
+    await local.setFolders([root]);
+    const before = local.state().tracks[0];
+    renameSync(join(root, "mock song.wav"), join(root, "Mock Song.wav"));
+    await local.scan();
+    expect(titles(local.state())).toEqual(["Mock Song"]);
+    // Windows ignores letter case, so there it is still the same song: likes and dates stay.
+    if (process.platform !== "win32") return;
+    expect(local.state().tracks[0]?.track.id).toBe(before?.track.id as Track["id"]);
+    expect(local.state().tracks[0]?.addedAt).toBe(before?.addedAt as number);
+    expect(local.state().lastScan).toMatchObject({ songs: 1, added: 0, removed: 0 });
+  });
+
+  test("after any changes on disk, a scan leaves exactly the songs that are there", async () => {
+    const names = ["a.wav", "A.wav", "b.wav", "sub/c.wav", "sub/C.WAV", "notes.txt"];
+    const change = fc.record({
+      name: fc.constantFrom(...names),
+      to: fc.constantFrom("write", "remove", "flip case"),
+      folders: fc.constantFrom(["."], [".", "sub"], ["sub", "."], ["sub"]),
+    });
+    const run = async (changes: { name: string; to: string; folders: readonly string[] }[]) => {
+      const { local, db } = memoryLibrary();
+      const root = tempDir();
+      mkdirSync(join(root, "sub"));
+      for (const { name, to, folders } of changes) {
+        const path = join(root, name);
+        const there = readdirSync(dirname(path)).find((f) => f === basename(path));
+        if (to === "write") put(path, wav(0.01));
+        else if (to === "remove") rmSync(path, { force: true });
+        else if (there) {
+          const flip = there === there.toLowerCase() ? there.toUpperCase() : there.toLowerCase();
+          renameSync(path, join(dirname(path), flip));
+        }
+        await local.setFolders(folders.map((f) => join(root, f)));
+        const onDisk = new Set(
+          folders.flatMap((f) =>
+            (readdirSync(join(root, f), { recursive: true }) as string[])
+              .filter((file) => /\.wav$/i.test(file))
+              .map((file) => join(root, f, file)),
+          ),
+        );
+        const found = local.state().tracks.map((t) => local.file(t.track.id));
+        expect(new Set(found)).toEqual(onDisk);
+        expect(local.state().lastScan?.songs).toBe(onDisk.size);
+      }
+      db.close();
+    };
+    await fc.assert(fc.asyncProperty(fc.array(change, { maxLength: 6 }), run), { numRuns: 40 });
+  });
+
+  test("songs stay in the order the user gave them, and new files go on top", async () => {
+    const { library, local } = memoryLibrary();
+    const root = tempDir();
+    const file = (n: number) => join(root, `Mock Song ${n}.wav`);
+    const id = (n: number) => localId(file(n));
+    const order = () => local.state().tracks.map((t) => Number(t.track.title.at(-1)));
+    for (const n of [1, 2, 3]) put(file(n), wav(0.1));
+    await local.setFolders([root]);
+    library.order.move("local", id(1), null);
+    library.order.move("local", id(3), id(2));
+    expect(order()).toEqual([3, 2, 1]);
+
+    put(file(4), wav(0.1));
+    // A changed file is the same song.
+    put(file(2), wav(0.2));
+    await local.scan();
+    expect(order()).toEqual([4, 3, 2, 1]);
+
+    // A file that goes away and comes back is a new one.
+    rmSync(file(2));
+    await local.scan();
+    expect(order()).toEqual([4, 3, 1]);
+    library.order.move("local", id(4), null);
+    put(file(2), wav(0.1));
+    await local.scan();
+    expect(order()).toEqual([2, 3, 1, 4]);
   });
 
   test("a folder that cannot be read keeps its songs; a folder taken out of the list loses them", async () => {

@@ -185,6 +185,16 @@ export const MIGRATIONS: readonly string[] = [
   `,
   // Home no longer shows mixes.
   "DROP TABLE mixes;",
+  // The order the user gave Liked songs, Downloaded and Local files. The highest place is on top. A
+  // song without a place came in after the last move, and goes above all that have one.
+  `
+  CREATE TABLE song_order (
+    list TEXT NOT NULL CHECK (list IN ('liked', 'downloaded', 'local')),
+    track_id TEXT NOT NULL REFERENCES tracks (track_id),
+    place INTEGER NOT NULL,
+    PRIMARY KEY (list, track_id)
+  ) WITHOUT ROWID;
+  `,
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.length;

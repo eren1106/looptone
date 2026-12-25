@@ -1,5 +1,6 @@
 import type { Track } from "@looptone/core";
 import { artistNames } from "../format";
+import { guessOnRest } from "../player/guess";
 import { type CurrentSong, isPlaying } from "../player/nowPlaying";
 import { Cover } from "./Cover";
 import { PauseIcon, PlayIcon } from "./Icons";
@@ -21,6 +22,7 @@ export function TrackTile({ track, nowPlaying, onPlay }: Props) {
       data-playing={playing || undefined}
       aria-label={`${playing ? "Pause" : "Play"} ${track.title} by ${artistNames(track)}`}
       onClick={onPlay}
+      {...guessOnRest(track)}
     >
       <Cover src={track.artworkUrl} seed={track.id} size={64} radius={0} />
       <span className="track-text grow">

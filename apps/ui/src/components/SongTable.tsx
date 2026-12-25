@@ -11,10 +11,12 @@ import {
 import { artistNames, formatAgo, formatDuration } from "../format";
 import { matchesSong } from "../library/find";
 import { dropIndex } from "../library/order";
+import { guessOnRest } from "../player/guess";
 import { type CurrentSong, isPlaying } from "../player/nowPlaying";
 import { AddToPlaylist } from "./AddToPlaylist";
 import { Cover } from "./Cover";
 import { DownloadButton, DownloadItem } from "./DownloadButton";
+import { useDrawnRows } from "./drawnRows";
 import { GripIcon, PauseIcon, PlayIcon, RemoveIcon } from "./Icons";
 import { LikeButton } from "./LikeButton";
 
@@ -37,9 +39,11 @@ type Props = {
   compact?: boolean;
 };
 
-type Drag = { from: number; over: number | null; after: boolean };
+/** A row's height, .song-row in styles.css. */
+const ROW_HEIGHT = 56;
 
-/** A playlist's songs: number, title, when added, length, and the row's tools. */
+/** The songs and not their positions: a download can finish, and land on top, during the drag. */
+type Drag = { id: TrackId; over: TrackId | null; after: boolean };
 
 /** The press landed on the row itself, not on one of its buttons. */
 function onRow(e: MouseEvent<HTMLElement>): boolean {
@@ -48,13 +52,14 @@ function onRow(e: MouseEvent<HTMLElement>): boolean {
   return target instanceof Element && e.currentTarget.contains(target) && !target.closest("button");
 }
 
+/** A list's songs: number, title, when added, length, and the row's tools. */
 export function SongTable(props: Props) {
   const { label, rows, nowPlaying, onPlay, onRemove, onMove, compact = false } = props;
   const query = props.query?.trim() ?? "";
   const [drag, setDrag] = useState<Drag | null>(null);
   const [announcement, setAnnouncement] = useState("");
-  /** The song whose grip gets focus back once a keyboard move has re-rendered the rows. */
-  const [focusId, setFocusId] = useState<TrackId | null>(null);
+  /** The song a keyboard move just moved: its grip gets focus back once the rows are drawn again. */
+  const [moved, setMoved] = useState<{ id: TrackId } | null>(null);
   const list = useRef<HTMLOListElement>(null);
   const keysHint = useId();
   const now = Date.now();
@@ -63,12 +68,20 @@ export function SongTable(props: Props) {
     .map((row, index) => ({ row, index }))
     .filter(({ row }) => query === "" || matchesSong(row.track, query));
 
+  const rowOf = (id: TrackId | null | undefined) =>
+    id ? rows.findIndex((row) => row.track.id === id) : -1;
+  const [dragged, over] = [rowOf(drag?.id), rowOf(drag?.over)];
+
+  const pieces = useDrawnRows(list, shown.length, ROW_HEIGHT, [
+    dragged,
+    moved ? shown.findIndex(({ row }) => row.track.id === moved.id) : -1,
+  ]);
+
   useEffect(() => {
-    if (!focusId) return;
-    const grip = list.current?.querySelector<HTMLElement>(`[data-grip="${focusId}"]`);
+    if (!moved) return;
+    const grip = list.current?.querySelector<HTMLElement>(`[data-grip="${moved.id}"]`);
     if (grip && document.activeElement !== grip) grip.focus();
-    setFocusId(null);
-  }, [focusId]);
+  }, [moved]);
 
   const move = (from: number, to: number) => {
     const track = rows[from]?.track;
@@ -87,28 +100,27 @@ export function SongTable(props: Props) {
     if (to === undefined) return;
     e.preventDefault();
     move(index, to);
-    setFocusId(id);
+    setMoved({ id });
   };
 
-  const onDragOver = (e: DragEvent<HTMLLIElement>, index: number) => {
+  const onDragOver = (e: DragEvent<HTMLLIElement>, id: TrackId) => {
     if (!drag) return;
     e.preventDefault();
     e.dataTransfer.dropEffect = "move";
     const box = e.currentTarget.getBoundingClientRect();
     const after = e.clientY > box.top + box.height / 2;
-    if (drag.over !== index || drag.after !== after) setDrag({ ...drag, over: index, after });
+    if (drag.over !== id || drag.after !== after) setDrag({ ...drag, over: id, after });
   };
 
   const onDrop = (e: DragEvent<HTMLLIElement>) => {
     e.preventDefault();
-    if (drag && drag.over !== null) move(drag.from, dropIndex(drag.from, drag.over, drag.after));
+    if (drag && dragged >= 0 && over >= 0) move(dragged, dropIndex(dragged, over, drag.after));
     setDrag(null);
   };
 
   /** Where the pink line shows while dragging. None where the drop would change nothing. */
   const dropLine = (index: number) => {
-    if (!drag || drag.over !== index || dropIndex(drag.from, index, drag.after) === drag.from)
-      return "";
+    if (!drag || over !== index || dropIndex(dragged, index, drag.after) === dragged) return "";
     return drag.after ? " drop-after" : " drop-before";
   };
 
@@ -124,7 +136,16 @@ export function SongTable(props: Props) {
         </div>
       )}
       <ol ref={list} className="song-list">
-        {shown.map(({ row, index }) => {
+        {pieces.map((piece) => {
+          if ("gap" in piece)
+            return (
+              <li
+                key={`gap ${piece.before}`}
+                aria-hidden="true"
+                style={{ height: piece.gap * ROW_HEIGHT }}
+              />
+            );
+          const { row, index } = shown[piece.row] as (typeof shown)[number];
           const { track } = row;
           const active = nowPlaying?.id === track.id;
           const playing = isPlaying(nowPlaying, track.id);
@@ -132,15 +153,19 @@ export function SongTable(props: Props) {
             // biome-ignore lint/a11y/useKeyWithClickEvents: a click on the row is a shortcut for its Play button, which keys reach
             <li
               key={track.id}
-              className={`song-grid song-row${drag?.from === index ? " dragging" : ""}${dropLine(index)}`}
+              className={`song-grid song-row${dragged === index ? " dragging" : ""}${dropLine(index)}`}
+              data-row={piece.row}
+              aria-setsize={shown.length}
+              aria-posinset={piece.row + 1}
               draggable={movable}
+              {...guessOnRest(track)}
               onDragStart={(e) => {
                 if (!movable) return;
-                setDrag({ from: index, over: null, after: false });
+                setDrag({ id: track.id, over: null, after: false });
                 e.dataTransfer.effectAllowed = "move";
                 e.dataTransfer.setData("text/plain", `${track.title} - ${artistNames(track)}`);
               }}
-              onDragOver={(e) => onDragOver(e, index)}
+              onDragOver={(e) => onDragOver(e, track.id)}
               onDrop={onDrop}
               onDragEnd={() => setDrag(null)}
               onClick={(e) => {

@@ -63,7 +63,7 @@ function KaraokeControl({ track }: { track: Track | null }) {
               icon={
                 <>
                   <KaraokeIcon />
-                  {starting && <ProgressRing percent={0} waiting />}
+                  {starting && <span className="spinner" aria-hidden="true" />}
                 </>
               }
               menuLabel="Karaoke"

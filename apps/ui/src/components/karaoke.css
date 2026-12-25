@@ -2,7 +2,14 @@
   display: inline-flex;
 }
 
-/* The ring sits around the microphone until the singer first fades out, or the model is here. */
+/* Around the microphone: a spinner until the singer first fades out, a ring that fills while the
+   model downloads. */
+.karaoke-btn .spinner {
+  position: absolute;
+  inset: 8px;
+  pointer-events: none;
+}
+
 .karaoke-btn .dl-ring {
   position: absolute;
   inset: 4px;

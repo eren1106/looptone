@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The splash screen before Android 12, which has none of its own: the window's background. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@color/splash" />
+    <item
+        android:drawable="@drawable/splash_logo"
+        android:gravity="center" />
+    <item
+        android:bottom="60dp"
+        android:drawable="@drawable/splash_name"
+        android:gravity="bottom|center_horizontal" />
+</layer-list>

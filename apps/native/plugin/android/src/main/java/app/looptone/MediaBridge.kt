@@ -1,6 +1,7 @@
 // Between the page's player and Android's media controls. The page tells Android what plays
 // (window.LooptoneAndroid.update); the notification and lock screen buttons, and unplugged
 // headphones, reach the page's player through window.looptoneMedia (apps/ui/src/player/androidMedia.ts).
+// The page also says when it shows, which ends the splash screen (Splash.kt).
 package app.looptone
 
 import android.content.Context
@@ -30,6 +31,12 @@ object MediaBridge {
 
     /** What the page calls. Its methods run on a background thread of the webview's. */
     private class PageSide {
+        /** The page's first screen is there: the splash screen may go. */
+        @JavascriptInterface
+        fun shown() {
+            main.post { Splash.end() }
+        }
+
         @JavascriptInterface
         fun update(json: String) {
             val state = JSONObject(json)

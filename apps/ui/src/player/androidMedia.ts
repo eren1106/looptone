@@ -1,6 +1,7 @@
 // The Android app's media notification and lock screen controls. The webview doesn't pass the
 // Media Session on to Android, so the app adds its own bridge: the page tells it what plays
-// (window.LooptoneAndroid, MediaBridge.kt), and its buttons call window.looptoneMedia.
+// (window.LooptoneAndroid, MediaBridge.kt), and its buttons call window.looptoneMedia. The page also
+// says when it shows, since the app keeps its splash screen until then.
 
 import type { Track } from "@looptone/core";
 
@@ -9,10 +10,15 @@ export type AndroidMediaAction = "play" | "pause" | "next" | "previous";
 declare global {
   interface Window {
     /** Present inside the Android app. */
-    LooptoneAndroid?: { update: (json: string) => void };
+    LooptoneAndroid?: { shown: () => void; update: (json: string) => void };
     /** What the Android app's media buttons call. */
     looptoneMedia?: (action: AndroidMediaAction) => void;
   }
+}
+
+/** Tell the Android app that the first screen is there. Does nothing elsewhere. */
+export function endAndroidSplash(): void {
+  window.LooptoneAndroid?.shown();
 }
 
 /** Tell the Android app what plays, or null when nothing does. Does nothing elsewhere. */

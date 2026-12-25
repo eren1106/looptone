@@ -42,4 +42,6 @@ dependencies {
     implementation("androidx.media:media:1.7.0")
     // ContextCompat.registerReceiver and NotificationCompat.
     implementation("androidx.core:core:1.13.1")
+    // The parent of the app's theme (res/values/splash.xml), as in Tauri's Android project.
+    implementation("com.google.android.material:material:1.12.0")
 }

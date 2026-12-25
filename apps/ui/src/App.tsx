@@ -12,6 +12,7 @@ import { LibraryProvider } from "./library/useLibrary";
 import { MiniBroadcast } from "./mini/channel";
 import { MiniPip, useMiniPlayer } from "./mini/useMiniPlayer";
 import { inDesktopApp } from "./platform";
+import { endAndroidSplash } from "./player/androidMedia";
 import { type CurrentSong, usePaused } from "./player/nowPlaying";
 import { RadioContext } from "./player/radio";
 import { usePlayer } from "./player/usePlayer";
@@ -49,6 +50,11 @@ export function App() {
   // Null until the owner saved or skipped the first-launch picks. If the server is down, the app
   // goes on without asking: its screens say what is wrong.
   const taste = useQuery(queries.taste());
+  // Nothing shows until that is known: the Android app keeps its splash screen for as long.
+  const shown = !taste.isPending;
+  useEffect(() => {
+    if (shown) endAndroidSplash();
+  }, [shown]);
   const player = usePlayer(notify);
   const mini = useMiniPlayer(notify);
   const playingId = current(player.state.queue)?.id ?? null;
@@ -234,7 +240,7 @@ export function App() {
     }
   };
 
-  if (taste.isPending) return null;
+  if (!shown) return null;
   if (taste.data === null)
     return (
       <>

@@ -94,7 +94,8 @@ fn show(app: &AppHandle, page: Url) -> tauri::Result<()> {
 
 /// A phone's main window opens on `page` itself (tauri.android.conf.json makes none before it).
 /// Android loads a window's first page late, so one shown until the server is ready could replace
-/// the server's page and stay. The Back button could return to it too.
+/// the server's page and stay. The Back button could return to it too. The phone
+/// keeps its splash screen until `page` says that it shows (Splash.kt).
 #[cfg(mobile)]
 fn show(app: &AppHandle, page: Url) -> tauri::Result<()> {
     WebviewWindowBuilder::new(app, "main", WebviewUrl::External(page)).build()?;
@@ -200,12 +201,14 @@ fn print_to(log: File) {
 }
 
 /// A page that shows `message`. A data URL, so it shows even before the bundled page has loaded.
+/// Its script ends the phone's splash screen, as the UI does (apps/ui/src/player/androidMedia.ts).
 fn error_page(message: &str) -> Url {
     let html = format!(
         "<!doctype html><meta charset=utf-8><title>Looptone</title>\
          <body style=\"margin:0;height:100vh;display:grid;place-items:center;background:#000;\
          color:#bbb;font:15px system-ui,sans-serif\"><p style=\"max-width:36em;padding:0 2em;\
-         line-height:1.5;white-space:pre-wrap\">{}</p>",
+         line-height:1.5;white-space:pre-wrap\">{}</p>\
+         <script>window.LooptoneAndroid?.shown()</script>",
         escape_html(message)
     );
     let mut encoded = String::from("data:text/html;charset=utf-8,");

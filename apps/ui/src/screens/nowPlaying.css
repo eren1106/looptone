@@ -22,7 +22,8 @@
   background: linear-gradient(180deg, hsl(var(--np-tint) 17%) 0%, hsl(var(--np-tint) 8%) 100%);
 }
 
-.np-close {
+/* Named with .np to win over .icon-btn, whose position kept the button in the page's flow. */
+.np > .np-close {
   position: absolute;
   top: 16px;
   left: 16px;

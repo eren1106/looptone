@@ -509,6 +509,15 @@ pub mod page {
         json!({ "contents": [shelf("Songs", rows)] })
     }
 
+    /// A search without a filter, whose top result opens a page of this kind ("ARTIST", "ALBUM").
+    pub fn top_result(id: &str, title: &str, kind: &str) -> Value {
+        let config = json!({ "pageType": format!("MUSIC_PAGE_TYPE_{kind}") });
+        let mut opens = opens(id);
+        opens["browseEndpoint"]["browseEndpointContextSupportedConfigs"] =
+            json!({ "browseEndpointContextMusicConfig": config });
+        json!({ "contents": [{ "musicCardShelfRenderer": { "title": text(title), "onTap": opens } }] })
+    }
+
     pub fn artist(name: &str, top_songs: Vec<Value>, albums: Vec<Value>) -> Value {
         json!({
             "header": { "musicImmersiveHeaderRenderer": { "title": text(name) } },

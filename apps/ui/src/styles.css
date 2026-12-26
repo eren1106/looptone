@@ -223,7 +223,9 @@ p {
 }
 
 .queue {
-  flex: 0 0 320px;
+  /* In a narrow window it gives some of its width to the main area, which shrinks along with it. */
+  flex: 0 1 320px;
+  min-width: 240px;
   padding: 16px 8px;
   display: flex;
   flex-direction: column;
@@ -591,6 +593,21 @@ p {
   background: var(--surface);
 }
 
+/* One height for every row: a long queue draws only those near the screen (drawnRows.tsx). */
+.queue-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.queue-rows > * {
+  flex: none;
+}
+
+.queue-rows > .qrow {
+  height: 60px;
+}
+
 .qrow-main {
   flex: 1;
   min-width: 0;
@@ -666,11 +683,13 @@ p {
   transition: transform 0.15s;
 }
 
-[aria-pressed="true"] > .switch {
+[aria-pressed="true"] > .switch,
+[aria-checked="true"] > .switch {
   background: var(--pink);
 }
 
-[aria-pressed="true"] > .switch::after {
+[aria-pressed="true"] > .switch::after,
+[aria-checked="true"] > .switch::after {
   transform: translateX(16px);
 }
 
@@ -841,6 +860,7 @@ p {
   letter-spacing: -0.03em;
   line-height: 1.05;
   text-wrap: balance;
+  overflow-wrap: anywhere;
 }
 
 .detail-body {
@@ -942,17 +962,11 @@ p {
   font-variant-numeric: tabular-nums;
 }
 
-/* Phone width: the title, the heart, and "⋯" for the rest. After every track-list rule above. */
-@container (max-width: 440px) {
-  .track-duration {
-    display: none;
-  }
-
-  .track-row {
-    gap: 12px;
-    padding: 8px;
-  }
-
+/*
+ * Narrow lists: the heart, and "⋯" for the rest, while the title still has room for a few words.
+ * After every track-list rule above.
+ */
+@container (max-width: 540px) {
   .track-item .row-tools > :not(.like-btn, .row-more) {
     display: none;
   }
@@ -960,6 +974,24 @@ p {
   .track-item .row-tools > .row-more {
     display: grid;
     opacity: 1;
+  }
+}
+
+/* Phone width: no length either. */
+@container (max-width: 440px) {
+  .track-item .track-duration {
+    display: none;
+  }
+
+  .track-row {
+    gap: 12px;
+    padding: 8px;
+  }
+}
+
+@container (max-width: 280px) {
+  .track-item .track-number {
+    display: none;
   }
 }
 
@@ -1202,97 +1234,12 @@ p {
   gap: 40px;
 }
 
-.welcome-hero {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 24px;
-  text-align: center;
-}
-
-.welcome-title {
-  font-size: 52px;
-  font-weight: 800;
-  letter-spacing: -0.03em;
-  line-height: 1.05;
-  text-wrap: balance;
-}
-
-.welcome-search {
-  position: relative;
-  width: 100%;
-  max-width: 600px;
-  display: flex;
-  align-items: center;
-}
-
-.welcome-search > .ic {
-  position: absolute;
-  left: 22px;
-  pointer-events: none;
-}
-
-.welcome-input {
-  width: 100%;
-  height: 62px;
-  padding: 0 24px 0 58px;
-  border-radius: 999px;
-  background: var(--surface);
-  border: 2px solid var(--line);
-  font-size: 18px;
-  appearance: none;
-}
-
-.welcome-input::placeholder {
-  color: var(--text-3);
-}
-
-.welcome-input::-webkit-search-cancel-button {
-  appearance: none;
-}
-
-.welcome-input:focus {
-  outline: none;
-  border-color: var(--text);
-}
-
-.welcome-line {
-  max-width: 480px;
-  font-size: 16px;
-  line-height: 1.5;
-  color: var(--text-2);
-  text-wrap: pretty;
-}
-
-.welcome-popular {
-  gap: 14px;
-}
-
-.welcome-subtitle {
-  font-size: 15px;
-  font-weight: 700;
-  color: var(--text-2);
-}
-
-.welcome-foot {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  font-size: 13px;
-  color: var(--text-3);
-}
-
 /* Song tiles */
 
 .tile-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr));
   gap: 8px;
-}
-
-.tile-grid-welcome {
-  grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr));
 }
 
 .tile {
@@ -1309,13 +1256,6 @@ p {
   transition: background 0.15s;
 }
 
-.tile-welcome {
-  gap: 12px;
-  height: 60px;
-  padding-right: 10px;
-  background: var(--panel);
-}
-
 .tile:hover {
   background: var(--hover);
 }
@@ -1327,10 +1267,6 @@ p {
 .tile-title {
   font-weight: 700;
   font-size: 15px;
-}
-
-.tile-welcome .tile-title {
-  font-size: 14px;
 }
 
 .tile-title.active {
@@ -1756,6 +1692,19 @@ p {
   border-color: var(--text);
 }
 
+/*
+ * The space before a list's find box takes no room of its own, not even the gap, so it never wraps
+ * along with the box. The box then fills the line it wrapped to.
+ */
+.list-actions > .grow {
+  flex-grow: 999;
+  margin-left: -16px;
+}
+
+.list-actions > .find-box {
+  flex: 1 1 240px;
+}
+
 /* Library */
 
 .library-head {
@@ -1993,6 +1942,7 @@ p {
 }
 
 .song-row {
+  /* SongTable's ROW_HEIGHT: a long table draws only the rows near the screen. */
   height: 56px;
   border-radius: 6px;
   cursor: pointer;
@@ -2093,8 +2043,11 @@ p {
   padding: 12px 12px 0;
 }
 
-/* Narrow tables. Last in the section: these must win over every song-table rule above. */
-@container (max-width: 640px) {
+/*
+ * Narrow tables. Last in the section: these must win over every song-table rule above. Each step
+ * comes while the title still has room for a few words.
+ */
+@container (max-width: 700px) {
   .song-added {
     display: none;
   }
@@ -2105,17 +2058,10 @@ p {
   }
 }
 
-/* Phone width: the title, the heart, and "⋯" for the rest. */
-@container (max-width: 440px) {
-  .song-time,
-  .song-num,
-  .song-head {
-    display: none;
-  }
-
-  .song-grid,
-  .songs-compact .song-grid {
-    grid-template-columns: minmax(0, 1fr) auto;
+/* Narrower: the heart, and "⋯" for the rest. */
+@container (max-width: 560px) {
+  .song-grid {
+    --tools: 84px;
   }
 
   .song-row .row-tools > :not(.like-btn, .row-more, .row-play) {
@@ -2134,6 +2080,20 @@ p {
   .song-row .row-tools > .row-more {
     display: grid;
     opacity: 1;
+  }
+}
+
+/* Phone width: no number, time or headings either. */
+@container (max-width: 440px) {
+  .song-time,
+  .song-num,
+  .song-head {
+    display: none;
+  }
+
+  .song-grid,
+  .songs-compact .song-grid {
+    grid-template-columns: minmax(0, 1fr) auto;
   }
 }
 
@@ -2180,6 +2140,8 @@ p {
 }
 
 .add-list {
+  /* The rows size by the list's own width, as song tables do. */
+  container-type: inline-size;
   list-style: none;
   margin: 0 -12px;
   padding: 0;
@@ -2226,6 +2188,27 @@ p {
 
 .pill-btn:hover:not(:disabled) {
   border-color: var(--text);
+}
+
+/* Narrow lists: the title keeps its room, and the reason goes, then the length. */
+@container (max-width: 600px) {
+  .add-row {
+    grid-template-columns: minmax(0, 1fr) 64px 88px;
+  }
+
+  .add-why {
+    display: none;
+  }
+}
+
+@container (max-width: 440px) {
+  .add-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .add-row > .song-time {
+    display: none;
+  }
 }
 
 /* Menus and dialogs */
@@ -2631,7 +2614,7 @@ p {
 
 .import-meta {
   flex: 1;
-  min-width: 260px;
+  min-width: min(260px, 100%);
   container-type: inline-size;
   display: flex;
   flex-direction: column;
@@ -2690,12 +2673,15 @@ p {
   color: var(--pink);
 }
 
+/* The rows size by the card's width: the sidebar and queue panel squeeze it. */
+.import-list {
+  container-type: inline-size;
+}
+
 .import-rows {
   margin: 0;
   padding: 0;
   list-style: none;
-  /* The rows size by the card's width: the sidebar and queue panel squeeze it. */
-  container-type: inline-size;
 }
 
 .import-row {
@@ -2737,6 +2723,21 @@ p {
   padding: 6px 0 0 36px;
   font-size: 14px;
   color: var(--text-2);
+}
+
+/* The smallest phones: the title, and nothing else beside the cover. */
+@container (max-width: 280px) {
+  .import-row {
+    grid-template-columns: 40px minmax(0, 1fr);
+  }
+
+  .import-row > :is(.track-number, .track-duration) {
+    display: none;
+  }
+
+  .import-more {
+    padding-left: 0;
+  }
 }
 
 .import-actions {

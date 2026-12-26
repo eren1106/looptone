@@ -5,13 +5,19 @@
   "scripts": {
     "start": "bun run src/index.ts",
     "dev": "cd ../.. && bun --watch apps/server/src/index.ts",
-    "compile": "bun build --compile --minify src/index.ts --outfile dist/looptone-server",
+    "build:node": "bun run scripts/build-node.ts",
+    "smoke:node": "bun run scripts/node-smoke.ts",
     "typecheck": "tsc --noEmit -p ."
   },
   "dependencies": {
+    "@hono/node-server": "^2.1.11",
     "@looptone/core": "workspace:*",
     "hono": "^4.13.23",
     "music-metadata": "^13.0.5",
     "youtubei.js": "^18.3.0"
+  },
+  "devDependencies": {
+    "@babel/core": "^8.1.8",
+    "@babel/plugin-transform-unicode-property-regex": "^8.1.5"
   }
 }

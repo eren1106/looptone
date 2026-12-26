@@ -30,7 +30,7 @@ LOOPTONE_PORT=4518 LOOPTONE_DATA_DIR=/tmp/looptone-test bun run --cwd apps/serve
 ```
 
 The repo is a Bun workspace: `packages/core` (logic shared by the UI and the server),
-`apps/server`, `apps/ui` and `apps/desktop`. The [system design](README.md#system-design) shows
+`apps/server`, `apps/ui` and `apps/native`. The [system design](README.md#system-design) shows
 how they fit together.
 
 ## Before you open a pull request
@@ -42,7 +42,12 @@ how they fit together.
   bun typecheck
   bun run test
   bun run --cwd apps/ui build
+  cargo test --manifest-path apps/native/server/Cargo.toml   # the apps' server
   ```
+
+- The apps have a server of their own, in Rust (`apps/native/server`), with the same API and the
+  same library file as `apps/server`. Change both, or say in the pull request that the other still
+  needs it.
 
 - Add or update tests when you change how something behaves.
 - Use mock data in tests ("Mock Artist", "Mock Song"), never real songs.

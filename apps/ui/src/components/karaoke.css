@@ -1,4 +1,15 @@
-/* The ring sits around the microphone while a song's vocals are removed or the model downloads. */
+.karaoke-ready {
+  display: inline-flex;
+}
+
+/* Around the microphone: a spinner until the singer first fades out, a ring that fills while the
+   model downloads. */
+.karaoke-btn .spinner {
+  position: absolute;
+  inset: 8px;
+  pointer-events: none;
+}
+
 .karaoke-btn .dl-ring {
   position: absolute;
   inset: 4px;
@@ -16,6 +27,51 @@
 
 .karaoke-setup .menu-title {
   padding: 2px 0 0;
+}
+
+.karaoke-singer {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.karaoke-singer .slider {
+  flex: none;
+  width: 100%;
+}
+
+/* In line with the slider above it, and lit from edge to edge like the menu's other items. */
+.autoplay-toggle.karaoke-backing {
+  margin: 0 -6px;
+  padding: 6px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.karaoke-backing:hover,
+.karaoke-backing:focus-visible {
+  background: var(--hover);
+}
+
+.karaoke-singer .hint,
+.karaoke-backing .hint {
+  font-weight: 400;
+}
+
+/* Elsewhere a slider shows its handle on hover. Here the handle says that this is a slider. */
+.karaoke-singer .slider::-webkit-slider-thumb {
+  opacity: 1;
+}
+
+.karaoke-singer .slider::-moz-range-thumb {
+  opacity: 1;
+}
+
+/* The popover opens where the button's tooltip is. */
+body:has(.karaoke-btn[aria-expanded="true"]) .tooltip {
+  display: none;
 }
 
 .karaoke-actions {

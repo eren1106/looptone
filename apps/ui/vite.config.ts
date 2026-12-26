@@ -6,7 +6,14 @@ const server = "http://127.0.0.1:4517";
 
 export default defineConfig({
   plugins: [react()],
-  server: { proxy: { "/api": server, "/stream": server, "/video": server } },
+  server: {
+    proxy: { "/api": server, "/stream": server, "/video": server },
+    // As the Looptone server sends them: karaoke's threads need them (apps/server/src/ui.ts).
+    headers: {
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Cross-Origin-Embedder-Policy": "credentialless",
+    },
+  },
   // Karaoke's worker loads ONNX Runtime, whose code and WebAssembly come in separate files.
   worker: { format: "es" },
   optimizeDeps: { exclude: ["onnxruntime-web"] },

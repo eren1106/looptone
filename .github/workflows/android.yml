@@ -1,0 +1,77 @@
+# Build the Android app's APK (apps/native/plugin, scripts/tauri.ts android). Runs on every push
+# to the android branch, from "Run workflow" on the Actions tab, and from release.yml on tags.
+# Download the APK from the run's page.
+#
+# With the ANDROID_KEYSTORE_BASE64 and ANDROID_KEYSTORE_PASSWORD secrets set, it builds a release
+# signed with that key, so each new APK installs over the last one and keeps its library. Without
+# them it builds a debug APK, signed with a new key every run: uninstall the old app first.
+name: android
+on:
+  push:
+    branches: [android]
+  workflow_dispatch:
+  workflow_call:
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/native/src-tauri -> target
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+      - run: bun install --frozen-lockfile
+      # The runner comes with the Android SDK and several NDKs.
+      - name: Use the newest NDK
+        run: |
+          echo "NDK_HOME=$ANDROID_NDK_LATEST_HOME" >> "$GITHUB_ENV"
+          echo "Android SDK: $ANDROID_HOME, NDK: $ANDROID_NDK_LATEST_HOME"
+      - name: Signing key
+        id: sign
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/looptone.p12"
+            # The Android build signs with the key these Gradle properties name, the way Android
+            # Studio's "Generate Signed APK" does. They live outside the project, so no key or
+            # password is ever in the repository.
+            props="${GRADLE_USER_HOME:-$HOME/.gradle}/gradle.properties"
+            mkdir -p "$(dirname "$props")"
+            {
+              echo "android.injected.signing.store.file=$RUNNER_TEMP/looptone.p12"
+              echo "android.injected.signing.store.password=$KEYSTORE_PASSWORD"
+              echo "android.injected.signing.key.alias=looptone"
+              echo "android.injected.signing.key.password=$KEYSTORE_PASSWORD"
+            } >> "$props"
+            echo "flags=" >> "$GITHUB_OUTPUT"
+          else
+            echo "No signing key in the secrets: building a debug APK."
+            echo "flags=--debug" >> "$GITHUB_OUTPUT"
+          fi
+      # The job log needs a GitHub login to read; an error note on the run's page doesn't. So a
+      # failed build puts the end of its output there.
+      - name: Build the APK
+        run: |
+          set -o pipefail
+          if ! bun run android:build ${{ steps.sign.outputs.flags }} 2>&1 | tee "$RUNNER_TEMP/build.log"; then
+            grep -nE "error|Error|FAILED|What went wrong" "$RUNNER_TEMP/build.log" | tail -n 40 > "$RUNNER_TEMP/errors.txt" || true
+            tail -n 60 "$RUNNER_TEMP/build.log" >> "$RUNNER_TEMP/errors.txt"
+            note=$(sed -e 's/%/%25/g' -e 's/\r//g' "$RUNNER_TEMP/errors.txt" | cut -c1-1000 | awk '{printf "%s%%0A", $0}')
+            echo "::error title=Android build failed::$note"
+            exit 1
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: looptone-android
+          path: apps/native/src-tauri/gen/android/app/build/outputs/apk/**/*.apk
+          if-no-files-found: error

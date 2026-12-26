@@ -140,6 +140,17 @@ describe("stats", () => {
     expect((await app.request("/stats/day/2026-02-30")).status).toBe(400);
   });
 
+  test("an artist spelled in capitals on one upload is one artist", async () => {
+    const { play, get } = setup();
+    const by = (n: number, name: string) => ({ ...song(n), artists: [{ id: "", name }] });
+    play(by(1, "MÖCK ARTIST"), at(2026, 3, 9));
+    play(by(2, "Möck Artist"), at(2026, 3, 8));
+    play(by(2, "Möck Artist"), at(2026, 3, 7));
+    const { artists, topArtists } = await get("week");
+    expect(artists).toBe(1);
+    expect(topArtists.map((a) => [a.name, a.plays])).toEqual([["Möck Artist", 3]]);
+  });
+
   test("favourite artists: the most played, then the picks", async () => {
     const pick = (n: number): ArtistSummary => ({
       id: `UC${n}`,

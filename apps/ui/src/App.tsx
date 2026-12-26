@@ -10,7 +10,9 @@ import { Toast, useToast } from "./components/Toast";
 import { DownloadsProvider } from "./library/useDownloads";
 import { LibraryProvider } from "./library/useLibrary";
 import { MiniBroadcast } from "./mini/channel";
-import { inDesktopApp, MiniPip, useMiniPlayer } from "./mini/useMiniPlayer";
+import { MiniPip, useMiniPlayer } from "./mini/useMiniPlayer";
+import { inDesktopApp } from "./platform";
+import { endAndroidSplash } from "./player/androidMedia";
 import { type CurrentSong, usePaused } from "./player/nowPlaying";
 import { RadioContext } from "./player/radio";
 import { usePlayer } from "./player/usePlayer";
@@ -29,8 +31,6 @@ import { type FocusRequest, SearchScreen } from "./screens/Search";
 import { SettingsScreen } from "./screens/Settings";
 import { StatsScreen } from "./screens/Stats";
 import { FirstTaste, TasteScreen } from "./screens/Taste";
-import { Welcome } from "./screens/Welcome";
-import { hasStarted, markStarted } from "./storage";
 
 const HOME: Route = { name: "home" };
 
@@ -50,6 +50,11 @@ export function App() {
   // Null until the owner saved or skipped the first-launch picks. If the server is down, the app
   // goes on without asking: its screens say what is wrong.
   const taste = useQuery(queries.taste());
+  // Nothing shows until that is known: the Android app keeps its splash screen for as long.
+  const shown = !taste.isPending;
+  useEffect(() => {
+    if (shown) endAndroidSplash();
+  }, [shown]);
   const player = usePlayer(notify);
   const mini = useMiniPlayer(notify);
   const playingId = current(player.state.queue)?.id ?? null;
@@ -63,17 +68,6 @@ export function App() {
   const [lyricsOpen, setLyricsOpen] = useState(false);
   const showNowPlaying = lyricsOpen && playingId !== null;
   const closeNowPlaying = useCallback(() => setLyricsOpen(false), []);
-
-  /** A song has played on this device, ever. Until then the first-launch screen shows. */
-  const [started, setStarted] = useState(hasStarted);
-  /** The user typed on the first-launch screen and moved on to Search, this visit only. */
-  const [typed, setTyped] = useState(false);
-  useEffect(() => {
-    if (started || !playingId) return;
-    markStarted();
-    setStarted(true);
-  }, [started, playingId]);
-  const showWelcome = !started && !typed && !playingId;
 
   /**
    * The screen comes from the URL, and the browser's history is the app's: its Back and Forward
@@ -156,12 +150,11 @@ export function App() {
     const onKey = (e: KeyboardEvent) => {
       if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== "k") return;
       e.preventDefault();
-      if (showWelcome) document.getElementById("welcome-search")?.focus();
-      else openSearch(true);
+      openSearch(true);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [openSearch, showWelcome]);
+  }, [openSearch]);
 
   const play = (tracks: readonly Track[], start: number) => player.play(tracks, start);
 
@@ -233,7 +226,7 @@ export function App() {
       case "downloaded":
         return <DownloadedScreen player={player} nowPlaying={nowPlaying} />;
       case "local":
-        return <LocalFilesScreen player={player} nowPlaying={nowPlaying} />;
+        return <LocalFilesScreen player={player} nowPlaying={nowPlaying} notify={notify} />;
       case "playlist":
         return (
           <PlaylistScreen
@@ -247,27 +240,11 @@ export function App() {
     }
   };
 
-  if (taste.isPending) return null;
+  if (!shown) return null;
   if (taste.data === null)
     return (
       <>
         <FirstTaste notify={notify} />
-        <Toast message={toast} onDismiss={dismissToast} />
-      </>
-    );
-
-  if (showWelcome)
-    return (
-      <>
-        <Welcome
-          onPlay={play}
-          onType={(text) => {
-            setTyped(true);
-            setQuery(text);
-            go({ name: "search" }, 0, text);
-            setSearchFocus({ selectAll: false });
-          }}
-        />
         <Toast message={toast} onDismiss={dismissToast} />
       </>
     );

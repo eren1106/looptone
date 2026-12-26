@@ -1,10 +1,12 @@
 import { describe, expect, test } from "bun:test";
+import * as fc from "fast-check";
 import {
   lengthMatches,
   mergeDuplicates,
   pickOfficialAudio,
   songKey,
   swapQuery,
+  VERSION_WORDS,
   versionWords,
 } from "./ladder";
 import type { Track, VideoId } from "./types";
@@ -193,5 +195,75 @@ describe("pickOfficialAudio", () => {
 
   test("never swaps an entry of unknown length", () => {
     expect(pickOfficialAudio(video({ durationMs: 0 }), [track({ durationMs: 0 })])).toBeNull();
+  });
+});
+
+describe("whatever the uploads are called", () => {
+  const version = fc.option(
+    fc.record({
+      word: fc.constantFrom(...VERSION_WORDS),
+      place: fc.constantFrom("", " at Mock Hall", " in Mock City 1995"),
+    }),
+  );
+  const upload = fc.record({
+    title: fc.constantFrom("Mock Song", "Mock Song Two", "Other Mock Song"),
+    version,
+    wrap: fc.constantFrom(
+      (v: string) => ` (${v})`,
+      (v: string) => ` [${v.toUpperCase()}]`,
+      (v: string) => ` - ${v}`,
+    ),
+    label: fc.constantFrom("", " (Official Video)", " | Mock Records"),
+    artist: fc.constantFrom("Mock Artist", "MockArtistVEVO", "Mock Artist - Topic", "Mock Band"),
+    durationMs: fc.integer({ min: 190_000, max: 210_000 }),
+  });
+  type Upload = typeof upload extends fc.Arbitrary<infer U> ? U : never;
+  const recording = (u: Upload) => (u.version ? `${u.version.word}${u.version.place}` : "");
+  const titleOf = (u: Upload) => `${u.title}${u.version ? u.wrap(recording(u)) : ""}`;
+  const singer = (u: Upload) => (u.artist === "Mock Band" ? "band" : "artist");
+  /** Results of a search for `entry`: like it but for a few things. */
+  const alike = fc.record({
+    other: upload,
+    same: fc.subarray(["title", "version", "artist", "durationMs"] as const),
+  });
+
+  test("a video is only swapped for the same song, singer, recording and length", () => {
+    let swaps = 0;
+    fc.assert(
+      fc.property(upload, fc.array(alike, { maxLength: 6 }), (entry, results) => {
+        const others = results.map(({ other, same }) => ({
+          ...other,
+          ...Object.fromEntries(same.map((key) => [key, entry[key]])),
+        }));
+        const mine = video({
+          title: `${titleOf(entry)}${entry.label}`,
+          artists: [{ id: "", name: entry.artist }],
+          durationMs: entry.durationMs,
+        });
+        const official = others.map((u) => ({
+          u,
+          track: track({
+            title: titleOf(u),
+            artists: [{ id: "UC", name: u.artist.replace(/VEVO$| - Topic$/, "") }],
+            durationMs: u.durationMs,
+          }),
+        }));
+        const picked = pickOfficialAudio(
+          mine,
+          official.map((o) => o.track),
+        );
+        if (!picked) return;
+        swaps++;
+        const { u } = official.find((o) => o.track === picked) as (typeof official)[number];
+        // The official title may name the recording in fewer words, never in other ones.
+        expect(u.version?.word).toBe(entry.version?.word as never);
+        expect(["", entry.version?.place]).toContain(u.version?.place ?? "");
+        expect(singer(u)).toBe(singer(entry));
+        expect(Math.abs(u.durationMs - entry.durationMs)).toBeLessThanOrEqual(3000);
+        expect(entry.title).toContain(u.title);
+      }),
+      { numRuns: 2000 },
+    );
+    expect(swaps).toBeGreaterThan(100);
   });
 });

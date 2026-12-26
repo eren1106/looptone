@@ -76,8 +76,9 @@ export function innertube(): Promise<Innertube> {
   return client;
 }
 
-const firstShelf = (r: { contents?: unknown }) =>
-  (r.contents as Shelf[] | undefined)?.[0]?.contents;
+/** The rows a search found. When YouTube corrects a typo, a box that says so comes before them. */
+export const firstShelf = (r: { contents?: unknown }) =>
+  (r.contents as Shelf[] | undefined)?.find((s) => s.type === "MusicShelf")?.contents;
 
 /**
  * YouTube Music answered with an empty page. The web client's alert says whether the playlist is

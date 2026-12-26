@@ -25,6 +25,7 @@ import {
   shelfName,
 } from "../library/arrange";
 import { useLibrary } from "../library/useLibrary";
+import { inAndroidApp } from "../platform";
 import { usePaused } from "../player/nowPlaying";
 import type { Notify, Player } from "../player/usePlayer";
 import { useNavigation } from "../route";
@@ -85,8 +86,7 @@ export function LibraryScreen({ player, notify }: Props) {
         return;
       }
     }
-    if (tracks.length > 0)
-      player.dispatch({ type: "playNow", tracks, start: 0, loop: shelf.kind === "playlist" });
+    if (tracks.length > 0) player.dispatch({ type: "playNow", tracks, start: 0, loop: true });
   };
 
   const songs = (shelf: Shelf) =>
@@ -126,14 +126,16 @@ export function LibraryScreen({ player, notify }: Props) {
           <DownloadIcon />
           Downloaded
         </button>
-        <button
-          type="button"
-          className="chip-btn"
-          onClick={() => navigation.open({ name: "local" })}
-        >
-          <FolderIcon />
-          Local files
-        </button>
+        {!inAndroidApp && (
+          <button
+            type="button"
+            className="chip-btn"
+            onClick={() => navigation.open({ name: "local" })}
+          >
+            <FolderIcon />
+            Local files
+          </button>
+        )}
         <button
           type="button"
           className="chip-btn"

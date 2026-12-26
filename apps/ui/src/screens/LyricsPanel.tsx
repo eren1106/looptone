@@ -1,11 +1,18 @@
 import { currentLine, type LyricLine, type Lyrics, type TrackId } from "@looptone/core";
 import { useQuery } from "@tanstack/react-query";
 import { type ReactNode, useEffect, useRef } from "react";
-import { InfoIcon, NoteIcon } from "../components/Icons";
+import { ChevronDownIcon, InfoIcon, NoteIcon } from "../components/Icons";
 import { queries } from "../queries";
 
 /** After the user scrolls the lyrics, they stay where the user put them for this long. */
 const HOLD_SCROLL_MS = 4000;
+
+/** What to say when a song has no words to show. */
+const NO_WORDS = {
+  instrumental: "Instrumental",
+  none: "No lyrics for this song yet",
+  offline: "Lyrics need a connection",
+};
 
 type Props = {
   trackId: TrackId;
@@ -40,23 +47,69 @@ export function LyricsPanel({ trackId, positionMs, onSeek }: Props) {
       );
     case "instrumental":
       return (
-        <Message icon={<NoteIcon size={28} />} title="Instrumental">
+        <Message icon={<NoteIcon size={28} />} title={NO_WORDS.instrumental}>
           No words in this one. Just listen.
         </Message>
       );
     case "none":
       return (
-        <Message icon={<NoLyricsIcon />} title="No lyrics for this song yet">
+        <Message icon={<NoLyricsIcon />} title={NO_WORDS.none}>
           Looptone checks again the next time you play it.
         </Message>
       );
     case "offline":
       return (
-        <Message icon={<OfflineIcon />} title="Lyrics need a connection">
+        <Message icon={<OfflineIcon />} title={NO_WORDS.offline}>
           Download a song and its lyrics come with it.
         </Message>
       );
   }
+}
+
+/**
+ * On a phone, under the song: the line sung now and the next one. Pressing them opens the lyrics.
+ * Without words to show, a quiet note says why.
+ */
+export function LyricsStrip({
+  trackId,
+  positionMs,
+  onOpen,
+}: {
+  trackId: TrackId;
+  positionMs: number;
+  onOpen: () => void;
+}) {
+  const lyrics: Lyrics | null = useQuery(queries.lyrics(trackId)).data ?? null;
+
+  if (!lyrics) return <p className="np-strip np-strip-note">Finding the lyrics…</p>;
+  if (lyrics.kind !== "synced" && lyrics.kind !== "plain")
+    return <p className="np-strip np-strip-note">{NO_WORDS[lyrics.kind]}</p>;
+
+  const synced = lyrics.kind === "synced";
+  // Before the first line, and where a line has no words, there is only music.
+  const at = synced ? currentLine(lyrics.lines, positionMs) : 0;
+  const [first, second] = synced
+    ? [at, at + 1].map((i) => (i < lyrics.lines.length ? lyrics.lines[i]?.text || "♪" : ""))
+    : lyrics.lines.filter(Boolean);
+  return (
+    <button type="button" className="np-strip" onClick={onOpen}>
+      <span className="sr-only">Open the lyrics: </span>
+      {/* A new key for each line, so it slides in. */}
+      <span key={at} className="np-strip-words">
+        {/* Words that aren't synced are never lit: nobody knows if they are being sung. */}
+        <span className={synced ? "np-strip-now" : "np-strip-next ellipsis"}>{first}</span>
+        <span className="np-strip-next ellipsis">{second}</span>
+      </span>
+      <ChevronDownIcon size={24} />
+    </button>
+  );
+}
+
+function centre(list: HTMLElement, at: number, behavior: ScrollBehavior): void {
+  const line = list.children[Math.max(0, at)] as HTMLElement | undefined;
+  if (!line) return;
+  const top = line.offsetTop - list.clientHeight / 2 + line.clientHeight / 2;
+  list.scrollTo({ top, behavior });
 }
 
 function SyncedLyrics({
@@ -76,11 +129,35 @@ function SyncedLyrics({
   useEffect(() => {
     const list = box.current;
     if (!list || Date.now() - userScrolledAt.current < HOLD_SCROLL_MS) return;
-    const line = list.children[Math.max(0, now)] as HTMLElement | undefined;
-    if (!line) return;
-    const top = line.offsetTop - list.clientHeight / 2 + line.clientHeight / 2;
-    list.scrollTo({ top, behavior: "smooth" });
+    centre(list, now, "smooth");
   }, [now]);
+
+  // The lyrics open at the current line, and stay on it when the phone turns.
+  const nowRef = useRef(now);
+  nowRef.current = now;
+  useEffect(() => {
+    const list = box.current;
+    if (!list) return;
+    const recentre = (behavior: ScrollBehavior) => {
+      if (Date.now() - userScrolledAt.current >= HOLD_SCROLL_MS)
+        centre(list, nowRef.current, behavior);
+    };
+    const sized = new ResizeObserver(() => {
+      // Closed on a phone: they open at the current line, wherever the user had scrolled to.
+      if (list.clientHeight === 0) userScrolledAt.current = 0;
+      else recentre("instant");
+    });
+    // Lines grow and shrink over a moment, which moves the current one off the middle.
+    const onGrown = (e: TransitionEvent) => {
+      if (e.propertyName === "font-size") recentre("smooth");
+    };
+    sized.observe(list);
+    list.addEventListener("transitionend", onGrown);
+    return () => {
+      sized.disconnect();
+      list.removeEventListener("transitionend", onGrown);
+    };
+  }, []);
 
   useEffect(() => {
     const list = box.current;

@@ -1,3 +1,4 @@
+import { spawn } from "node:child_process";
 import type { StreamUrl, VideoId } from "@looptone/core";
 import type { Innertube } from "youtubei.js";
 
@@ -10,6 +11,11 @@ export type Resolver = (videoId: VideoId, kind: StreamKind) => Promise<string>;
 /** Stop using a URL this long before YouTube's expiry, so that a song never starts on a dying URL. */
 export const EXPIRY_MARGIN_MS = 5 * 60_000;
 
+/** Songs looked up at once on a guess. One without a direct link keeps yt-dlp busy for seconds. */
+export const MAX_GUESSING = 2;
+/** Guesses kept waiting. The user has moved on from older ones. */
+export const MAX_GUESSES = 3;
+
 export type YtDlpResult = { out: string; err: string; code: number };
 
 /** `onLine` hears each line yt-dlp prints as it prints it; `signal` stops yt-dlp. */
@@ -20,17 +26,37 @@ export function runYtDlp(args: string[], options: YtDlpOptions = {}): Promise<Yt
   return execYtDlp(["--no-update", ...args], options);
 }
 
+/**
+ * The program to start for yt-dlp and its arguments: LOOPTONE_YTDLP, else the yt-dlp on the PATH.
+ * LOOPTONE_YTDLP_PREFIX, a JSON list, goes before `args`. The Android app needs it: there yt-dlp
+ * is a script that the bundled Python runs, with the bundled QuickJS as its JavaScript engine.
+ */
+export function ytDlpCommand(
+  args: string[],
+  env: Record<string, string | undefined> = process.env,
+): [string, string[]] {
+  const prefix: unknown = env.LOOPTONE_YTDLP_PREFIX ? JSON.parse(env.LOOPTONE_YTDLP_PREFIX) : [];
+  if (!Array.isArray(prefix) || !prefix.every((a) => typeof a === "string"))
+    throw new Error("LOOPTONE_YTDLP_PREFIX must be a JSON list of strings");
+  return [env.LOOPTONE_YTDLP ?? "yt-dlp", [...prefix, ...args]];
+}
+
 /** runYtDlp without its --no-update, for the one call that updates yt-dlp. */
 export async function execYtDlp(args: string[], options: YtDlpOptions = {}): Promise<YtDlpResult> {
-  const bin = process.env.LOOPTONE_YTDLP ?? "yt-dlp";
-  const proc = Bun.spawn([bin, ...args], { stdout: "pipe", stderr: "pipe" });
+  const [bin, all] = ytDlpCommand(args);
+  const proc = spawn(bin, all, { stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
   const stop = () => proc.kill();
   options.signal?.addEventListener("abort", stop, { once: true });
   try {
+    // "error" comes when yt-dlp could not start at all, such as when it is not installed.
+    const exited = new Promise<number>((resolve, reject) => {
+      proc.once("error", reject);
+      proc.once("close", (code) => resolve(code ?? 1));
+    });
     const [out, err, code] = await Promise.all([
       readLines(proc.stdout, options.onLine),
-      new Response(proc.stderr).text(),
-      proc.exited,
+      readLines(proc.stderr),
+      exited,
     ]);
     return { out, err, code };
   } finally {
@@ -39,22 +65,23 @@ export async function execYtDlp(args: string[], options: YtDlpOptions = {}): Pro
 }
 
 /** All the text of `stream`, handing each line to `onLine` as soon as it ends. */
-export async function readLines(
-  stream: ReadableStream<Uint8Array>,
+async function readLines(
+  stream: AsyncIterable<Uint8Array>,
   onLine?: (line: string) => void,
 ): Promise<string> {
-  if (!onLine) return new Response(stream).text();
   const decoder = new TextDecoder();
   let all = "";
   let rest = "";
   for await (const chunk of stream) {
     const text = decoder.decode(chunk, { stream: true });
     all += text;
+    if (!onLine) continue;
     const lines = (rest + text).split(/\r?\n|\r/);
     rest = lines.pop() ?? "";
     for (const line of lines) onLine(line);
   }
-  if (rest) onLine(rest);
+  all += decoder.decode();
+  if (onLine && rest) onLine(rest);
   return all;
 }
 
@@ -66,10 +93,7 @@ const FORMATS: Record<StreamKind, string> = {
   video: "bestvideo[height<=720][ext=mp4]/bestvideo[height<=720]",
 };
 
-/**
- * yt-dlp: about 2–4 s per URL. The youtubei.js iOS client is faster, but its URLs serve only the
- * first ~1.1 MB of a song without a PO token, so it cannot play a whole song.
- */
+/** yt-dlp: about 2–5 s per URL. The backup for when YouTube gives no direct link (direct.ts). */
 export const ytDlp: Resolver = async (videoId, kind) => {
   const { out, err, code } = await runYtDlp([
     "--no-playlist",
@@ -118,6 +142,10 @@ export function createStreams(
   const pending = new Map<string, Promise<StreamUrl>>();
   const loudness = new Map<VideoId, Promise<number | null>>();
 
+  /** Songs the user may play, the latest guess last. */
+  const guesses: VideoId[] = [];
+  let guessing = 0;
+
   async function resolve(videoId: VideoId, kind: StreamKind): Promise<StreamUrl> {
     const errors: string[] = [];
     for (const resolver of resolvers) {
@@ -131,25 +159,58 @@ export function createStreams(
     throw new Error(`No stream URL for ${videoId}: ${errors.join(" | ")}`);
   }
 
+  function get(videoId: VideoId, kind: StreamKind = "audio"): Promise<StreamUrl> {
+    const key = `${kind}:${videoId}`;
+    const hit = cache.get(key);
+    if (hit && hit.expiresAt - EXPIRY_MARGIN_MS > now()) return Promise.resolve(hit);
+    const inFlight = pending.get(key);
+    if (inFlight) return inFlight;
+    const job = resolve(videoId, kind)
+      .then((stream) => {
+        cache.set(key, stream);
+        return stream;
+      })
+      .finally(() => pending.delete(key));
+    pending.set(key, job);
+    return job;
+  }
+
+  /** Look up the latest guesses first, a few at a time. */
+  function lookUpGuesses(): void {
+    while (guessing < MAX_GUESSING) {
+      const id = guesses.pop();
+      if (!id) return;
+      guessing++;
+      get(id)
+        // Only a guess: if the user does play the song, playing it says what is wrong.
+        .catch(() => {})
+        .finally(() => {
+          guessing--;
+          lookUpGuesses();
+        });
+    }
+  }
+
   return {
-    get(videoId: VideoId, kind: StreamKind = "audio"): Promise<StreamUrl> {
-      const key = `${kind}:${videoId}`;
-      const hit = cache.get(key);
-      if (hit && hit.expiresAt - EXPIRY_MARGIN_MS > now()) return Promise.resolve(hit);
-      const inFlight = pending.get(key);
-      if (inFlight) return inFlight;
-      const job = resolve(videoId, kind)
-        .then((stream) => {
-          cache.set(key, stream);
-          return stream;
-        })
-        .finally(() => pending.delete(key));
-      pending.set(key, job);
-      return job;
+    get,
+    /**
+     * The user may play this song soon: get its URL now, so that it starts at once. Never holds up
+     * a song that is really asked for, and drops old guesses rather than fall behind.
+     */
+    guess(videoId: VideoId): void {
+      const waiting = guesses.indexOf(videoId);
+      if (waiting >= 0) guesses.splice(waiting, 1);
+      guesses.push(videoId);
+      if (guesses.length > MAX_GUESSES) guesses.shift();
+      lookUpGuesses();
     },
-    /** Forget a URL that YouTube refused, so that the next get makes a new one. */
-    drop(videoId: VideoId, kind: StreamKind = "audio"): void {
-      cache.delete(`${kind}:${videoId}`);
+    /**
+     * Forget a URL that YouTube refused, so that the next get makes a new one. Only that URL: two
+     * requests can be refused at once, and the second must not throw away what the first just made.
+     */
+    drop(videoId: VideoId, url: string, kind: StreamKind = "audio"): void {
+      const key = `${kind}:${videoId}`;
+      if (cache.get(key)?.url === url) cache.delete(key);
     },
     /** Null when YouTube does not know or cannot be reached; a failure is asked again next time. */
     loudness(videoId: VideoId): Promise<number | null> {

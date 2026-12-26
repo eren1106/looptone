@@ -5,13 +5,39 @@
       "**",
       "!**/node_modules",
       "!**/dist",
-      "!spikes",
+      "!**/.astro",
       "!design",
       "!**/*.md",
+      "!apps/native/server/target",
       "!**/src-tauri/target",
-      "!**/src-tauri/gen"
+      "!**/src-tauri/gen",
+      "!apps/native/plugin/android/prebuilt",
+      "!apps/native/plugin/android/build",
+      "!apps/native/plugin/android/.cxx"
     ]
   },
-  "formatter": { "indentStyle": "space", "lineWidth": 100 },
-  "assist": { "actions": { "source": { "organizeImports": "on" } } }
+  "formatter": {
+    "indentStyle": "space",
+    "lineWidth": 100
+  },
+  "assist": {
+    "actions": {
+      "source": {
+        "organizeImports": "on"
+      }
+    }
+  },
+  "overrides": [
+    {
+      "includes": ["**/*.astro"],
+      "linter": {
+        "rules": {
+          "correctness": {
+            "noUnusedVariables": "off",
+            "noUnusedImports": "off"
+          }
+        }
+      }
+    }
+  ]
 }

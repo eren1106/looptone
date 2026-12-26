@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { moveItem, type Track, type TrackId } from "@looptone/core";
-import { dropIndex, isQueued } from "./order";
+import { dropIndex, isQueued, moveAbove } from "./order";
 
 const rows = ["a", "b", "c", "d"];
 const drop = (from: number, over: number, after: boolean) =>
@@ -25,6 +25,19 @@ test("dropping a row on itself or next to its own slot changes nothing", () => {
 });
 
 const song = (id: string) => ({ id: id.padEnd(11, "_") as TrackId }) as Track;
+
+test("a song goes right above another one, or last, and an unknown song changes nothing", () => {
+  const list = ["a", "b", "c"].map((id) => ({ track: song(id) }));
+  const move = (id: string, above: string | null) =>
+    moveAbove(list, song(id).id, above === null ? null : song(above).id)
+      .map((s) => s.track.id[0])
+      .join("");
+  expect(move("c", "a")).toBe("cab");
+  expect(move("a", "c")).toBe("bac");
+  expect(move("a", null)).toBe("bca");
+  expect(move("x", "a")).toBe("abc");
+  expect(move("a", "a")).toBe("abc");
+});
 
 test("a list is queued only when the queue holds exactly its songs in order", () => {
   const list = [song("a"), song("b")];

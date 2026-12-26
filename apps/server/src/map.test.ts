@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import * as fc from "fast-check";
 import {
   artwork,
   entryCount,
@@ -44,6 +45,26 @@ test("a video takes its artists from authors and maps to music-video", () => {
   });
   expect(track?.artists).toEqual([{ id: "", name: "Mock Band" }]);
   expect(track?.kind).toBe("music-video");
+});
+
+test("a singer with no artist page is read from the song's second line", () => {
+  const line = (...runs: string[]) => [{}, { title: { runs: runs.map((text) => ({ text })) } }];
+  const track = toTrack({
+    id: "kAw9xGI8vgk",
+    item_type: "song",
+    title: "Mock Song",
+    artists: [],
+    flex_columns: line("Mock Artist", " • ", "Mock Album", " • ", "3:05"),
+  });
+  expect(track?.artists).toEqual([{ id: "", name: "Mock Artist" }]);
+  // Unfiltered search lines start with the kind of result, which is no artist.
+  const labelled = toTrack({
+    id: "kAw9xGI8vgk",
+    item_type: "song",
+    title: "Mock Song",
+    flex_columns: line("Song", " • ", "Mock Artist", " • ", "3:05"),
+  });
+  expect(labelled?.artists).toEqual([{ id: "", name: "Mock Artist" }]);
 });
 
 test("missing fields come from the fallback, and a bad id gives null", () => {
@@ -169,4 +190,29 @@ test("a top result card for an artist maps to that artist; any other card gives 
   const song = { ...card, title: { text: "Mock Song" }, on_tap: { payload: {} } };
   expect(topCardArtist(song)).toBeNull();
   expect(topCardArtist(undefined)).toBeNull();
+});
+
+test("a song's artist shows whether or not YouTube links one, whatever stands around the name", () => {
+  const word = fc.constantFrom("Mock", "Artist", "模擬", "Song", "모의", "& the", "Video");
+  const name = fc.array(word, { minLength: 2, maxLength: 4 }).map((words) => words.join(" "));
+  fc.assert(
+    fc.property(
+      name,
+      fc.constantFrom(null, "Song", "Video", "Episode"),
+      fc.array(fc.constantFrom("Mock Album", "3:05", "21M plays"), { maxLength: 3 }),
+      fc.boolean(),
+      (artist, kind, rest, linked) => {
+        const parts = [...(kind ? [kind] : []), artist, ...rest];
+        const runs = parts.flatMap((text, i) => (i ? [{ text: " • " }, { text }] : [{ text }]));
+        const track = toTrack({
+          id: "kAw9xGI8vgk",
+          item_type: "song",
+          title: "Mock Song",
+          artists: linked ? [{ name: artist, channel_id: "UC1" }] : [],
+          flex_columns: [{}, { title: { runs } }],
+        });
+        expect(track?.artists).toEqual([{ id: linked ? "UC1" : "", name: artist }]);
+      },
+    ),
+  );
 });

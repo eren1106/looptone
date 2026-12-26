@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The dark theme's background (apps/ui/src/styles.css, bg). -->
+    <color name="splash">#0F0C0C</color>
+
+    <!-- The app's only theme (AndroidManifest.xml), on the parent Tauri gives its own. -->
+    <style name="Theme.Looptone.Splash" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="android:windowBackground">@drawable/splash</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+</resources>

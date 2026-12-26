@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import type { Download, DownloadStatus, LocalId, Track, TrackId, VideoId } from "@looptone/core";
+import * as fc from "fast-check";
 import { anyActive, listDownload, queueLocally } from "./downloadState";
 
 const song = (n: number): Track => ({
@@ -59,4 +60,32 @@ test("a playlist's download state counts YouTube songs and lists what is missing
   states.set(song(3).id, { state: "queued" });
   expect(listDownload([song(1), song(3)], of)).toMatchObject({ state: "active", active: 1 });
   expect(listDownload([local], of)).toMatchObject({ state: "done", total: 0 });
+});
+
+test("the counts add up, whatever each song is doing", () => {
+  const status = fc.constantFrom<DownloadStatus | null | "local">(
+    { state: "done", bytes: 1, savedAt: 1 },
+    { state: "failed", reason: "x" },
+    { state: "queued" },
+    { state: "downloading", percent: 5 },
+    null,
+    "local",
+  );
+  fc.assert(
+    fc.property(fc.array(status, { maxLength: 12 }), (statuses) => {
+      const tracks = statuses.map((s, n) => (s === "local" ? local : song(n)));
+      const list = listDownload(tracks, (id) => {
+        const s = statuses[tracks.findIndex((t) => t.id === id)];
+        return s === "local" || !s ? null : s;
+      });
+      expect(list.done + list.active + list.missing.length).toBe(list.total);
+      expect(list.total).toBe(statuses.filter((s) => s !== "local").length);
+      // "Downloading" says how many are on their way, and shows only while some are.
+      expect(list.state === "active").toBe(list.active > 0);
+      expect(list.state === "done").toBe(list.done === list.total);
+      expect(list.state === "partial").toBe(
+        list.active === 0 && list.done > 0 && list.done < list.total,
+      );
+    }),
+  );
 });

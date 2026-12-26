@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { ytDlpSearch } from "./catalog";
+import { firstShelf, ytDlpSearch } from "./catalog";
 import type { YtDlp } from "./streams";
 
 test("the yt-dlp search finds playable videos and skips live streams", async () => {
@@ -29,4 +29,11 @@ test("the yt-dlp search finds playable videos and skips live streams", async () 
 test("a failed yt-dlp search says why", async () => {
   const ytDlp: YtDlp = async () => ({ out: "", err: "ERROR: Unable to connect\n", code: 1 });
   await expect(ytDlpSearch("mock", ytDlp)).rejects.toThrow("Unable to connect");
+});
+
+test("a search with a typo shows the songs, not the box that corrects it", () => {
+  const correction = { type: "ItemSection", contents: [{ type: "ShowingResultsFor" }] };
+  const found = { type: "MusicShelf", contents: [{ id: "kAw9xGI8vgk" }] };
+  expect(firstShelf({ contents: [correction, found] })).toEqual(found.contents);
+  expect(firstShelf({ contents: [correction] })).toBeUndefined();
 });

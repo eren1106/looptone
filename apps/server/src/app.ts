@@ -18,6 +18,7 @@ import type { Library } from "./library";
 import { libraryRoutes } from "./libraryRoutes";
 import type { LocalFiles } from "./local";
 import type { StreamKind, Streams } from "./streams";
+import { requireToken } from "./token";
 
 export type Deps = {
   catalog: Catalog;
@@ -26,6 +27,8 @@ export type Deps = {
   downloads: Downloads;
   local: LocalFiles;
   fetch?: typeof fetch;
+  /** The secret key every request must carry (token.ts). Unset on desktop. */
+  token?: string | undefined;
 };
 
 /** Response headers the browser needs to play and seek. */
@@ -51,6 +54,8 @@ const linkFailure = (c: Context, problem: LinkProblem) =>
 export function createApp(deps: Deps) {
   const { catalog, streams, library, downloads, local, fetch: fetchFn = fetch } = deps;
   const app = new Hono();
+  // First, so that it guards every route, those added after createApp included.
+  app.use(requireToken(deps.token));
 
   app.onError((e, c) => {
     console.error(e);
@@ -104,14 +109,21 @@ export function createApp(deps: Deps) {
     return c.json(await catalog.upNext(id));
   });
 
-  /** Get stream URLs for the next songs ahead of time. Answers at once. Downloaded songs need none. */
+  /**
+   * Get stream URLs ahead of time: for the next songs in the queue, or with `guess`, for songs the
+   * user may play. Answers at once. Downloaded songs need none.
+   */
   app.post("/api/prefetch", async (c) => {
-    const body = await c.req.json<{ ids?: unknown }>().catch(() => ({ ids: undefined }));
-    const ids = (Array.isArray(body.ids) ? body.ids : [])
+    const body = await c.req.json<{ ids?: unknown; guess?: unknown }>().catch(() => null);
+    const ids = (Array.isArray(body?.ids) ? body.ids : [])
       .flatMap((v) => (typeof v === "string" ? (parseVideoId(v) ?? []) : []))
       .filter((id) => !downloads.file(id))
       .slice(0, MAX_PREFETCH);
     for (const id of ids) {
+      if (body?.guess === true) {
+        streams.guess(id);
+        continue;
+      }
       streams.get(id).catch((e) => console.warn(`prefetch ${id}:`, e.message));
       streams.loudness(id);
     }
@@ -147,13 +159,13 @@ export function createApp(deps: Deps) {
   /** Pass a YouTube stream through with the browser's Range. A refused URL is made again once. */
   async function fromYoutube(c: Context, id: VideoId, kind: StreamKind): Promise<Response> {
     const range = c.req.header("range") ?? "bytes=0-";
-    const pull = async () =>
-      fetchFn((await streams.get(id, kind)).url, { headers: { range }, signal: c.req.raw.signal });
+    const pull = (url: string) => fetchFn(url, { headers: { range }, signal: c.req.raw.signal });
 
-    let upstream = await pull();
+    const { url } = await streams.get(id, kind);
+    let upstream = await pull(url);
     if (upstream.status === 403 || upstream.status === 410) {
-      streams.drop(id, kind);
-      upstream = await pull();
+      streams.drop(id, url, kind);
+      upstream = await pull((await streams.get(id, kind)).url);
     }
     if (!upstream.ok) return c.json({ error: `YouTube answered ${upstream.status}` }, 502);
 

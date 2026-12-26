@@ -1,5 +1,6 @@
 // Show a song's file in the file manager of the computer that runs Looptone, with the file picked
 // out where the system can do that.
+import { spawn } from "node:child_process";
 import { dirname } from "node:path";
 
 /** The command that opens the file manager at `path`. */
@@ -18,5 +19,8 @@ export type Reveal = (path: string) => void;
 
 /** Open the file manager at `path`. Explorer exits 1 even when it worked, so the result is ignored. */
 export const reveal: Reveal = (path) => {
-  Bun.spawn(revealCommand(path), { stdout: "ignore", stderr: "ignore" });
+  const [bin = "", ...args] = revealCommand(path);
+  spawn(bin, args, { stdio: "ignore", detached: true })
+    .on("error", (e) => console.warn(`reveal ${path}:`, e.message))
+    .unref();
 };

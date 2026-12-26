@@ -1,6 +1,7 @@
 import { songCount } from "../format";
 import { useDownloads } from "../library/useDownloads";
 import { useLibrary } from "../library/useLibrary";
+import { inAndroidApp } from "../platform";
 import type { Route } from "../route";
 import {
   FolderIcon,
@@ -49,15 +50,17 @@ export function Sidebar({ route, onNavigate }: Props) {
         <LibraryIcon />
         Library
       </button>
-      <button
-        type="button"
-        className="nav"
-        aria-current={current("local")}
-        onClick={() => onNavigate({ name: "local" })}
-      >
-        <FolderIcon />
-        Local files
-      </button>
+      {!inAndroidApp && (
+        <button
+          type="button"
+          className="nav"
+          aria-current={current("local")}
+          onClick={() => onNavigate({ name: "local" })}
+        >
+          <FolderIcon />
+          Local files
+        </button>
+      )}
       <button
         type="button"
         className="nav"

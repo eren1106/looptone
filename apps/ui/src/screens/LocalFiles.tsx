@@ -1,26 +1,30 @@
 import type { LocalLibrary } from "@looptone/core";
-import { type FormEvent, useCallback, useEffect, useId, useRef, useState } from "react";
+import { type FormEvent, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { FolderRefused, getLocal, postScan, putMusicFolders } from "../api";
 import { FindBox } from "../components/FindBox";
 import { CloseIcon } from "../components/Icons";
-import { ListPlayButton, ShufflePlayButton } from "../components/ListActions";
+import { ListMenu, ListPlayButton, ShufflePlayButton } from "../components/ListActions";
 import { LocalCover } from "../components/PlaylistCover";
 import { SongTable } from "../components/SongTable";
 import { LoadError, Loading } from "../components/Status";
 import { formatLength, songCount } from "../format";
+import { LIST_NAME } from "../library/arrange";
+import { createMoves } from "../library/moves";
+import { moveAbove } from "../library/order";
 import { scanText } from "../library/scan";
+import { createWrites } from "../library/writes";
 import type { CurrentSong } from "../player/nowPlaying";
-import type { Player } from "../player/usePlayer";
+import type { Notify, Player } from "../player/usePlayer";
 
-const NAME = "Local files";
+const NAME = LIST_NAME.local;
 /** How often the screen asks how a running scan goes. */
 const POLL_MS = 1000;
 const OFFLINE = "Check that the Looptone server is running.";
 
-type Props = { player: Player; nowPlaying: CurrentSong | null };
+type Props = { player: Player; nowPlaying: CurrentSong | null; notify: Notify };
 
 /** Songs from the user's own music folders, and the setting that names those folders. */
-export function LocalFilesScreen({ player, nowPlaying }: Props) {
+export function LocalFilesScreen({ player, nowPlaying, notify }: Props) {
   const [local, setLocal] = useState<LocalLibrary | null>(null);
   const [failed, setFailed] = useState(false);
   const [query, setQuery] = useState("");
@@ -31,9 +35,10 @@ export function LocalFilesScreen({ player, nowPlaying }: Props) {
     latest.current++;
     setLocal(state);
   }, []);
+  const [writes] = useState(createWrites);
   const load = useCallback(() => {
     const asked = ++latest.current;
-    getLocal().then(
+    writes.readAll(getLocal).then(
       (state) => {
         if (asked !== latest.current) return;
         setLocal(state);
@@ -41,8 +46,23 @@ export function LocalFilesScreen({ player, nowPlaying }: Props) {
       },
       () => asked === latest.current && setFailed(true),
     );
-  }, []);
+  }, [writes]);
   useEffect(load, [load]);
+
+  const move = useMemo(
+    () =>
+      createMoves({
+        list: "local",
+        writes,
+        notify,
+        show: (id, above) => {
+          latest.current++;
+          setLocal((shown) => shown && { ...shown, tracks: moveAbove(shown.tracks, id, above) });
+        },
+        reload: load,
+      }),
+    [writes, notify, load],
+  );
 
   const scanning = Boolean(local?.scanning);
   useEffect(() => {
@@ -85,8 +105,9 @@ export function LocalFilesScreen({ player, nowPlaying }: Props) {
       {tracks.length > 0 && (
         <>
           <div className="list-actions">
-            <ListPlayButton player={player} tracks={tracks} name={NAME} />
+            <ListPlayButton player={player} tracks={tracks} name={NAME} loop />
             <ShufflePlayButton player={player} tracks={tracks} name={NAME} />
+            <ListMenu list="local" name={NAME} />
             <span className="grow" />
             <FindBox
               id="find-in-local"
@@ -99,7 +120,8 @@ export function LocalFilesScreen({ player, nowPlaying }: Props) {
             label={NAME}
             rows={local.tracks}
             nowPlaying={nowPlaying}
-            onPlay={(start) => player.play(tracks, start)}
+            onPlay={(start) => player.play(tracks, start, true)}
+            onMove={(from, to) => move(tracks, from, to)}
             query={query}
             noMatch={`No local files match "${query.trim()}"`}
           />

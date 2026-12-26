@@ -1,6 +1,6 @@
 // The library on disk: liked songs, playlists and plays. Inputs are already parsed; this file trusts
 // its types. Every write that touches more than one row runs in one transaction.
-import type { Database } from "bun:sqlite";
+
 import {
   type HistoryPage,
   inRange,
@@ -13,11 +13,15 @@ import {
   type PlayReport,
   removeAt,
   type SavedTrack,
+  type SongList,
   type Track,
   type TrackId,
   type TrackKind,
 } from "@looptone/core";
 import { transaction } from "./db";
+import { createPlayLog } from "./plays";
+import { createSongOrder } from "./songOrder";
+import type { Database } from "./sqlite";
 
 /** The result of a playlist edit. "conflict" means the playlist is not in the state the edit assumed. */
 export type Edit =
@@ -44,6 +48,9 @@ type PlaylistRow = {
   created_at: number;
   updated_at: number;
 };
+
+/** The artist a song is filed under: the first one it credits. `artworkUrl` is the song's cover. */
+export type Lead = { id: string; name: string; artworkUrl: string };
 
 /** A playlist slot: which song, and when it went in. */
 type Entry = { trackId: TrackId; addedAt: number };
@@ -93,10 +100,15 @@ export function createLibrary(db: Database, now: () => number = Date.now) {
       `SELECT track_id, artist_id, name FROM track_artists
        WHERE track_id IN (SELECT value FROM json_each($ids)) ORDER BY track_id, position`,
     ),
-
-    likes: db.prepare<{ track_id: TrackId; at: number }, []>(
-      "SELECT track_id, at FROM feedback WHERE kind = 'like' ORDER BY at DESC, track_id",
+    leads: db.prepare<
+      { track_id: TrackId; artist_id: string | null; name: string; artwork_url: string },
+      { ids: string }
+    >(
+      `SELECT ta.track_id, ta.artist_id, ta.name, t.artwork_url
+       FROM track_artists ta JOIN tracks t ON t.track_id = ta.track_id
+       WHERE ta.position = 0 AND ta.track_id IN (SELECT value FROM json_each($ids))`,
     ),
+
     like: db.prepare(
       `INSERT INTO feedback (track_id, kind, at) VALUES ($trackId, 'like', $at)
        ON CONFLICT (track_id, kind) DO NOTHING`,
@@ -140,7 +152,10 @@ export function createLibrary(db: Database, now: () => number = Date.now) {
        FROM playlist_tracks pt JOIN tracks t ON t.track_id = pt.track_id
        ORDER BY pt.playlist_id, pt.position`,
     ),
-    clearEntries: db.prepare("DELETE FROM playlist_tracks WHERE playlist_id = $id"),
+    clearEntries: db.prepare(
+      `DELETE FROM playlist_tracks
+       WHERE playlist_id = $id AND position >= $from AND position < $to`,
+    ),
     insertEntry: db.prepare(
       `INSERT INTO playlist_tracks (playlist_id, position, track_id, added_at)
        VALUES ($id, $position, $trackId, $addedAt)`,
@@ -160,7 +175,13 @@ export function createLibrary(db: Database, now: () => number = Date.now) {
       { before: number; limit: number }
     >(
       `SELECT id, track_id, played_at, ms_listened, ended FROM plays
-       WHERE played_at < $before ORDER BY played_at DESC, id DESC LIMIT $limit`,
+       WHERE played_at < $before AND played_at >= coalesce(
+         (SELECT played_at FROM plays WHERE played_at < $before
+          ORDER BY played_at DESC LIMIT 1 OFFSET $limit - 1), 0)
+       ORDER BY played_at DESC, id DESC`,
+    ),
+    olderPlay: db.prepare<{ found: number }, { before: number }>(
+      "SELECT 1 AS found FROM plays WHERE played_at < $before LIMIT 1",
     ),
     recent: db.prepare<{ track_id: TrackId }, { limit: number }>(
       `SELECT track_id FROM plays GROUP BY track_id
@@ -171,7 +192,13 @@ export function createLibrary(db: Database, now: () => number = Date.now) {
     ),
   };
 
+  const plays = createPlayLog(db);
+  const order = createSongOrder(db);
+  /** Each song's lead artist, once asked for. Null for a song that credits none. */
+  const leads = new Map<TrackId, Lead | null>();
+
   function saveTrack(track: Track): void {
+    leads.delete(track.id);
     if (track.album) q.upsertAlbum.run({ id: track.album.id, name: track.album.name });
     q.upsertTrack.run({
       trackId: track.id,
@@ -223,6 +250,29 @@ export function createLibrary(db: Database, now: () => number = Date.now) {
     return ids.flatMap((id) => found.get(id) ?? []);
   };
 
+  function listSongs(list: SongList): SavedTrack[] {
+    const songs = order.songs(list);
+    const found = tracksById(songs.map((s) => s.trackId));
+    return songs.flatMap((s) => {
+      const track = found.get(s.trackId);
+      return track ? [{ track, addedAt: s.at }] : [];
+    });
+  }
+
+  /** The lead artist of each song that credits one. */
+  function leadsOf(ids: Iterable<TrackId>): ReadonlyMap<TrackId, Lead | null> {
+    const missing = [...ids].filter((id) => !leads.has(id));
+    if (missing.length === 0) return leads;
+    for (const id of missing) leads.set(id, null);
+    for (const r of q.leads.all({ ids: JSON.stringify(missing) }))
+      leads.set(r.track_id, {
+        id: r.artist_id ?? "",
+        name: r.name,
+        artworkUrl: r.artwork_url,
+      });
+    return leads;
+  }
+
   function summarize(
     row: PlaylistRow,
     songs: readonly { id: TrackId; durationMs: number; artworkUrl: string }[],
@@ -249,10 +299,17 @@ export function createLibrary(db: Database, now: () => number = Date.now) {
   const readEntries = (id: PlaylistId): Entry[] =>
     q.entries.all({ id }).map((r) => ({ trackId: r.track_id, addedAt: r.added_at }));
 
-  function writeEntries(id: PlaylistId, entries: readonly Entry[]): void {
-    q.clearEntries.run({ id });
-    for (const [position, e] of entries.entries())
-      q.insertEntry.run({ id, position, trackId: e.trackId, addedAt: e.addedAt });
+  /** Store `after` where `before` is stored, writing only the positions that differ. */
+  function writeEntries(id: PlaylistId, before: readonly Entry[], after: readonly Entry[]): void {
+    const same = (i: number) =>
+      before[i]?.trackId === after[i]?.trackId && before[i]?.addedAt === after[i]?.addedAt;
+    let from = 0;
+    let to = Math.max(before.length, after.length);
+    while (from < to && same(from)) from++;
+    while (to > from && same(to - 1)) to--;
+    q.clearEntries.run({ id, from, to });
+    for (const [i, e] of after.slice(from, to).entries())
+      q.insertEntry.run({ id, position: from + i, trackId: e.trackId, addedAt: e.addedAt });
     q.touchPlaylist.run({ id, at: now() });
   }
 
@@ -283,9 +340,10 @@ export function createLibrary(db: Database, now: () => number = Date.now) {
     transaction(db, (): Edit => {
       if (!q.playlist.get({ id })) return { ok: false, error: "not-found" };
       before?.();
-      const next = change(readEntries(id));
+      const entries = readEntries(id);
+      const next = change(entries);
       if (!next) return { ok: false, error: "conflict" };
-      writeEntries(id, next);
+      writeEntries(id, entries, next);
       return { ok: true, playlist: getPlaylist(id) as Playlist };
     });
 
@@ -316,6 +374,7 @@ export function createLibrary(db: Database, now: () => number = Date.now) {
       const entries = tracks.map((t) => ({ trackId: t.id, addedAt: at }));
       writeEntries(
         id,
+        [],
         insertNew([], entries, (e) => e.trackId),
       );
       return getPlaylist(id) as Playlist;
@@ -333,22 +392,33 @@ export function createLibrary(db: Database, now: () => number = Date.now) {
     /** The stored songs for `ids`, in the same order. Unknown ids are left out. */
     tracks: orderedTracks,
 
-    likes(): SavedTrack[] {
-      const rows = q.likes.all();
-      const found = tracksById(rows.map((r) => r.track_id));
-      return rows.flatMap((r) => {
-        const track = found.get(r.track_id);
-        return track ? [{ track, addedAt: r.at }] : [];
-      });
-    },
+    leads: leadsOf,
 
-    /** Like a song. Liking it again keeps the first date. */
-    like(track: Track, likedAt: number = now()): SavedTrack {
+    /** Every listen, for the Stats page and for suggestions. */
+    plays,
+
+    /** The order of Liked songs, Downloaded and Local files. */
+    order,
+
+    /** The songs of one of those lists, from top to bottom. */
+    listSongs,
+
+    likes: (): SavedTrack[] => listSongs("liked"),
+
+    /**
+     * Like a song. Liking it again keeps the first date and its place. `likedAt` is an undo: the
+     * song gets back the date and the place it had.
+     */
+    like(track: Track, likedAt?: number): SavedTrack {
       return transaction(db, () => {
         saveTrack(track);
-        q.like.run({ trackId: track.id, at: likedAt });
-        const at = q.likedAt.get({ trackId: track.id })?.at ?? likedAt;
-        return { track: orderedTracks([track.id])[0] as Track, addedAt: at };
+        const at = likedAt ?? now();
+        const isNew = q.like.run({ trackId: track.id, at }).changes > 0;
+        if (isNew && likedAt === undefined) order.forget("liked", track.id);
+        return {
+          track: orderedTracks([track.id])[0] as Track,
+          addedAt: q.likedAt.get({ trackId: track.id })?.at ?? at,
+        };
       });
     },
 
@@ -459,12 +529,16 @@ export function createLibrary(db: Database, now: () => number = Date.now) {
           ended: report.ended ? 1 : 0,
         });
       });
+      plays.saved(id);
     },
 
-    /** Plays newest first, `limit` at a time, started before `before`. */
+    /**
+     * Plays newest first, `limit` at a time, started before `before`. Plays that started in the same
+     * millisecond stay on one page, over the limit if need be: the next page starts by time.
+     */
     history(limit: number, before: number = Number.MAX_SAFE_INTEGER): HistoryPage {
-      const rows = q.history.all({ before, limit: limit + 1 });
-      const page = rows.slice(0, limit);
+      const page = q.history.all({ before, limit });
+      const last = page.at(-1)?.played_at ?? 0;
       const found = tracksById(page.map((r) => r.track_id));
       return {
         entries: page.flatMap((r) => {
@@ -481,7 +555,7 @@ export function createLibrary(db: Database, now: () => number = Date.now) {
               ]
             : [];
         }),
-        next: rows.length > limit ? (page.at(-1)?.played_at ?? null) : null,
+        next: q.olderPlay.get({ before: last }) ? last : null,
       };
     },
 
@@ -498,6 +572,8 @@ export function createLibrary(db: Database, now: () => number = Date.now) {
 
     /** Release the prepared statements. The library is unusable afterwards. */
     close(): void {
+      plays.close();
+      order.close();
       for (const statement of Object.values(q)) statement.finalize();
     },
   };

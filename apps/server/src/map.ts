@@ -29,6 +29,8 @@ export type Node = {
   album?: { id?: string; name?: string };
   thumbnail?: Thumb[] | { contents?: Thumb[] };
   thumbnails?: Thumb[];
+  /** A list row's lines. The second reads "Artist • Album • 3:05". */
+  flex_columns?: { title?: { runs?: { text?: string }[] } }[];
 };
 
 export const text = (t: Text): string => (typeof t === "string" ? t : (t?.text ?? ""));
@@ -48,6 +50,20 @@ export function artwork(node: Pick<Node, "thumbnail" | "thumbnails">): string {
 
 const KIND: Record<string, TrackKind> = { song: "official-audio", video: "music-video" };
 
+/** Words an unfiltered search puts before the artist to say what the row is. */
+const ROW_KINDS = new Set(["Song", "Video", "Episode"]);
+
+/**
+ * The artist as plain text, the first part of the row's second line. YouTube links an artist
+ * only when they have an artist page, so a singer without one is missing from `artists`.
+ */
+function plainArtist(node: Node): string {
+  const line = (node.flex_columns?.[1]?.title?.runs ?? []).map((r) => r.text ?? "").join("");
+  const parts = line.split(" • ").map((part) => part.trim());
+  const name = ROW_KINDS.has(parts[0] ?? "") ? parts[1] : parts[0];
+  return name ?? "";
+}
+
 /** Map a song or video node to a Track. Returns null when the node has no valid video id. */
 export function toTrack(node: Node, fallback: Partial<Track> = {}): Track | null {
   const videoId = parseVideoId(node.id ?? node.video_id ?? "");
@@ -59,6 +75,9 @@ export function toTrack(node: Node, fallback: Partial<Track> = {}): Track | null
   if (artists.length === 0 && typeof node.author === "string") {
     artists.push({ id: "", name: node.author });
   }
+  // A page's own artist beats this guess: an album row's second line may hold its play count.
+  if (artists.length === 0 && !fallback.artists?.length && plainArtist(node))
+    artists.push({ id: "", name: plainArtist(node) });
   const album =
     node.album?.id && node.album.name
       ? { id: node.album.id, name: node.album.name }

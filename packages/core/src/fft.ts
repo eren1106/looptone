@@ -1,6 +1,6 @@
 // A fast Fourier transform for lengths that are a power of two times a small odd number, such as
 // the 5120 (5 × 1024) of the karaoke model's spectrogram. The odd part is a plain DFT over the
-// power-of-two transforms (one Cooley-Tukey step); the power-of-two part is an iterative radix-2.
+// power-of-two transforms (one Cooley-Tukey step); the power-of-two part is an iterative radix-4.
 
 export type Fft = {
   readonly size: number;
@@ -31,15 +31,26 @@ export function createFft(size: number): Fft {
     for (let b = 0; b < bits; b++) r |= ((i >> b) & 1) << (bits - 1 - b);
     reverse[i] = r;
   }
+  // The twiddles of each radix-4 pass, side by side in the order the pass reads them.
+  const passes: { quarter: number; w: Float64Array }[] = [];
+  for (let quarter = bits % 2 ? 2 : 1; quarter < p; quarter *= 4) {
+    const w = new Float64Array(quarter * 6);
+    const step = size / (quarter * 4);
+    for (let k = 0; k < quarter; k++)
+      for (let n = 1; n <= 3; n++) {
+        w[k * 6 + n * 2 - 2] = cos[n * k * step] as number;
+        w[k * 6 + n * 2 - 1] = sin[n * k * step] as number;
+      }
+    passes.push({ quarter, w });
+  }
   // The m sub-sequences x[j·m + r], each transformed at length p.
   const subRe = Array.from({ length: m }, () => new Float64Array(p));
   const subIm = Array.from({ length: m }, () => new Float64Array(p));
   const yRe = new Float64Array(m);
   const yIm = new Float64Array(m);
-  const stride = size / p;
 
-  /** Radix-2 FFT of length p in place, with twiddles taken from the size-long table. */
-  function fft2(re: Float64Array, im: Float64Array): void {
+  /** FFT of length p in place, by fours, after one pass by twos when p is not a power of four. */
+  function fftP(re: Float64Array, im: Float64Array): void {
     for (let i = 0; i < p; i++) {
       const j = reverse[i] as number;
       if (j > i) {
@@ -51,25 +62,59 @@ export function createFft(size: number): Fft {
         im[j] = ti;
       }
     }
-    for (let len = 2; len <= p; len *= 2) {
-      const half = len / 2;
-      const step = (p / len) * stride;
-      for (let start = 0; start < p; start += len) {
-        for (let k = 0; k < half; k++) {
-          const wr = cos[k * step] as number;
-          const wi = sin[k * step] as number;
+    if (bits % 2)
+      for (let a = 0; a < p; a += 2) {
+        const br = re[a + 1] as number;
+        const bi = im[a + 1] as number;
+        re[a + 1] = (re[a] as number) - br;
+        im[a + 1] = (im[a] as number) - bi;
+        re[a] = (re[a] as number) + br;
+        im[a] = (im[a] as number) + bi;
+      }
+    for (const { quarter, w } of passes) {
+      for (let start = 0; start < p; start += quarter * 4) {
+        for (let k = 0, t = 0; k < quarter; k++, t += 6) {
           const a = start + k;
-          const b = a + half;
-          const br = re[b] as number;
-          const bi = im[b] as number;
-          const tr = br * wr - bi * wi;
-          const ti = br * wi + bi * wr;
-          const ar = re[a] as number;
-          const ai = im[a] as number;
-          re[b] = ar - tr;
-          im[b] = ai - ti;
-          re[a] = ar + tr;
-          im[a] = ai + ti;
+          const b = a + quarter;
+          const c = b + quarter;
+          const d = c + quarter;
+          // Bit-reversed order puts the second quarter's input third.
+          const cr = re[b] as number;
+          const ci = im[b] as number;
+          const br = re[c] as number;
+          const bi = im[c] as number;
+          const dr = re[d] as number;
+          const di = im[d] as number;
+          const w1r = w[t] as number;
+          const w1i = w[t + 1] as number;
+          const w2r = w[t + 2] as number;
+          const w2i = w[t + 3] as number;
+          const w3r = w[t + 4] as number;
+          const w3i = w[t + 5] as number;
+          const x1r = br * w1r - bi * w1i;
+          const x1i = br * w1i + bi * w1r;
+          const x2r = cr * w2r - ci * w2i;
+          const x2i = cr * w2i + ci * w2r;
+          const x3r = dr * w3r - di * w3i;
+          const x3i = dr * w3i + di * w3r;
+          const x0r = re[a] as number;
+          const x0i = im[a] as number;
+          const s02r = x0r + x2r;
+          const s02i = x0i + x2i;
+          const d02r = x0r - x2r;
+          const d02i = x0i - x2i;
+          const s13r = x1r + x3r;
+          const s13i = x1i + x3i;
+          const d13r = x1r - x3r;
+          const d13i = x1i - x3i;
+          re[a] = s02r + s13r;
+          im[a] = s02i + s13i;
+          re[b] = d02r + d13i;
+          im[b] = d02i - d13r;
+          re[c] = s02r - s13r;
+          im[c] = s02i - s13i;
+          re[d] = d02r - d13i;
+          im[d] = d02i + d13r;
         }
       }
     }
@@ -77,21 +122,22 @@ export function createFft(size: number): Fft {
 
   function forward(re: Float64Array, im: Float64Array): void {
     if (m === 1) {
-      fft2(re, im);
+      fftP(re, im);
       return;
     }
     for (let r = 0; r < m; r++) {
       const sr = subRe[r] as Float64Array;
       const si = subIm[r] as Float64Array;
-      for (let j = 0; j < p; j++) {
-        sr[j] = re[j * m + r] as number;
-        si[j] = im[j * m + r] as number;
+      for (let j = 0, at = r; j < p; j++, at += m) {
+        sr[j] = re[at] as number;
+        si[j] = im[at] as number;
       }
-      fft2(sr, si);
+      fftP(sr, si);
     }
     for (let k1 = 0; k1 < p; k1++) {
       for (let r = 0; r < m; r++) {
-        const w = (r * k1) % size;
+        // r × k1 is below size, so no wrapping is needed.
+        const w = r * k1;
         const sr = (subRe[r] as Float64Array)[k1] as number;
         const si = (subIm[r] as Float64Array)[k1] as number;
         const wr = cos[w] as number;
@@ -100,16 +146,17 @@ export function createFft(size: number): Fft {
         yIm[r] = sr * wi + si * wr;
       }
       for (let k2 = 0; k2 < m; k2++) {
-        let accR = 0;
-        let accI = 0;
-        for (let r = 0; r < m; r++) {
-          const w = ((r * k2) % m) * p;
-          const wr = cos[w] as number;
-          const wi = sin[w] as number;
+        let accR = yRe[0] as number;
+        let accI = yIm[0] as number;
+        for (let r = 1, w = k2; r < m; r++) {
+          const wr = cos[w * p] as number;
+          const wi = sin[w * p] as number;
           const vr = yRe[r] as number;
           const vi = yIm[r] as number;
           accR += vr * wr - vi * wi;
           accI += vr * wi + vi * wr;
+          w += k2;
+          if (w >= m) w -= m;
         }
         re[k1 + p * k2] = accR;
         im[k1 + p * k2] = accI;

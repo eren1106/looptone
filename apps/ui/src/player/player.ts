@@ -6,6 +6,7 @@ import {
   ended,
   jumpTo,
   move,
+  needsAutoplay,
   next,
   playNow,
   previous,
@@ -20,6 +21,7 @@ import {
   setRepeat,
   setShuffle,
   type Track,
+  type TrackId,
 } from "@looptone/core";
 
 /** What the audio element must do next. `seq` changes on every cue, so the same cue twice still runs. */
@@ -65,7 +67,8 @@ export type PlayerAction =
   | { type: "shuffle"; on: boolean }
   | { type: "repeat"; repeat: Repeat }
   | { type: "autoplay"; on: boolean }
-  | { type: "suggestions"; suggestions: readonly Suggestion[] }
+  /** What to play after the song `after`, which the queue held when they were asked for. */
+  | { type: "suggestions"; after: TrackId; suggestions: readonly Suggestion[] }
   /** Start a radio: `seed` (the song it starts from, if any), then endless suggestions. */
   | { type: "radio"; seed: readonly Track[]; suggestions: readonly Suggestion[] }
   | { type: "streamFailed"; track: Track }
@@ -111,7 +114,8 @@ export function playerReducer(s: PlayerState, a: PlayerAction): PlayerState {
       return withQueue(s, a.on ? queue : dropSuggestions(queue, s.suggested));
     }
     case "suggestions": {
-      if (!s.queue.autoplay) return s;
+      // They take seconds to come. By then the user may have started something else.
+      if (!needsAutoplay(s.queue) || !s.queue.items.some((t) => t.id === a.after)) return s;
       const queue = appendAutoplay(
         s.queue,
         a.suggestions.map((x) => x.track),

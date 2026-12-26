@@ -19,6 +19,7 @@ import { PlayButton } from "../components/PlayButton";
 import { searchFailure } from "../components/Status";
 import { TrackList } from "../components/TrackList";
 import { artistNames } from "../format";
+import { useGuess } from "../player/guess";
 import { type CurrentSong, isPlaying } from "../player/nowPlaying";
 import type { Notify, Player } from "../player/usePlayer";
 import { queries } from "../queries";
@@ -304,6 +305,7 @@ function SongTopResult({
   playing: boolean;
   onPlay: () => void;
 }) {
+  useGuess(track);
   return (
     <TopResult
       {...(heading ? { heading } : {})}

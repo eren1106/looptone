@@ -20,7 +20,8 @@ import {
   youtubeUnreachable,
 } from "../api";
 import { loadVolume, saveResume, saveVolume } from "../storage";
-import { getKaraoke, setKaraokeOn } from "./karaokeStore";
+import { listenToAndroid, showOnAndroid } from "./androidMedia";
+import { endKaraoke } from "./karaokeStore";
 import { finished, heard, type Listen, newListenId, seeked, startListen, toReport } from "./listen";
 import { Output } from "./output";
 import {
@@ -36,7 +37,7 @@ export type ToastAction = { label: string; run: () => void };
 
 export type Notify = (text: string, tone?: "info" | "error", action?: ToastAction) => void;
 
-/** Where a radio starts: a song plays first; an artist or a playlist leads to similar songs. */
+/** Where a radio starts: a song plays first; an artist or a list of songs leads to similar songs. */
 export type RadioSource =
   | { from: "song"; track: Track }
   | { from: RadioFrom; id: string; name: string };
@@ -131,9 +132,7 @@ export function usePlayer(notify: Notify): Player {
 
   // Karaoke is on for one song: another song starting turns it off.
   const nowId = current(state.queue)?.id;
-  useEffect(() => {
-    if (getKaraoke().on !== nowId) setKaraokeOn(null);
-  }, [nowId]);
+  useEffect(() => endKaraoke(nowId), [nowId]);
 
   useEffect(() => {
     const positionMs = () => audio.currentTime * 1000;
@@ -213,7 +212,7 @@ export function usePlayer(notify: Notify): Player {
     if (askedFor.current === seed) return;
     askedFor.current = seed;
     getSuggestions(seed).then(
-      (suggestions) => dispatch({ type: "suggestions", suggestions }),
+      (suggestions) => dispatch({ type: "suggestions", after: seed, suggestions }),
       // Autoplay is extra. When it fails, the queue ends as it would with autoplay off.
       () => {},
     );
@@ -340,4 +339,23 @@ function useMediaSession(
       for (const name of events) audio.removeEventListener(name, sync);
     };
   }, [audio, dispatch, playAudio]);
+
+  // The Android app's notification and lock screen, which the Media Session doesn't reach.
+  useEffect(() => {
+    const show = () => showOnAndroid(track, !audio.paused);
+    show();
+    audio.addEventListener("play", show);
+    audio.addEventListener("pause", show);
+    const stop = listenToAndroid((action) => {
+      if (action === "play") playAudio();
+      else if (action === "pause") audio.pause();
+      else if (action === "next") dispatch({ type: "next" });
+      else dispatch({ type: "previous", positionMs: audio.currentTime * 1000 });
+    });
+    return () => {
+      audio.removeEventListener("play", show);
+      audio.removeEventListener("pause", show);
+      stop();
+    };
+  }, [audio, track, dispatch, playAudio]);
 }

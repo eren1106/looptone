@@ -21,6 +21,12 @@ test("Liked songs comes first, then the playlist changed last", () => {
   expect(shelves[0]).toEqual({ kind: "liked", songs: 1, updatedAt: 500 });
 });
 
+test("Liked songs shows when a song last came in, in whatever order they are", () => {
+  const ordered: SavedTrack[] = [100, 900, 500].map((addedAt) => ({ track: {} as Track, addedAt }));
+  expect(arrangeLibrary([], ordered, "recent", "")[0]).toMatchObject({ updatedAt: 900 });
+  expect(arrangeLibrary([], [], "recent", "")[0]).toMatchObject({ updatedAt: null });
+});
+
 test("A to Z ignores case and orders numbers by value, with Liked songs still first", () => {
   const shelves = arrangeLibrary([...playlists, playlist("Mock 9", 0)], [], "name", "");
   expect(shelves.map(shelfName)).toEqual(["Liked songs", "Mock 9", "Mock 10", "Mock A", "mock b"]);

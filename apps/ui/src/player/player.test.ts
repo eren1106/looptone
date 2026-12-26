@@ -81,7 +81,7 @@ describe("autoplay suggestions", () => {
   const withSuggestions = () =>
     run(
       { type: "playNow", tracks: [a], start: 0 },
-      { type: "suggestions", suggestions: suggest(x, y) },
+      { type: "suggestions", after: a.id, suggestions: suggest(x, y) },
     );
 
   test("suggestions play after the user's songs and show apart from them", () => {
@@ -119,9 +119,18 @@ describe("autoplay suggestions", () => {
     const s = run(
       { type: "playNow", tracks: [a], start: 0 },
       { type: "autoplay", on: false },
-      { type: "suggestions", suggestions: suggest(x) },
+      { type: "suggestions", after: a.id, suggestions: suggest(x) },
     );
     expect(queueView(s).suggested).toEqual([]);
+  });
+
+  test("suggestions for a song that made way for a playlist stay out of the playlist", () => {
+    const playlist = run(
+      { type: "playNow", tracks: [a], start: 0 },
+      { type: "playNow", tracks: [b, c], start: 1, loop: true },
+    );
+    const late = { type: "suggestions", after: a.id, suggestions: suggest(x, y) } as const;
+    expect(playerReducer(playlist, late)).toBe(playlist);
   });
 
   test("a new queue forgets the old suggestions", () => {

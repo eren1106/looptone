@@ -4,6 +4,7 @@ import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import type { PlaylistId, PlayReport, Track, TrackId, VideoId } from "@looptone/core";
+import * as fc from "fast-check";
 import { dataDir, MIGRATIONS, openDatabase, SCHEMA_VERSION, schemaVersion } from "./db";
 import { createLibrary, type Edit } from "./library";
 
@@ -270,6 +271,20 @@ describe("playlists", () => {
     expect(library.playlists().map((p) => p.name)).toEqual(["Third", "Second", "First"]);
   });
 
+  test("playlists list newest first, however close together they were made", () => {
+    fc.assert(
+      fc.property(fc.array(fc.constantFrom(0, 0, 1, 1000), { maxLength: 12 }), (waits) => {
+        const { library, clock } = memory();
+        const names = waits.map((ms, n) => {
+          clock.tick(ms);
+          return library.createPlaylist({ name: `Mock List ${n}` }).name;
+        });
+        expect(library.playlists().map((p) => p.name)).toEqual(names.reverse());
+      }),
+      { numRuns: 30 },
+    );
+  });
+
   test("creating with songs leaves out repeats and stores when each went in", () => {
     const { library } = memory();
     const playlist = library.createPlaylist({ name: "Mix", tracks: [song(1), song(1), song(2)] });
@@ -408,6 +423,26 @@ describe("plays", () => {
     const second = library.history(2, first.next ?? undefined);
     expect(second.entries.map((e) => e.playedAt)).toEqual([100]);
     expect(second.next).toBeNull();
+  });
+
+  test("paging through history shows every play once, however many share a millisecond", () => {
+    const times = fc.array(fc.integer({ min: 0, max: 6 }), { maxLength: 20 });
+    fc.assert(
+      fc.property(times, fc.integer({ min: 1, max: 5 }), (startedAt, limit) => {
+        const { library } = memory();
+        for (const [i, at] of startedAt.entries())
+          library.recordPlay(`play-${String(i).padStart(4, "0")}`, report(i, at));
+        const seen: { id: string; playedAt: number }[] = [];
+        for (let before: number | undefined; ; ) {
+          const page = library.history(limit, before);
+          seen.push(...page.entries);
+          if (page.next === null) break;
+          before = page.next;
+        }
+        expect(new Set(seen.map((e) => e.id)).size).toBe(startedAt.length);
+        expect(seen.map((e) => e.playedAt)).toEqual([...startedAt].sort((a, b) => b - a));
+      }),
+    );
   });
 
   test("recently played lists each song once, the latest play first", () => {

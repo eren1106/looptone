@@ -1,7 +1,7 @@
-import { Database } from "bun:sqlite";
 import { mkdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
+import { type Database, openSqlite } from "./sqlite";
 
 /** The folder that holds the database: LOOPTONE_DATA_DIR, else the platform's app data folder. */
 export function dataDir(
@@ -185,6 +185,16 @@ export const MIGRATIONS: readonly string[] = [
   `,
   // Home no longer shows mixes.
   "DROP TABLE mixes;",
+  // The order the user gave Liked songs, Downloaded and Local files. The highest place is on top. A
+  // song without a place came in after the last move, and goes above all that have one.
+  `
+  CREATE TABLE song_order (
+    list TEXT NOT NULL CHECK (list IN ('liked', 'downloaded', 'local')),
+    track_id TEXT NOT NULL REFERENCES tracks (track_id),
+    place INTEGER NOT NULL,
+    PRIMARY KEY (list, track_id)
+  ) WITHOUT ROWID;
+  `,
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.length;
@@ -192,7 +202,7 @@ export const SCHEMA_VERSION = MIGRATIONS.length;
 /** Open (or create) the database at `path` and bring its schema up to date. ":memory:" for tests. */
 export function openDatabase(path: string): Database {
   if (path !== ":memory:") mkdirSync(dirname(path), { recursive: true });
-  const db = new Database(path, { create: true, strict: true });
+  const db = openSqlite(path);
   db.exec("PRAGMA journal_mode = WAL");
   db.exec("PRAGMA synchronous = NORMAL");
   db.exec("PRAGMA foreign_keys = ON");

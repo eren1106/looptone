@@ -21,8 +21,9 @@
 - **Downloads** for offline listening, with their lyrics, plus your own music folder.
 - **Synced lyrics**, with the song's video beside them.
 - **Crossfade, an equalizer, volume levelling** and a sleep timer.
-- **Karaoke**: turn off the singer on any song. The vocals are removed on your own graphics
-  card, and each song is kept so it plays straight away next time.
+- **Karaoke**: turn the singer down, or off, while the song plays, and keep the backing vocals if
+  you like. The vocals are removed on your
+  own computer, and each song is kept so it plays straight away next time.
 - **A mini player** on desktop, and a layout that fits phone-sized screens.
 - **Stats**: a heatmap of every day you listened, your streak, top songs and artists, when you
   listen, and liked songs you haven't played in a while.
@@ -49,10 +50,11 @@
 You need:
 
 - [Bun](https://bun.sh) 1.2 or newer
-- [yt-dlp](https://github.com/yt-dlp/yt-dlp) on your PATH, and [Deno](https://deno.com), which
-  yt-dlp uses for YouTube
-- For karaoke: a browser with WebGPU (Chrome or Edge 113 or newer; the desktop app has it)
-- For the desktop app only: [Rust](https://www.rust-lang.org/tools/install) 1.84 or newer and the
+- For the browser version: [yt-dlp](https://github.com/yt-dlp/yt-dlp) on your PATH, and
+  [Deno](https://deno.com), which yt-dlp uses for YouTube. The desktop app gets its own.
+- For karaoke: a recent browser (the desktop app has what it needs). It is quickest with a graphics
+  card the browser can use through WebGPU, as Chrome and Edge can, and runs on the processor without
+- For the desktop app only: [Rust](https://www.rust-lang.org/tools/install) 1.89 or newer and the
   [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/)
 
 ### In the browser
@@ -73,10 +75,8 @@ Then open <http://127.0.0.1:4517>. The server only listens on your own computer.
 bun desktop:build
 ```
 
-The installer lands in `apps/desktop/src-tauri/target/release/bundle/nsis/`. To ship yt-dlp and
-Deno inside the app, so it runs without them on the PATH, put them in
-`apps/desktop/src-tauri/binaries/` first, named with your Rust target, for example
-`yt-dlp-x86_64-pc-windows-msvc.exe` and `deno-x86_64-pc-windows-msvc.exe`.
+The installer lands in `apps/native/src-tauri/target/release/bundle/nsis/`. The app downloads yt-dlp and Deno
+from GitHub soon after its first start, checks them, and keeps yt-dlp up to date.
 
 ### Settings
 
@@ -84,7 +84,7 @@ Deno inside the app, so it runs without them on the PATH, put them in
 | ------------------- | ---------------------------------- | ----------------------------- |
 | `LOOPTONE_PORT`     | The port the server listens on     | `4517`                        |
 | `LOOPTONE_DATA_DIR` | Where your library is stored       | See below                     |
-| `LOOPTONE_YTDLP`    | The yt-dlp program to run          | `yt-dlp` on the PATH          |
+| `LOOPTONE_YTDLP`    | The yt-dlp program to run          | `yt-dlp` on the PATH, or the desktop app's own |
 
 Your library lives in `%APPDATA%\Looptone` on Windows, `~/Library/Application Support/Looptone`
 on macOS, and `~/.local/share/looptone` on Linux.
@@ -100,11 +100,11 @@ flowchart TB
     subgraph ui["UI · React"]
       subgraph worker["Vocal remover · web worker"]
         direction LR
-        stft["Song becomes a<br/>pitch picture"] --> model["AI erases the<br/>singer, on GPU"]
-        model --> istft["Back to sound,<br/>then saved"]
+        stft["Song becomes a<br/>pitch picture"] --> model["AI erases<br/>the singer"]
+        model --> istft["Back to sound,<br/>played, then saved"]
       end
     end
-    server["Server<br/>Bun + Hono, runs yt-dlp"]
+    server["Server<br/>Rust or Bun, runs yt-dlp"]
     db[("SQLite<br/>library, plays, lyrics")]
     files[("Song files<br/>downloads, your folder")]
     karaoke[("Karaoke<br/>model, songs")]
@@ -124,18 +124,21 @@ flowchart TB
 The code is in four parts:
 
 - **UI** (`apps/ui`): the whole app, written in React. It only talks to the server.
-- **Server** (`apps/server`): Bun and Hono. It listens on `127.0.0.1` only, so nothing else on
-  your network can reach it. It keeps your library in SQLite and serves the UI.
-- **Desktop app** (`apps/desktop`): a Tauri window that starts the server and opens the UI.
+- **Server**: it listens on `127.0.0.1` only, so nothing else on your network can reach it. It
+  keeps your library in SQLite and serves the UI. There are two, with the same API and the same
+  library file. The Windows, Mac and Android apps have one in Rust built in (`apps/native/server`),
+  which starts at once and takes little memory. The browser version runs the one in `apps/server`,
+  on Bun and Hono.
+- **Apps** (`apps/native`): one Tauri project for the Windows, Mac and Android apps. Each starts the server and opens the UI.
 - **Shared logic** (`packages/core`): types, the queue, recommendation scoring, lyrics parsing and
-  the vocal remover's audio maths, used by both the UI and the server.
+  the vocal remover's audio maths, used by the UI and the Bun server.
 
 ## How it works
 
 ### Finding songs
 
-- [youtubei.js](https://github.com/LuanRT/YouTube.js) talks to **InnerTube**, the private API
-  YouTube Music's own app uses.
+- The server talks to **InnerTube**, the private API YouTube Music's own app uses. The Bun one does
+  it through [youtubei.js](https://github.com/LuanRT/YouTube.js).
 - It covers search, charts, artist and album pages, and what plays next.
 - If it fails, the server searches with [yt-dlp](https://github.com/yt-dlp/yt-dlp) instead.
 
@@ -143,48 +146,72 @@ The code is in four parts:
 
 Looptone streams with **progressive download over HTTP range requests**, like any web audio player.
 
-1. yt-dlp asks YouTube for the song's direct audio address.
+1. The server asks YouTube for the song's direct audio address, which takes about a tenth of a
+   second. If YouTube gives none, [yt-dlp](https://github.com/yt-dlp/yt-dlp) finds one in a few
+   seconds.
 2. The server keeps that address until just before YouTube expires it.
 3. The player asks the server for the audio a piece at a time, and the server passes each request
    on to YouTube.
 4. The next songs' addresses are fetched ahead, so they start without a wait.
 
-Downloads are saved by yt-dlp exactly as YouTube serves them, with no re-encoding. They and your
-own music play from disk and never touch YouTube.
+Downloads use the same address, and are saved exactly as YouTube serves them, with no re-encoding.
+They and your own music play from disk and never touch YouTube.
 
 ### Karaoke
 
 The page removes the vocals itself; the server never runs the model. This is **in-browser
 machine-learning inference**: [ONNX Runtime Web](https://onnxruntime.ai) runs UVR's
-**MDX-Net HQ 4**, a music source separation model, on your graphics card through **WebGPU**.
+**MDX-Net HQ 4**, a music source separation model (or **MDX-Net KARA 2**, which takes out the lead
+singer and leaves the backing vocals), on your graphics card through **WebGPU**, or on
+the processor through **WebAssembly** where there is no graphics card to use.
 
-1. The page fetches the song and decodes it. The rest runs in a web worker, so the app stays
-   smooth.
-2. The song is cut into overlapping chunks of about 6 seconds, the size the model takes.
+It works live: the song keeps playing, and the singer goes as soon as the part you are at is done.
+
+1. The page fetches the few seconds around where the song is, then the rest of it. For YouTube's
+   WebM files it finds that part through the file's index, with an **HTTP range request**.
+2. The song is cut into overlapping chunks of about 6 seconds, the size the model takes. The chunk
+   you are about to hear goes first, and the order changes when you jump. This runs in a web
+   worker, so the app stays smooth.
 3. A **short-time Fourier transform (STFT)** turns each chunk into a spectrogram: a picture of how
    loud each pitch is over time.
 4. The model reads that picture and draws it again without the singer. This is the heavy part,
-   and the only part on the graphics card.
+   and the only part on the graphics card or on all of the processor's cores.
 5. An inverse STFT turns it back into sound, and the chunks are faded into each other.
-6. The browser encodes it as **Opus** and uploads it. The server keeps it for next time.
+6. An **AudioWorklet** plays the song minus its singer. The singer is the song minus the
+   instrumental, so the slider sets how much of that is taken away.
+7. Once every chunk is done, the browser encodes the instrumental as **Opus** and uploads it. The
+   server keeps it for next time.
 
-Steps 2 to 5 copy [audio-separator](https://github.com/nomadkaraoke/python-audio-separator)
-exactly, so the result matches the Python tool.
+Steps 2 to 5 use the same settings as
+[audio-separator](https://github.com/nomadkaraoke/python-audio-separator), a Python tool for the
+same models.
 
-- The server downloads the 56 MB model from GitHub once and checks its SHA-256 before using it.
-- Karaoke needs WebGPU. A browser without it explains why instead of offering to set it up.
+- The server downloads each model from GitHub once, when you ask for it, and checks its SHA-256
+  before using it: 56 MB for all vocals, 53 MB more for the lead singer only.
+- The model holds over 1 GB of memory while it is loaded, so it is let go 5 minutes after its last
+  song.
+- Songs over 20 minutes long are left as they are.
+- A processor may be slower than the song. Then the singer goes at the first spot from which it can
+  stay ahead to the end, which the button tells you, and the rest is made after the song ends, so
+  that next time it plays without the singer from the start.
+- Threads need shared memory, which a browser only gives a **cross-origin isolated** page. The
+  servers send the page with the COOP and COEP headers that ask for it.
 
 ## Development
 
 The repo is a Bun workspace: `packages/core` (shared logic), `apps/server` (Bun, Hono, SQLite),
-`apps/ui` (React, Vite) and `apps/desktop` (Tauri).
+`apps/ui` (React, Vite) and `apps/native` (Tauri, and the apps' server in Rust).
 
 ```sh
 bun dev            # server and UI together; open http://localhost:5173
 bun lint
 bun typecheck
 bun run test
+cargo test --manifest-path apps/native/server/Cargo.toml
 ```
+
+`bun dev` runs the Bun server. A change to the API or to how the library is stored goes into both
+servers.
 
 ## Contributing
 
@@ -192,7 +219,7 @@ Bug reports, ideas and pull requests are welcome. Read [CONTRIBUTING.md](CONTRIB
 
 ## Status
 
-Early: version 0.1.0. The desktop app is built for Windows. A phone app may come later.
+Early: version 0.2.0. The desktop app is built for Windows. A phone app may come later.
 
 ## Disclaimer
 

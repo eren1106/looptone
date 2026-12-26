@@ -1,18 +1,25 @@
 import type { Track } from "@looptone/core";
-import type { ReactNode } from "react";
+import { type ReactNode, useRef } from "react";
 import { artistNames } from "../format";
 import { type QueueEntry, queueView } from "../player/player";
 import type { Player } from "../player/usePlayer";
 import { Cover } from "./Cover";
+import { useDrawnRows } from "./drawnRows";
 import { CloseIcon, NotForMeIcon } from "./Icons";
 import "./suggestions.css";
 
 type Props = { player: Player; onClose: () => void };
 
+/** A row of .queue-rows in styles.css, and the space between two. */
+const ROW_HEIGHT = 60;
+const ROW_SPACE = 4;
+
 export function QueuePanel({ player, onClose }: Props) {
   const { state, dispatch } = player;
   const { now, fromYou, suggested } = queueView(state);
   const autoplay = state.queue.autoplay;
+  const rows = useRef<HTMLDivElement>(null);
+  const pieces = useDrawnRows(rows, fromYou.length, ROW_HEIGHT + ROW_SPACE);
   const play = (entry: QueueEntry) => () => dispatch({ type: "jumpTo", index: entry.index });
 
   return (
@@ -43,18 +50,27 @@ export function QueuePanel({ player, onClose }: Props) {
       {fromYou.length > 0 && (
         <>
           <h3 className="queue-label">Next from you</h3>
-          {fromYou.map((entry) => (
-            <Row key={entry.index} entry={entry} onPlay={play(entry)}>
-              <button
-                type="button"
-                className="icon-btn row-action"
-                aria-label={`Remove ${entry.track.title} from the queue`}
-                onClick={() => dispatch({ type: "remove", index: entry.index })}
-              >
-                <CloseIcon />
-              </button>
-            </Row>
-          ))}
+          <div ref={rows} className="queue-rows">
+            {pieces.map((piece) => {
+              if ("gap" in piece) {
+                const height = piece.gap * (ROW_HEIGHT + ROW_SPACE) - ROW_SPACE;
+                return <div key={`gap ${piece.before}`} style={{ height }} />;
+              }
+              const entry = fromYou[piece.row] as QueueEntry;
+              return (
+                <Row key={entry.index} at={piece.row} entry={entry} onPlay={play(entry)}>
+                  <button
+                    type="button"
+                    className="icon-btn row-action"
+                    aria-label={`Remove ${entry.track.title} from the queue`}
+                    onClick={() => dispatch({ type: "remove", index: entry.index })}
+                  >
+                    <CloseIcon />
+                  </button>
+                </Row>
+              );
+            })}
+          </div>
         </>
       )}
 
@@ -90,16 +106,19 @@ export function QueuePanel({ player, onClose }: Props) {
 
 function Row({
   entry,
+  at,
   onPlay,
   children,
 }: {
   entry: QueueEntry;
+  /** Its place among the rows that draw as they scroll into view. */
+  at?: number;
   onPlay: () => void;
   children?: ReactNode;
 }) {
   const { track } = entry;
   return (
-    <div className="qrow">
+    <div className="qrow" data-row={at}>
       <button
         type="button"
         className="qrow-main"

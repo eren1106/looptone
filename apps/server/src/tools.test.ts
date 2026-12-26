@@ -47,6 +47,7 @@ test("status reports the installed version against GitHub's newest", async () =>
     version: "2026.08.19",
     latest: "2026.12.01",
     outdated: true,
+    managed: false,
   });
 });
 
@@ -73,7 +74,12 @@ test("GitHub is asked once, and its answer is kept for hours", async () => {
 test("with GitHub out of reach, an old copy still counts as out of date", async () => {
   const yt = fakeYtDlp("2026.08.19", () => ok(""));
   const tools = createTools({ ytDlp: yt.run, fetch: github(null), now: () => NOW });
-  expect(await tools.status()).toEqual({ version: "2026.08.19", latest: null, outdated: true });
+  expect(await tools.status()).toEqual({
+    version: "2026.08.19",
+    latest: null,
+    outdated: true,
+    managed: false,
+  });
 });
 
 test("a missing yt-dlp has no version and nothing to update", async () => {
@@ -81,7 +87,12 @@ test("a missing yt-dlp has no version and nothing to update", async () => {
     throw new Error("Executable not found in $PATH");
   };
   const tools = createTools({ ytDlp: missing, fetch: github("2026.12.01"), now: () => NOW });
-  expect(await tools.status()).toEqual({ version: null, latest: "2026.12.01", outdated: false });
+  expect(await tools.status()).toEqual({
+    version: null,
+    latest: "2026.12.01",
+    outdated: false,
+    managed: false,
+  });
   const result = await tools.update();
   expect(result.ok).toBe(false);
 });
@@ -96,7 +107,7 @@ test("an update runs yt-dlp --update and reports the new version", async () => {
   expect(yt.calls).toContainEqual(["--update"]);
   expect(result).toEqual({
     ok: true,
-    status: { version: "2026.12.01", latest: "2026.12.01", outdated: false },
+    status: { version: "2026.12.01", latest: "2026.12.01", outdated: false, managed: false },
   });
 });
 
@@ -111,7 +122,7 @@ test("an update yt-dlp refuses gives its reason, without the ERROR prefix", asyn
   expect(result).toEqual({
     ok: false,
     message: "You installed yt-dlp with pip or using the wheel from PyPi; Use that to update",
-    status: { version: "2026.08.19", latest: "2026.12.01", outdated: true },
+    status: { version: "2026.08.19", latest: "2026.12.01", outdated: true, managed: false },
   });
 });
 

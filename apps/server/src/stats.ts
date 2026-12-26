@@ -1,16 +1,15 @@
-// The Stats page, read from the plays and feedback tables. Days and hours are the computer's local
-// time, worked out here and not in SQL: SQLite's 'localtime' can follow a different zone than
-// JavaScript's (bun test runs JavaScript in UTC), and the ranges' bounds come from JavaScript.
-import type { Database } from "bun:sqlite";
+// The Stats page, counted from the play log (plays.ts). Days and hours are the computer's local time.
+
 import {
   type ArtistSummary,
+  artistKey,
   type DayStats,
   dayKey,
   fromDayKey,
   parseDay,
   parseStatsRange,
+  type RankedArtist,
   type RankedSong,
-  SKIP_MS,
   type Stats,
   type StatsRange,
   streaks,
@@ -18,6 +17,8 @@ import {
 } from "@looptone/core";
 import { Hono } from "hono";
 import type { Library } from "./library";
+import { isCounted, type Listen } from "./plays";
+import type { Database } from "./sqlite";
 
 const DAY = 86_400_000;
 const TOP = 10;
@@ -30,8 +31,6 @@ const FAVOURITE_ARTISTS = 6;
 const DAY_SONGS = 50;
 /** A liked song unplayed this long is forgotten. */
 const FORGOTTEN_DAYS = 90;
-/** A listen counts as a play once it lasts this long or reaches the end. */
-const COUNTED = `(ended = 1 OR ms_listened >= ${SKIP_MS})`;
 
 type Span = { from: number; to: number };
 
@@ -52,125 +51,209 @@ function calendarDays(range: StatsRange, now: number): { start: string; end: str
   return { start: dayKey(start), end: dayKey(today) };
 }
 
-export function createStats({ db, library, picked = () => [], now = Date.now }: Options) {
-  const q = {
-    listens: db.prepare<
-      { track_id: TrackId; played_at: number; ms_listened: number; ended: number },
-      []
-    >("SELECT track_id, played_at, ms_listened, ended FROM plays ORDER BY played_at"),
-    totals: db.prepare<{ plays: number; ms: number; songs: number }, Span>(
-      `SELECT coalesce(sum(${COUNTED}), 0) AS plays, coalesce(sum(ms_listened), 0) AS ms,
-         count(DISTINCT CASE WHEN ${COUNTED} THEN track_id END) AS songs
-       FROM plays WHERE played_at >= $from AND played_at < $to`,
-    ),
-    newSongs: db.prepare<{ count: number }, Span>(
-      `SELECT count(*) AS count FROM (
-         SELECT min(played_at) AS first FROM plays WHERE ${COUNTED} GROUP BY track_id
-       ) WHERE first >= $from AND first < $to`,
-    ),
-    topSongs: db.prepare<{ track_id: TrackId; plays: number }, Span & { limit: number }>(
-      `SELECT track_id, count(*) AS plays FROM plays
-       WHERE played_at >= $from AND played_at < $to AND ${COUNTED}
-       GROUP BY track_id ORDER BY plays DESC, max(played_at) DESC LIMIT $limit`,
-    ),
-    topArtists: db.prepare<
-      { id: string | null; name: string; artwork_url: string | null; plays: number; total: number },
-      Span
-    >(
-      `SELECT max(ta.artist_id) AS id, ta.name, max(t.artwork_url) AS artwork_url,
-         count(*) AS plays, count(*) OVER () AS total
-       FROM plays p
-       JOIN track_artists ta ON ta.track_id = p.track_id AND ta.position = 0
-       JOIN tracks t ON t.track_id = p.track_id
-       WHERE p.played_at >= $from AND p.played_at < $to
-         AND (p.ended = 1 OR p.ms_listened >= ${SKIP_MS})
-       GROUP BY lower(ta.name) ORDER BY plays DESC LIMIT ${TOP}`,
-    ),
-    forgotten: db.prepare<{ track_id: TrackId; plays: number }, { before: number }>(
-      `SELECT f.track_id, count(p.id) AS plays FROM feedback f
-       LEFT JOIN plays p ON p.track_id = f.track_id AND (p.ended = 1 OR p.ms_listened >= ${SKIP_MS})
-       WHERE f.kind = 'like' AND f.at < $before
-       GROUP BY f.track_id HAVING coalesce(max(p.played_at), 0) < $before
-       ORDER BY plays DESC, f.at LIMIT ${FORGOTTEN}`,
-    ),
+/**
+ * What part of the calendar a time falls in, for times that come in order: worked out once for each
+ * part, not once for each time. `read` gives the part and when the next one starts.
+ */
+function inOrder<T>(read: (at: Date) => { part: T; until: Date }): (at: number) => T {
+  let part: T;
+  let until = -Infinity;
+  return (at) => {
+    if (at >= until) {
+      const now = read(new Date(at));
+      part = now.part;
+      until = Math.max(now.until.getTime(), at + 1);
+    }
+    return part;
   };
+}
+const localDays = () =>
+  inOrder((d) => ({
+    part: dayKey(d),
+    until: new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1),
+  }));
+const localHours = () =>
+  inOrder((d) => ({
+    part: d.getHours(),
+    until: new Date(d.getFullYear(), d.getMonth(), d.getDate(), d.getHours() + 1),
+  }));
 
-  function ranked(rows: { track_id: TrackId; plays: number }[]): RankedSong[] {
-    const found = new Map(library.tracks(rows.map((r) => r.track_id)).map((t) => [t.id, t]));
+type Counted = { plays: number; last: number };
+
+/** The `limit` items with the most plays, the latest played first among equals. */
+const mostPlayed = <T extends Counted>(items: Iterable<T>, limit: number): T[] =>
+  [...items].sort((a, b) => b.plays - a.plays || b.last - a.last).slice(0, limit);
+
+/** Counted plays per song. */
+function countSongs(listens: readonly Listen[]): Map<TrackId, Counted> {
+  const songs = new Map<TrackId, Counted>();
+  for (const l of listens) {
+    if (!isCounted(l)) continue;
+    const song = songs.get(l.trackId);
+    if (song) {
+      song.plays++;
+      song.last = l.playedAt;
+    } else songs.set(l.trackId, { plays: 1, last: l.playedAt });
+  }
+  return songs;
+}
+
+const msHeard = (listens: readonly Listen[]) => listens.reduce((ms, l) => ms + l.msListened, 0);
+const inMinutes = (ms: number) => Math.round(ms / 60_000);
+
+export function createStats({ db, library, picked = () => [], now = Date.now }: Options) {
+  const { plays } = library;
+  const likedBefore = db.prepare<{ track_id: TrackId; at: number }, { before: number }>(
+    "SELECT track_id, at FROM feedback WHERE kind = 'like' AND at < $before",
+  );
+
+  function ranked(rows: readonly { id: TrackId; plays: number }[]): RankedSong[] {
+    const found = new Map(library.tracks(rows.map((r) => r.id)).map((t) => [t.id, t]));
     return rows.flatMap((r) => {
-      const track = found.get(r.track_id);
+      const track = found.get(r.id);
       return track ? [{ track, plays: r.plays }] : [];
     });
+  }
+
+  const topSongs = (songs: ReadonlyMap<TrackId, Counted>, limit: number): RankedSong[] =>
+    ranked(
+      mostPlayed(
+        [...songs].map(([id, s]) => ({ id, plays: s.plays, last: s.last })),
+        limit,
+      ),
+    );
+
+  /** How many artists `songs` are by, and the most played. A song counts for the first it credits. */
+  function topArtists(songs: ReadonlyMap<TrackId, Counted>): {
+    count: number;
+    top: RankedArtist[];
+  } {
+    const leads = library.leads(songs.keys());
+    // An artist shows as their most played song has them: its spelling and its cover.
+    const artists = new Map<string, RankedArtist & Counted & { best: number }>();
+    for (const [id, s] of songs) {
+      const lead = leads.get(id);
+      if (!lead) continue;
+      const key = artistKey(lead.name);
+      const a = artists.get(key);
+      if (!a) artists.set(key, { ...lead, plays: s.plays, last: s.last, best: s.plays });
+      else {
+        if (s.plays > a.best) Object.assign(a, { ...lead, id: lead.id || a.id, best: s.plays });
+        a.id ||= lead.id;
+        a.artworkUrl ||= lead.artworkUrl;
+        a.plays += s.plays;
+        a.last = Math.max(a.last, s.last);
+      }
+    }
+    return {
+      count: artists.size,
+      top: mostPlayed(artists.values(), TOP).map(({ id, name, artworkUrl, plays }) => ({
+        id,
+        name,
+        artworkUrl,
+        plays,
+      })),
+    };
+  }
+
+  /** Every year with a listen, and the runs of days in a row with a play. */
+  function history(today: string): Pick<Stats, "years" | "streak"> {
+    const dayOf = localDays();
+    const years = new Set<number>();
+    const played: string[] = [];
+    let last = "";
+    for (const l of plays.all()) {
+      const day = dayOf(l.playedAt);
+      if (day !== last) years.add(Number(day.slice(0, 4)));
+      last = day;
+      if (isCounted(l) && played.at(-1) !== day) played.push(day);
+    }
+    return { years: [...years].sort((a, b) => b - a), streak: streaks(played, today) };
+  }
+
+  /** Minutes listened on each day from `start` to `end`. */
+  function calendar(start: string, end: string): Stats["calendar"] {
+    const after = fromDayKey(end);
+    after.setDate(after.getDate() + 1);
+    const dayOf = localDays();
+    const ms = new Map<string, number>();
+    for (const l of plays.between(fromDayKey(start).getTime(), after.getTime())) {
+      const day = dayOf(l.playedAt);
+      ms.set(day, (ms.get(day) ?? 0) + l.msListened);
+    }
+    const minutes: Record<string, number> = {};
+    for (const [day, n] of ms) if (n >= 60_000) minutes[day] = inMinutes(n);
+    return { start, end, minutes };
+  }
+
+  /** Minutes listened in each hour of the day, and the song played most in it. */
+  function hours(listens: readonly Listen[]): Pick<Stats, "byHour" | "topByHour"> {
+    const hourOf = localHours();
+    const ms = new Array<number>(24).fill(0);
+    const songs = Array.from({ length: 24 }, () => new Map<TrackId, number>());
+    for (const l of listens) {
+      const hour = hourOf(l.playedAt);
+      ms[hour] = (ms[hour] ?? 0) + l.msListened;
+      const played = songs[hour] as Map<TrackId, number>;
+      if (isCounted(l)) played.set(l.trackId, (played.get(l.trackId) ?? 0) + 1);
+    }
+    // The song played first in the hour wins a tie: listens come oldest first.
+    const tops = songs.map((played) => {
+      let top: { id: TrackId; plays: number } | null = null;
+      for (const [id, n] of played) if (!top || n > top.plays) top = { id, plays: n };
+      return top;
+    });
+    const found = new Map(ranked(tops.filter((t) => t !== null)).map((r) => [r.track.id, r.track]));
+    return {
+      byHour: ms.map(inMinutes),
+      topByHour: tops.map((t) => {
+        const track = t && found.get(t.id);
+        return track ? { track, plays: t.plays } : null;
+      }),
+    };
+  }
+
+  /** Liked songs unplayed for a while, the most played first, then the longest liked. */
+  function forgotten(before: number): RankedSong[] {
+    const songs = plays.songs();
+    const rows = likedBefore.all({ before }).flatMap((l) => {
+      const song = songs.get(l.track_id);
+      if (song && song.last >= before) return [];
+      return [{ id: l.track_id, plays: song?.plays ?? 0, at: l.at }];
+    });
+    return ranked(rows.sort((a, b) => b.plays - a.plays || a.at - b.at).slice(0, FORGOTTEN));
   }
 
   function get(range: StatsRange): Stats {
     const at = now();
     const span = spanOf(range, at);
-    const totals = q.totals.get(span) ?? { plays: 0, ms: 0, songs: 0 };
-    const artists = q.topArtists.all(span);
+    const listens = plays.between(span.from, span.to);
+    const songs = countSongs(listens);
+    const artists = topArtists(songs);
     const { start, end } = calendarDays(range, at);
-    const hourMs = new Array<number>(24).fill(0);
-    const dayMs = new Map<string, number>();
-    const years = new Set<number>();
-    const playedDays: string[] = [];
-    /** Counted plays of each song, by hour. */
-    const hourPlays = Array.from({ length: 24 }, () => new Map<TrackId, number>());
-    for (const l of q.listens.all()) {
-      const when = new Date(l.played_at);
-      const day = dayKey(when);
-      const hour = when.getHours();
-      const counted = l.ended === 1 || l.ms_listened >= SKIP_MS;
-      years.add(when.getFullYear());
-      if (l.played_at >= span.from && l.played_at < span.to) {
-        hourMs[hour] = (hourMs[hour] ?? 0) + l.ms_listened;
-        const plays = hourPlays[hour] as Map<TrackId, number>;
-        if (counted) plays.set(l.track_id, (plays.get(l.track_id) ?? 0) + 1);
-      }
-      if (day >= start && day <= end) dayMs.set(day, (dayMs.get(day) ?? 0) + l.ms_listened);
-      if (counted && playedDays.at(-1) !== day) playedDays.push(day);
+    let counted = 0;
+    let newSongs = 0;
+    for (const [id, s] of songs) {
+      counted += s.plays;
+      if ((plays.songs().get(id)?.first ?? 0) >= span.from) newSongs++;
     }
-    // The first song to reach the most plays wins a tie: listens come oldest first.
-    const hourTops = hourPlays.map((plays) => {
-      let top: { track_id: TrackId; plays: number } | null = null;
-      for (const [track_id, n] of plays) if (!top || n > top.plays) top = { track_id, plays: n };
-      return top;
-    });
-    const tops = new Map(
-      ranked(hourTops.filter((t) => t !== null)).map((r) => [r.track.id, r] as const),
-    );
-    const minutes: Record<string, number> = {};
-    for (const [day, ms] of dayMs) if (ms >= 60_000) minutes[day] = Math.round(ms / 60_000);
-
     return {
       range,
-      years: [...years].sort((a, b) => b - a),
-      minutes: Math.round(totals.ms / 60_000),
-      plays: totals.plays,
-      songs: totals.songs,
-      newSongs: q.newSongs.get(span)?.count ?? 0,
-      artists: artists[0]?.total ?? 0,
-      topSongs: ranked(q.topSongs.all({ ...span, limit: TOP })),
-      topArtists: artists.map((a) => ({
-        id: a.id ?? "",
-        name: a.name,
-        artworkUrl: a.artwork_url ?? "",
-        plays: a.plays,
-      })),
-      byHour: hourMs.map((ms) => Math.round(ms / 60_000)),
-      topByHour: hourTops.map((t) => {
-        const song = t && tops.get(t.track_id);
-        return song ? { track: song.track, plays: t.plays } : null;
-      }),
-      calendar: { start, end, minutes },
-      streak: streaks(playedDays, dayKey(new Date(at))),
-      onRepeat: ranked(
-        q.topSongs.all({
-          from: at - ON_REPEAT_DAYS * DAY,
-          to: Number.MAX_SAFE_INTEGER,
-          limit: ON_REPEAT,
-        }),
+      ...history(dayKey(new Date(at))),
+      minutes: inMinutes(msHeard(listens)),
+      plays: counted,
+      songs: songs.size,
+      newSongs,
+      artists: artists.count,
+      topSongs: topSongs(songs, TOP),
+      topArtists: artists.top,
+      ...hours(listens),
+      calendar: calendar(start, end),
+      onRepeat: topSongs(
+        countSongs(plays.between(at - ON_REPEAT_DAYS * DAY, Number.MAX_SAFE_INTEGER)),
+        ON_REPEAT,
       ),
-      forgotten: ranked(q.forgotten.all({ before: at - FORGOTTEN_DAYS * DAY })),
+      forgotten: forgotten(at - FORGOTTEN_DAYS * DAY),
     };
   }
 
@@ -179,13 +262,15 @@ export function createStats({ db, library, picked = () => [], now = Date.now }: 
     const from = fromDayKey(key);
     const to = new Date(from);
     to.setDate(from.getDate() + 1);
-    const span = { from: from.getTime(), to: to.getTime() };
-    const totals = q.totals.get(span) ?? { plays: 0, ms: 0, songs: 0 };
+    const listens = plays.between(from.getTime(), to.getTime());
+    const songs = countSongs(listens);
+    let counted = 0;
+    for (const s of songs.values()) counted += s.plays;
     return {
       day: key,
-      minutes: Math.round(totals.ms / 60_000),
-      plays: totals.plays,
-      songs: ranked(q.topSongs.all({ ...span, limit: DAY_SONGS })),
+      minutes: inMinutes(msHeard(listens)),
+      plays: counted,
+      songs: topSongs(songs, DAY_SONGS),
     };
   }
 
@@ -195,15 +280,11 @@ export function createStats({ db, library, picked = () => [], now = Date.now }: 
    */
   function favouriteArtists(): ArtistSummary[] {
     const photos = new Map(picked().map((a) => [a.id, a.artworkUrl]));
-    const played = q.topArtists
-      .all({ from: 0, to: Number.MAX_SAFE_INTEGER })
-      .flatMap((a): ArtistSummary[] =>
-        a.id
-          ? [{ id: a.id, name: a.name, artworkUrl: photos.get(a.id) || a.artwork_url || "" }]
-          : [],
-      );
-    const seen = new Set(played.map((a) => a.name.toLowerCase()));
-    const rest = picked().filter((a) => !seen.has(a.name.toLowerCase()));
+    const played = topArtists(plays.songs()).top.flatMap((a): ArtistSummary[] =>
+      a.id ? [{ id: a.id, name: a.name, artworkUrl: photos.get(a.id) || a.artworkUrl }] : [],
+    );
+    const seen = new Set(played.map((a) => artistKey(a.name)));
+    const rest = picked().filter((a) => !seen.has(artistKey(a.name)));
     const ids = new Set<string>();
     return [...played, ...rest]
       .filter((a) => !ids.has(a.id) && ids.add(a.id))
@@ -214,9 +295,7 @@ export function createStats({ db, library, picked = () => [], now = Date.now }: 
     get,
     day,
     favouriteArtists,
-    close(): void {
-      for (const statement of Object.values(q)) statement.finalize();
-    },
+    close: (): void => likedBefore.finalize(),
   };
 }
 

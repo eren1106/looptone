@@ -5,7 +5,6 @@ import { type LastPlay, parseTrack } from "@looptone/core";
 
 const KEY = {
   resume: "looptone.resume",
-  started: "looptone.started",
   volume: "looptone.volume",
   libraryView: "looptone.libraryView",
   // index.html reads this too, to set the theme before the first paint.
@@ -27,10 +26,6 @@ function write(key: string, value: unknown): void {
     // Storage full or blocked: the app still works, it just forgets.
   }
 }
-
-/** True once the first song has played. Until then the app shows the first-launch screen. */
-export const hasStarted = (): boolean => read(KEY.started) === true;
-export const markStarted = (): void => write(KEY.started, true);
 
 export function loadVolume(): number {
   const value = read(KEY.volume);

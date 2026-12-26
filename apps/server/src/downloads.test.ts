@@ -1,8 +1,10 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Download, LocalId, Track, VideoId } from "@looptone/core";
+import * as fc from "fast-check";
 import { openDatabase } from "./db";
+import type { SaveSong } from "./direct";
 import { createDownloads, MAX_ACTIVE } from "./downloads";
 import { createLibrary } from "./library";
 import { libraryRoutes } from "./libraryRoutes";
@@ -169,6 +171,65 @@ describe("downloads", () => {
     again.close();
   });
 
+  /** A library whose direct links are the test's own, with the fake yt-dlp behind them. */
+  function withDirect(saveDirect: SaveSong) {
+    const db = openDatabase(":memory:");
+    const { ytDlp, runs } = fakeYtDlp();
+    const dir = tempDir();
+    const library = createLibrary(db);
+    return { dir, runs, downloads: createDownloads({ db, library, dir, saveDirect, ytDlp }) };
+  }
+
+  test("a song saves from its direct link, and yt-dlp never runs", async () => {
+    const { downloads, dir, runs } = withDirect(async (id, into, { onPercent }) => {
+      onPercent(60);
+      await Bun.sleep(20);
+      writeFileSync(join(into, `${id}.m4a`), "direct");
+      return `${id}.m4a`;
+    });
+    downloads.request([song(1)]);
+    const status = () => downloads.list()[0]?.status;
+    await until(() => Bun.deepEquals(status(), { state: "downloading", percent: 60 }));
+    await until(() => status()?.state === "done");
+    expect(downloads.file(song(1).id)).toBe(join(dir, "video_00001.m4a"));
+    expect(readFileSync(join(dir, "video_00001.m4a"), "utf8")).toBe("direct");
+    expect(runs).toEqual([]);
+  });
+
+  test("when the direct link fails partway, yt-dlp saves the song from the start", async () => {
+    const { downloads, dir, runs } = withDirect(async (id, into, { onPercent }) => {
+      writeFileSync(join(into, `${id}.part`), "half");
+      onPercent(50);
+      throw new Error("YouTube answered 403");
+    });
+    downloads.request([song(1)]);
+    await until(() => runs.length === 1);
+    expect(downloads.list()[0]?.status).toEqual({ state: "downloading", percent: 0 });
+    runs[0]?.finish("whole");
+    await until(() => downloads.list()[0]?.status.state === "done");
+    expect(readFileSync(join(dir, "video_00001.webm"), "utf8")).toBe("whole");
+  });
+
+  test("a removed song stops its direct download, and yt-dlp doesn't start", async () => {
+    let stopped = false;
+    const { downloads, dir, runs } = withDirect(
+      (_, __, { signal }) =>
+        new Promise((___, reject) => {
+          signal.addEventListener("abort", () => {
+            stopped = true;
+            reject(signal.reason);
+          });
+        }),
+    );
+    downloads.request([song(1)]);
+    downloads.remove(song(1).id);
+    await until(() => stopped);
+    await Bun.sleep(20);
+    expect(runs).toEqual([]);
+    expect(downloads.list()).toEqual([]);
+    expect(savedFiles(dir)).toEqual([]);
+  });
+
   test("removing stops a running download or deletes the saved file", async () => {
     const { downloads, runs } = memoryLibrary();
     downloads.request([song(1), song(2)]);
@@ -185,6 +246,41 @@ describe("downloads", () => {
     expect(downloads.list()).toEqual([]);
     expect(downloads.file(song(2).id)).toBeNull();
   });
+});
+
+test("saved songs keep the order the user gave them, below the songs on their way", async () => {
+  const { library, downloads, runs } = memoryLibrary();
+  const order = () => downloads.list().map((d) => Number(d.track.id.slice(6)));
+  const save = async (n: number) => {
+    await until(() => runs.some((r) => r.args.at(-1)?.endsWith(song(n).id)));
+    runs.findLast((r) => r.args.at(-1)?.endsWith(song(n).id))?.finish();
+    await until(() => states(downloads.list())[song(n).id] === "done");
+    // The next song is saved in a later millisecond.
+    await Bun.sleep(2);
+  };
+  for (const n of [1, 2, 3]) {
+    downloads.request([song(n)]);
+    await save(n);
+  }
+  expect(order()).toEqual([3, 2, 1]);
+  library.order.move("downloaded", song(3).id, null);
+  expect(order()).toEqual([2, 1, 3]);
+
+  // A song on its way is not in the list yet: it can't be moved, and comes in on top.
+  downloads.request([song(4)]);
+  expect(library.order.move("downloaded", song(4).id, null)).toBe("not-found");
+  await save(4);
+  expect(order()).toEqual([4, 2, 1, 3]);
+
+  // An undo brings a removed song back to its place. Downloaded again later, it is a new song.
+  downloads.remove(song(1).id);
+  downloads.request([song(1)], true);
+  await save(1);
+  expect(order()).toEqual([4, 2, 1, 3]);
+  downloads.remove(song(1).id);
+  downloads.request([song(1)]);
+  await save(1);
+  expect(order()).toEqual([1, 4, 2, 3]);
 });
 
 describe("the downloads API", () => {
@@ -253,3 +349,79 @@ describe("the downloads API", () => {
     expect((await call("DELETE", "/downloads/bad id")).status).toBe(400);
   });
 });
+
+test("whatever order songs are asked for, finish, fail and go in, the list and the folder agree", async () => {
+  const n = fc.nat(5);
+  const step = fc.oneof(
+    { weight: 3, arbitrary: fc.record({ ask: fc.uniqueArray(n, { minLength: 1, maxLength: 4 }) }) },
+    { weight: 2, arbitrary: fc.record({ remove: n }) },
+    { weight: 3, arbitrary: fc.record({ end: n, ok: fc.boolean() }) },
+    // The song goes in, and in the same moment the user removes it, and maybe asks again.
+    { weight: 2, arbitrary: fc.record({ cross: n, again: fc.boolean() }) },
+  );
+  await fc.assert(
+    fc.asyncProperty(fc.array(step, { maxLength: 20 }), async (steps) => {
+      const { dir, downloads, runs, close } = onDisk();
+      /** Songs the user wants, and whether each has ended: true for saved, false for failed. */
+      const wanted = new Map<number, boolean | null>();
+      const over = new Set<(typeof runs)[number]>();
+      const running = () => runs.filter((r) => !over.has(r) && !r.signal?.aborted);
+      const songOf = (run: (typeof runs)[number]) =>
+        [0, 1, 2, 3, 4, 5].find((i) => run.args.at(-1)?.endsWith(song(i).id)) as number;
+      const settle = async () => {
+        // Every song still wanted runs as soon as there is room for it.
+        await until(() => {
+          const waiting = [...wanted.values()].filter((s) => s === null).length;
+          return running().length === Math.min(waiting, MAX_ACTIVE);
+        });
+      };
+      const end = async (run: (typeof runs)[number], ok: boolean) => {
+        over.add(run);
+        const which = songOf(run);
+        if (ok) run.finish(`audio of ${which}`);
+        else run.fail("ERROR: mock failure");
+        wanted.set(which, ok);
+        const state = ok ? "done" : "failed";
+        await until(() => states(downloads.list())[song(which).id] === state);
+      };
+      for (const s of steps) {
+        if ("ask" in s) {
+          downloads.request(s.ask.map(song));
+          // Asking again leaves a saved song alone, and tries a failed one again.
+          for (const i of s.ask) if (!wanted.get(i)) wanted.set(i, null);
+        } else if ("remove" in s) {
+          downloads.remove(song(s.remove).id);
+          wanted.delete(s.remove);
+        } else if ("cross" in s) {
+          const run = running()[s.cross % Math.max(1, running().length)];
+          if (!run) continue;
+          over.add(run);
+          const which = songOf(run);
+          run.finish(`audio of ${which}`);
+          downloads.remove(song(which).id);
+          wanted.delete(which);
+          if (s.again) {
+            downloads.request([song(which)]);
+            wanted.set(which, null);
+          }
+        } else {
+          const now = running();
+          if (now.length > 0) await end(now[s.end % now.length] as (typeof runs)[number], s.ok);
+        }
+        await settle();
+      }
+      while (running().length > 0) {
+        await end(running()[0] as (typeof runs)[number], true);
+        await settle();
+      }
+      expect(states(downloads.list())).toEqual(
+        Object.fromEntries([...wanted].map(([i, ok]) => [song(i).id, ok ? "done" : "failed"])),
+      );
+      const saved = [...wanted].filter(([, ok]) => ok).map(([i]) => `${song(i).id}.webm`);
+      await until(() => savedFiles(dir).length === saved.length);
+      expect(savedFiles(dir).sort()).toEqual(saved.sort());
+      close();
+    }),
+    { numRuns: 40 },
+  );
+}, 30_000);

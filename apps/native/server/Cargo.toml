@@ -1,0 +1,63 @@
+# The Looptone server: the library, YouTube Music and the songs, behind HTTP on this computer only.
+# The desktop app runs it inside its own process (../src-tauri); main.rs runs it on its own.
+[package]
+name = "looptone-server"
+version = "0.1.0"
+description = "The Looptone server"
+edition = "2021"
+license = "AGPL-3.0-only"
+
+[lib]
+name = "looptone_server"
+
+[[bin]]
+name = "looptone-server"
+path = "src/main.rs"
+
+[dependencies]
+axum = { version = "0.8", default-features = false, features = ["http1", "json", "query", "tokio"] }
+bytes = "1"
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
+lofty = "0.22"
+percent-encoding = "2"
+# Its own list of trusted certificates, so that it works the same on every system, Android included.
+reqwest = { version = "0.12", default-features = false, features = ["gzip", "http2", "json", "rustls-tls-webpki-roots", "stream"] }
+# SQLite itself is built in.
+rusqlite = { version = "0.37", features = ["bundled"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+tokio = { version = "1", features = ["fs", "io-util", "macros", "net", "process", "rt-multi-thread", "sync", "time"] }
+tokio-util = { version = "0.7", features = ["io"] }
+unicode-normalization = "0.1"
+url = "2"
+uuid = { version = "1", features = ["v4"] }
+zip = { version = "9.10.1", default-features = false, features = ["deflate-flate2"] }
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.59", features = [
+  "Win32_Foundation",
+  "Win32_Security",
+  "Win32_System_JobObjects",
+  "Win32_System_Threading",
+] }
+
+[dev-dependencies]
+tower = { version = "0.5", features = ["util"] }
+
+# Enough to name the line a test failed on, without gigabytes of debug files.
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
+
+# A server that starts at once and stays small.
+[profile.release]
+codegen-units = 1
+lto = "thin"
+strip = true

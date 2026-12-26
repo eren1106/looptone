@@ -9,12 +9,18 @@ import {
   type SavedTrack,
   type TrackId,
 } from "@looptone/core";
+import { moveAbove } from "./order";
+
+/** A liked song at its place. One that was taken out keeps its place, for an undo. */
+type LikePlace = SavedTrack & { readonly removed?: true };
 
 /** The library as the UI shows it: the server's copy, with the user's latest edits already applied. */
 export type LibraryState = {
   readonly status: "loading" | "ready" | "error";
-  /** Newest first. */
+  /** In the order the user gave them. New ones go on top. */
   readonly likes: readonly SavedTrack[];
+  /** `likes`, with the songs taken out since the library loaded still in between. */
+  readonly likePlaces: readonly LikePlace[];
   /** Newest first, as the server lists them. */
   readonly playlists: readonly PlaylistSummary[];
   /** Playlists the user opened, with their songs. */
@@ -36,9 +42,13 @@ export type LibraryAction =
   | { type: "failed" }
   /** Trying again after a failed load. */
   | { type: "reloading" }
-  /** Add or replace a liked song. Its date decides its place. */
+  /** Add a liked song on top, or replace it. One that comes back with its old date was not new. */
   | { type: "like"; saved: SavedTrack }
   | { type: "unlike"; trackId: TrackId }
+  /** Put a liked song right above another one, or last. */
+  | { type: "moveLike"; trackId: TrackId; above: TrackId | null }
+  /** The server's copy of the liked songs. */
+  | { type: "likes"; likes: readonly SavedTrack[] }
   /** The server's copy of one playlist. A playlist not listed yet is new and goes first. */
   | { type: "playlist"; playlist: Playlist }
   | { type: "edit"; id: PlaylistId; edit: PlaylistEdit }
@@ -48,24 +58,43 @@ export type LibraryAction =
 export const initialLibrary: LibraryState = {
   status: "loading",
   likes: [],
+  likePlaces: [],
   playlists: [],
   details: new Map(),
 };
 
+const withLikes = (s: LibraryState, likePlaces: readonly LikePlace[]): LibraryState => ({
+  ...s,
+  likePlaces,
+  likes: likePlaces.filter((l) => !l.removed),
+});
+
 export function libraryReducer(s: LibraryState, a: LibraryAction): LibraryState {
   switch (a.type) {
     case "loaded":
-      return { ...s, status: "ready", likes: a.likes, playlists: a.playlists };
+      return { ...withLikes(s, a.likes), status: "ready", playlists: a.playlists };
     case "failed":
       return { ...s, status: "error" };
     case "reloading":
       return { ...s, status: "loading" };
     case "like": {
-      const others = s.likes.filter((l) => l.track.id !== a.saved.track.id);
-      return { ...s, likes: [...others, a.saved].sort((x, y) => y.addedAt - x.addedAt) };
+      const known = s.likePlaces.find((l) => l.track.id === a.saved.track.id);
+      if (known && (!known.removed || known.addedAt === a.saved.addedAt))
+        return withLikes(
+          s,
+          s.likePlaces.map((l) => (l === known ? a.saved : l)),
+        );
+      return withLikes(s, [a.saved, ...s.likePlaces.filter((l) => l !== known)]);
     }
     case "unlike":
-      return { ...s, likes: s.likes.filter((l) => l.track.id !== a.trackId) };
+      return withLikes(
+        s,
+        s.likePlaces.map((l) => (l.track.id === a.trackId ? { ...l, removed: true } : l)),
+      );
+    case "moveLike":
+      return withLikes(s, moveAbove(s.likePlaces, a.trackId, a.above));
+    case "likes":
+      return withLikes(s, a.likes);
     case "playlist": {
       const { tracks: _, ...summary } = a.playlist;
       const listed = s.playlists.some((p) => p.id === summary.id);

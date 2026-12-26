@@ -59,41 +59,10 @@ export type DayStats = {
   songs: RankedSong[];
 };
 
-/** A day from the URL, "YYYY-MM-DD", or null. */
-export function parseDay(raw: string): string | null {
-  return /^\d{4}-\d{2}-\d{2}$/.test(raw) && dayKey(fromDayKey(raw)) === raw ? raw : null;
-}
-
 /** "YYYY-MM-DD" as local midnight. */
 export const fromDayKey = (day: string): Date =>
   new Date(+day.slice(0, 4), +day.slice(5, 7) - 1, +day.slice(8, 10));
 
-/** A range from the URL: "week", "month", "all" or a year such as "2026". */
-export function parseStatsRange(raw: string): StatsRange | null {
-  if (raw === "week" || raw === "month" || raw === "all") return raw;
-  return /^\d{4}$/.test(raw) ? Number(raw) : null;
-}
-
 /** A local day as "YYYY-MM-DD". */
 export const dayKey = (d: Date): string =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-
-/** Days from one "YYYY-MM-DD" to the next, ignoring clock changes. */
-const dayNumber = (day: string): number =>
-  Date.UTC(+day.slice(0, 4), +day.slice(5, 7) - 1, +day.slice(8, 10)) / 86_400_000;
-
-/** The current and best runs of days in a row. `days` are the days with a play, oldest first. */
-export function streaks(days: readonly string[], today: string): Streak {
-  let best = 0;
-  let run = 0;
-  let last: number | null = null;
-  for (const day of days) {
-    const n = dayNumber(day);
-    run = last !== null && n - last === 1 ? run + 1 : 1;
-    best = Math.max(best, run);
-    last = n;
-  }
-  // The run ending on the last day with a play is still going if that day is today or yesterday.
-  const alive = last !== null && dayNumber(today) - last <= 1;
-  return { current: alive ? run : 0, best };
-}

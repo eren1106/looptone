@@ -8,22 +8,10 @@ import type { Track, TrackId } from "./types";
 export const KARAOKE_VOICES = ["all", "lead"] as const;
 export type KaraokeVoices = (typeof KARAOKE_VOICES)[number];
 
-/** Where Ultimate Vocal Remover publishes its models. */
-const MODELS = "https://github.com/TRvlvr/model_repo/releases/download/all_public_uvr_models";
-/** The model for each, its size, and the fingerprint of the file Looptone was built on. */
-export const KARAOKE_MODELS: Readonly<
-  Record<KaraokeVoices, { url: string; sha256: string; mb: number }>
-> = {
-  all: {
-    url: `${MODELS}/UVR-MDX-NET-Inst_HQ_4.onnx`,
-    sha256: "3c4b5b9b05090fdf238f38ba5046813982d50e2a652e9cb3324ea79720c3c9c8",
-    mb: 56,
-  },
-  lead: {
-    url: `${MODELS}/UVR_MDXNET_KARA_2.onnx`,
-    sha256: "bf32e15105a09c0f7dddd2b67346146334d6f3ecb399ed7638eba2ab07cbf5f4",
-    mb: 53,
-  },
+/** The model for each, and its size. */
+export const KARAOKE_MODELS: Readonly<Record<KaraokeVoices, { mb: number }>> = {
+  all: { mb: 56 },
+  lead: { mb: 53 },
 };
 /** The models hear and give back sound at this rate. */
 export const KARAOKE_SAMPLE_RATE = 44_100;

@@ -166,6 +166,7 @@ pub fn pick_official_audio<'a>(entry: &Track, candidates: &'a [Track]) -> Option
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::testing::Dice;
     use crate::types::{Named, TrackId};
 
     fn track(n: u32, title: &str, artist: &str, seconds: i64, kind: TrackKind) -> Track {
@@ -221,6 +222,8 @@ mod tests {
             Track { kind: TrackKind::MusicVideo, ..audio(6, "Mock Song", "Mock Artist") },
         ];
         assert_eq!(picked(&entry, &wrong), None);
+        let unknown = |song: &Track| Track { duration_ms: 0, ..song.clone() };
+        assert_eq!(picked(&unknown(&entry), &[unknown(&same)]), None);
         assert_eq!(picked(&same, &[audio(7, "Mock Song", "Mock Artist")]), None);
     }
 
@@ -230,6 +233,88 @@ mod tests {
         let elsewhere = audio(1, "Mock Song (Live at Mock Hall)", "Mock Artist");
         let there = audio(2, "Mock Song (Live in Mock City)", "Mock Artist");
         assert_eq!(picked(&entry, &[elsewhere, there]), Some("video_00002".into()));
+    }
+
+    #[derive(Clone)]
+    struct Upload {
+        title: &'static str,
+        /// The word for another recording, and what follows it.
+        version: Option<(&'static str, &'static str)>,
+        wrap: usize,
+        artist: &'static str,
+        ms: i64,
+    }
+
+    impl Upload {
+        fn any(dice: &mut Dice) -> Upload {
+            let place = ["", " at Mock Hall", " in Mock City 1995"][dice.roll(3)];
+            let word = VERSION_WORDS[dice.roll(VERSION_WORDS.len())];
+            Upload {
+                title: ["Mock Song", "Mock Song Two", "Other Mock Song"][dice.roll(3)],
+                version: (dice.roll(3) > 0).then_some((word, place)),
+                wrap: dice.roll(3),
+                artist: ["Mock Artist", "MockArtistVEVO", "Mock Artist - Topic", "Mock Band"]
+                    [dice.roll(4)],
+                ms: 190_000 + dice.roll(20_001) as i64,
+            }
+        }
+
+        /// Another upload that shares some of this one's details.
+        fn alike(&self, dice: &mut Dice) -> Upload {
+            let other = Upload::any(dice);
+            Upload {
+                title: if dice.roll(2) == 0 { self.title } else { other.title },
+                version: if dice.roll(2) == 0 { self.version } else { other.version },
+                artist: if dice.roll(2) == 0 { self.artist } else { other.artist },
+                ms: if dice.roll(2) == 0 { self.ms } else { other.ms },
+                wrap: other.wrap,
+            }
+        }
+
+        fn full_title(&self) -> String {
+            let Some((word, place)) = self.version else {
+                return self.title.into();
+            };
+            let recording = format!("{word}{place}");
+            match self.wrap {
+                0 => format!("{} ({recording})", self.title),
+                1 => format!("{} [{}]", self.title, recording.to_uppercase()),
+                _ => format!("{} - {recording}", self.title),
+            }
+        }
+    }
+
+    #[test]
+    fn whatever_uploads_are_called_a_video_gives_way_only_to_the_same_recording() {
+        let mut dice = Dice(5);
+        let mut swaps = 0;
+        for _ in 0..2000 {
+            let mine = Upload::any(&mut dice);
+            let label = ["", " (Official Video)", " | Mock Records"][dice.roll(3)];
+            let entry = Track {
+                duration_ms: mine.ms,
+                ..video(&format!("{}{label}", mine.full_title()), mine.artist)
+            };
+            let others: Vec<_> = (0..dice.roll(7)).map(|_| mine.alike(&mut dice)).collect();
+            let official = |(n, u): (usize, &Upload)| Track {
+                duration_ms: u.ms,
+                ..audio(n as u32 + 1, &u.full_title(), &bare_artist(u.artist))
+            };
+            let official: Vec<_> = others.iter().enumerate().map(official).collect();
+            let Some(pick) = pick_official_audio(&entry, &official) else {
+                continue;
+            };
+            swaps += 1;
+            let other = &others[official.iter().position(|t| t.id == pick.id).unwrap()];
+            let (this, that) = (mine.version.unzip(), other.version.unzip());
+            assert_eq!(that.0, this.0);
+            // The official title may name the recording in fewer words, never in other ones.
+            assert!([Some(""), None, this.1].contains(&that.1), "{:?} {:?}", this.1, that.1);
+            assert_eq!(other.artist == "Mock Band", mine.artist == "Mock Band");
+            assert!((other.ms - mine.ms).abs() <= 3000);
+            assert!(mine.title.contains(other.title));
+        }
+        assert!(swaps > 100, "only {swaps} swaps");
     }
 
     #[test]

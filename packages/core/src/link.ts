@@ -53,9 +53,6 @@ export const LINK_PROBLEMS: Record<LinkProblem, { why: string; fix: string }> = 
   },
 };
 
-/** The body of a failed link request: GET /api/import/preview and GET /api/song/:id. */
-export type LinkFailure = { error: string; problem: LinkProblem };
-
 export const isLinkProblem = (value: unknown): value is LinkProblem =>
   typeof value === "string" && Object.hasOwn(LINK_PROBLEMS, value);
 
@@ -85,11 +82,6 @@ const VIDEO_PATH = /^\/(?:shorts|embed|live)\/([^/]+)/;
 /** Curated YouTube Music playlists start with RDCLAK and hold a fixed list; other RD ids are mixes. */
 const CURATED = "RDCLAK";
 const LIKED = new Set(["LL", "LM"]);
-
-/** Parse untrusted input into a playlist id Looptone can read. Null for another shape, a mix or a liked list. */
-export function parseListId(value: string): string | null {
-  return LIST_ID.test(value) && !refusal(value) ? value : null;
-}
 
 function refusal(listId: string): ListRefusal | null {
   if (LIKED.has(listId)) return "liked";

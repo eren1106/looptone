@@ -117,28 +117,3 @@ export function otherUploads(entry: Track, candidates: readonly Track[]): Track[
   );
   return mergeDuplicates(same, (c) => c).kept;
 }
-
-/**
- * The official audio to play instead of `entry`, from search results, or null to keep the entry.
- * A candidate qualifies when it is official audio, its length is within ±3 s of the entry's, it
- * has the same version words (live, sped up…), its title appears in the entry's artists and title,
- * and one of its artists is named there too. The title drops what YouTube adds in brackets, unless
- * it names a version: then all of it must match, so one live recording never stands in for another.
- */
-export function pickOfficialAudio(entry: Track, candidates: readonly Track[]): Track | null {
-  if (entry.kind === "official-audio") return null;
-  const entryWords = normalize(`${artistNames(entry)} ${entry.title}`);
-  const versions = versionWords(entry.title).join();
-  const named = namedIn(entryWords);
-  return (
-    candidates.find(
-      (c) =>
-        c.kind === "official-audio" &&
-        c.id !== entry.id &&
-        lengthMatches(c.durationMs, entry.durationMs) &&
-        versionWords(c.title).join() === versions &&
-        hasWords(entryWords, normalize(versions ? c.title : coreTitle(c.title))) &&
-        named(c),
-    ) ?? null
-  );
-}

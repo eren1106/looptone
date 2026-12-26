@@ -90,8 +90,6 @@ export function parseTrack(value: unknown): Track | null {
   };
 }
 
-export type StreamUrl = { videoId: VideoId; url: string; expiresAt: number };
-
 export type Play = { trackId: TrackId; playedAt: number; msListened: number };
 
 /** "import": the song came in with an imported playlist, a weak like for recommendations. */
@@ -122,25 +120,6 @@ export type Language = (typeof LANGUAGES)[number];
 
 /** GET and PUT /api/taste: what the owner picked on first launch. GET answers null until then. */
 export type TastePicks = { languages: Language[]; artists: ArtistSummary[] };
-
-const MAX_PICKED_ARTISTS = 50;
-
-/** Parse untrusted JSON into picks. Returns null when any field has the wrong shape. */
-export function parseTastePicks(value: unknown): TastePicks | null {
-  if (!isRecord(value) || !Array.isArray(value.languages) || !Array.isArray(value.artists))
-    return null;
-  if (!value.languages.every((l) => LANGUAGES.includes(l as Language))) return null;
-  if (value.artists.length > MAX_PICKED_ARTISTS) return null;
-  const artists: ArtistSummary[] = [];
-  for (const a of value.artists as unknown[]) {
-    if (!isNamed(a) || !a.id) return null;
-    const art = (a as { artworkUrl?: unknown }).artworkUrl;
-    if (typeof art !== "string" || (art && !ARTWORK_URL.test(art))) return null;
-    if (!artists.some((b) => b.id === a.id))
-      artists.push({ id: a.id, name: a.name, artworkUrl: art });
-  }
-  return { languages: [...new Set(value.languages as Language[])], artists };
-}
 
 export type AlbumSummary = {
   id: string;
@@ -233,17 +212,6 @@ export type PlayReport = {
   /** The song played to its end. */
   ended: boolean;
 };
-
-export type HistoryEntry = {
-  id: string;
-  track: Track;
-  playedAt: number;
-  msListened: number;
-  ended: boolean;
-};
-
-/** GET /api/history. `next` is the `before` value for the next page, null on the last page. */
-export type HistoryPage = { entries: HistoryEntry[]; next: number | null };
 
 /** GET /api/plays/last: the song to offer on the resume card. */
 export type LastPlay = { track: Track; playedAt: number; positionMs: number };

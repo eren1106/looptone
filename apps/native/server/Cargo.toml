@@ -14,6 +14,14 @@ name = "looptone_server"
 name = "looptone-server"
 path = "src/main.rs"
 
+# A server with a made-up library, for looking at the UI (src/mock.rs).
+[[example]]
+name = "mock"
+required-features = ["mock"]
+
+[features]
+mock = []
+
 [dependencies]
 axum = { version = "0.8", default-features = false, features = ["http1", "json", "query", "tokio"] }
 bytes = "1"

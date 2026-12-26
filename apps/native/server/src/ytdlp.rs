@@ -85,8 +85,8 @@ impl YtDlp {
         }))
     }
 
-    /// A stand-in for the tests.
-    #[cfg(test)]
+    /// A stand-in for the tests and the mock server.
+    #[cfg(any(test, feature = "mock"))]
     pub fn fake(
         run: impl Fn(Vec<String>, OnLine) -> BoxFuture<'static, Result<Output>> + Send + Sync + 'static,
     ) -> YtDlp {

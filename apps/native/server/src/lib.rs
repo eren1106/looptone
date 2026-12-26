@@ -18,6 +18,8 @@ mod link;
 mod local;
 mod lrc;
 mod lyrics;
+#[cfg(any(test, feature = "mock"))]
+pub mod mock;
 mod pages;
 mod rank;
 mod recommend;

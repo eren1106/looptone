@@ -634,15 +634,9 @@ mod tests {
 
     #[test]
     fn an_albums_songs_take_what_they_lack_from_the_album() {
-        let text = |text: &str| json!({ "runs": [{ "text": text }] });
-        let header = json!({
-            "title": text("Mock Album"), "subtitle": text("Album • 2026"), "straplineTextOne": text("Mock Artist"),
-            "thumbnail": { "musicThumbnailRenderer": { "thumbnail": { "thumbnails": [{ "url": "cover", "width": 1 }] } } },
-        });
-        let answer = json!({
-            "header": { "musicResponsiveHeaderRenderer": header },
-            "contents": [page::shelf("", vec![row("Mock Song", "MUSIC_VIDEO_TYPE_ATV", json!([]))])],
-        });
+        let songs = vec![row("Mock Song", "MUSIC_VIDEO_TYPE_ATV", json!([]))];
+        let mut answer = page::album("Mock Album", "Album • 2026", "Mock Artist", songs);
+        answer["header"]["musicResponsiveHeaderRenderer"]["thumbnail"] = json!({ "musicThumbnailRenderer": { "thumbnail": { "thumbnails": [{ "url": "cover", "width": 1 }] } } });
         let album = album(&answer, "MPRE1");
         assert_eq!(
             (album.artist.as_str(), album.summary.subtitle.as_str()),

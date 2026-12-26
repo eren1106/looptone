@@ -3,7 +3,6 @@
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::fs;
-use std::future::IntoFuture;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -16,7 +15,6 @@ use axum::routing::{get, post};
 use axum::{Json, Router};
 use futures_util::FutureExt;
 use serde_json::{json, Value};
-use tokio::net::TcpListener;
 use tokio::sync::{mpsc, oneshot};
 use tower::ServiceExt;
 use uuid::Uuid;
@@ -25,6 +23,7 @@ use crate::app::{router, App, Outside, Shared};
 use crate::error::Result;
 use crate::jobs::lock;
 use crate::karaoke;
+pub use crate::mock::{page, serve, wav};
 use crate::types::{Named, Track, TrackId, TrackKind};
 use crate::youtube::{http_client, Youtube};
 use crate::ytdlp::{OnLine, Output, YtDlp};
@@ -107,27 +106,6 @@ pub const PNG: &[u8] =
     b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR\0\0\0\x01\0\0\0\x01\x08\x06\0\0\0\x1f\x15\xc4\x89\
 \0\0\0\rIDATx\xdacd\xf8\xcfP\x0f\0\x03\x86\x01\x80Z4}k\0\0\0\0IEND\xaeB`\x82";
 
-/// A silent WAV file (8 kHz) with these tags: INAM is the title, IART the artist.
-pub fn wav(ms: usize, info: &[(&str, &str)]) -> Vec<u8> {
-    let chunk = |id: &str, data: &[u8]| {
-        let mut chunk = [id.as_bytes(), &(data.len() as u32).to_le_bytes(), data].concat();
-        chunk.resize(chunk.len().next_multiple_of(2), 0);
-        chunk
-    };
-    // PCM, one channel, 8000 samples of 2 bytes a second, 16 bits each.
-    let format =
-        [&[1, 0, 1, 0][..], &8000_u32.to_le_bytes(), &16_000_u32.to_le_bytes(), &[2, 0, 16, 0]]
-            .concat();
-    let tags: Vec<u8> =
-        info.iter().flat_map(|(id, text)| chunk(id, format!("{text}\0").as_bytes())).collect();
-    let mut body =
-        [b"WAVE", &chunk("fmt ", &format)[..], &chunk("data", &vec![0; ms * 16])].concat();
-    if !tags.is_empty() {
-        body.extend(chunk("LIST", &[b"INFO", &tags[..]].concat()));
-    }
-    chunk("RIFF", &body)
-}
-
 /// A silent MP3 file (128 kbps, 44.1 kHz) with an ID3v2.3 tag.
 pub fn mp3(title: &str, artist: &str, album: &str, cover: &[u8]) -> Vec<u8> {
     let frame = |id: &str, data: &[u8]| {
@@ -201,14 +179,6 @@ pub fn fake_yt_dlp() -> (YtDlp, Runs) {
         async move { ended.await? }.boxed()
     };
     (YtDlp::fake(run), heard)
-}
-
-/// A server on a port of its own for as long as the test runs. Answers with its address.
-pub async fn serve(app: Router) -> String {
-    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let address = format!("http://{}", listener.local_addr().unwrap());
-    tokio::spawn(axum::serve(listener, app).into_future());
-    address
 }
 
 #[derive(Default)]
@@ -424,138 +394,5 @@ impl Setup {
     /// The files shown in the file manager.
     pub fn revealed(&self) -> std::sync::MutexGuard<'_, Vec<PathBuf>> {
         lock(&self.revealed)
-    }
-}
-
-/// YouTube Music's pages, cut down to what Looptone reads of them.
-pub mod page {
-    use super::*;
-
-    fn text(text: &str) -> Value {
-        json!({ "runs": [{ "text": text }] })
-    }
-
-    /// A run of text that opens a page.
-    pub fn link(text: &str, id: &str) -> Value {
-        json!({ "text": text, "navigationEndpoint": opens(id) })
-    }
-
-    fn opens(id: &str) -> Value {
-        json!({ "browseEndpoint": { "browseId": id } })
-    }
-
-    fn picture(url: &str) -> Value {
-        json!({ "thumbnails": [{ "url": url, "width": 60 }] })
-    }
-
-    fn column(text: &Value) -> Value {
-        json!({ "musicResponsiveListItemFlexColumnRenderer": { "text": text } })
-    }
-
-    fn credits(song: &Track) -> Vec<Value> {
-        let artists = song.artists.iter();
-        artists
-            .map(|a| if a.id.is_empty() { json!({ "text": a.name }) } else { link(&a.name, &a.id) })
-            .collect()
-    }
-
-    fn length(song: &Track) -> String {
-        format!("{}:{:02}", song.duration_ms / 60_000, song.duration_ms / 1000 % 60)
-    }
-
-    pub fn song_row(song: &Track) -> Value {
-        let kind = if song.kind == TrackKind::OfficialAudio { "ATV" } else { "OMV" };
-        let config = json!({ "watchEndpointMusicConfig": { "musicVideoType": format!("MUSIC_VIDEO_TYPE_{kind}") } });
-        let plays = json!({ "watchEndpoint": { "watchEndpointMusicSupportedConfigs": config } });
-        let mut line = credits(song);
-        line.extend([json!({ "text": " • " }), json!({ "text": length(song) })]);
-        json!({ "musicResponsiveListItemRenderer": {
-            "playlistItemData": { "videoId": song.id },
-            "flexColumns": [
-                column(&json!({ "runs": [{ "text": song.title, "navigationEndpoint": plays }] })),
-                column(&json!({ "runs": line })),
-            ],
-            "thumbnail": { "musicThumbnailRenderer": { "thumbnail": picture(&song.artwork_url) } },
-        } })
-    }
-
-    /// A playlist entry that can't be played.
-    pub fn blocked_row() -> Value {
-        json!({ "musicResponsiveListItemRenderer": { "flexColumns": [column(&text("Mock Blocked"))] } })
-    }
-
-    pub fn artist_row(id: &str, name: &str) -> Value {
-        json!({ "musicResponsiveListItemRenderer": {
-            "flexColumns": [column(&text(name))], "navigationEndpoint": opens(id),
-        } })
-    }
-
-    pub fn card(id: &str, title: &str, subtitle: &str) -> Value {
-        json!({ "musicTwoRowItemRenderer": {
-            "title": text(title), "subtitle": text(subtitle), "navigationEndpoint": opens(id),
-        } })
-    }
-
-    pub fn shelf(title: &str, rows: Vec<Value>) -> Value {
-        json!({ "musicShelfRenderer": { "title": text(title), "contents": rows } })
-    }
-
-    pub fn carousel(title: &str, items: Vec<Value>) -> Value {
-        let header = json!({ "musicCarouselShelfBasicHeaderRenderer": { "title": text(title) } });
-        json!({ "musicCarouselShelfRenderer": { "header": header, "contents": items } })
-    }
-
-    pub fn search(rows: Vec<Value>) -> Value {
-        json!({ "contents": [shelf("Songs", rows)] })
-    }
-
-    /// A search without a filter, whose top result opens a page of this kind ("ARTIST", "ALBUM").
-    pub fn top_result(id: &str, title: &str, kind: &str) -> Value {
-        let config = json!({ "pageType": format!("MUSIC_PAGE_TYPE_{kind}") });
-        let mut opens = opens(id);
-        opens["browseEndpoint"]["browseEndpointContextSupportedConfigs"] =
-            json!({ "browseEndpointContextMusicConfig": config });
-        json!({ "contents": [{ "musicCardShelfRenderer": { "title": text(title), "onTap": opens } }] })
-    }
-
-    pub fn artist(name: &str, top_songs: Vec<Value>, albums: Vec<Value>) -> Value {
-        json!({
-            "header": { "musicImmersiveHeaderRenderer": { "title": text(name) } },
-            "contents": [shelf("Top songs", top_songs), carousel("Albums", albums)],
-        })
-    }
-
-    /// The page asked about first, and the songs after it.
-    pub fn queue(songs: &[Track]) -> Value {
-        let entry = |song: &Track| {
-            json!({ "playlistPanelVideoRenderer": {
-                "videoId": song.id, "title": text(&song.title), "longBylineText": { "runs": credits(song) },
-                "lengthText": text(&length(song)), "thumbnail": picture(&song.artwork_url),
-            } })
-        };
-        json!({ "contents": { "playlistPanelRenderer": { "contents": songs.iter().map(entry).collect::<Vec<_>>() } } })
-    }
-
-    pub fn explore(trending: &[Track]) -> Value {
-        json!({ "contents": [carousel("Trending", trending.iter().map(song_row).collect())] })
-    }
-
-    pub fn country_charts(trending_list: &str, top_artists: &[&str]) -> Value {
-        let trending = card(&format!("VL{trending_list}"), "Trending 20", "");
-        let artists = top_artists.iter().map(|id| artist_row(id, "Mock Artist")).collect();
-        json!({ "contents": [carousel("Video charts", vec![trending]), carousel("Top artists", artists)] })
-    }
-
-    /// A page of a playlist. `next` is the key to the one after it.
-    pub fn playlist(name: &str, counted: &str, mut rows: Vec<Value>, next: Option<&str>) -> Value {
-        if let Some(key) = next {
-            let token = json!({ "continuationCommand": { "token": key } });
-            rows.push(json!({ "continuationItemRenderer": { "continuationEndpoint": token } }));
-        }
-        let header = json!({ "title": text(name), "secondSubtitle": text(counted) });
-        json!({
-            "header": { "musicResponsiveHeaderRenderer": header },
-            "contents": { "musicPlaylistShelfRenderer": { "contents": rows } },
-        })
     }
 }

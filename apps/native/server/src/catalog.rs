@@ -13,8 +13,8 @@ use crate::youtube::Youtube;
 use crate::ytdlp::YtDlp;
 
 /// YouTube Music's own codes for its "Songs" and "Artists" search buttons.
-const SONGS: &str = "EgWKAQIIAQ%3D%3D";
-const ARTISTS: &str = "EgWKAQIgAQ%3D%3D";
+pub const SONGS: &str = "EgWKAQIIAQ%3D%3D";
+pub const ARTISTS: &str = "EgWKAQIgAQ%3D%3D";
 /// A playlist holds at most 5,000 songs, 100 to a page.
 const MAX_PAGES: usize = 60;
 

@@ -52,30 +52,37 @@ async function orca<T>(...args: string[]): Promise<T> {
 
 const dir = mkdtempSync(join(tmpdir(), "looptone-checks-"));
 const uiDir = join(dir, "ui");
-/** Build a project of this repository into a folder of the checks' own. */
+const folderOf = (project: string) => fileURLToPath(new URL(`../../${project}`, import.meta.url));
 async function build(project: string, ...command: string[]): Promise<void> {
-  const cwd = fileURLToPath(new URL(`../../${project}`, import.meta.url));
-  const proc = Bun.spawn(["bunx", ...command], { cwd, stdout: "pipe", stderr: "pipe" });
+  const proc = Bun.spawn(command, { cwd: folderOf(project), stdout: "pipe", stderr: "pipe" });
   const said = await Promise.all([proc.stdout, proc.stderr].map((out) => new Response(out).text()));
   if ((await proc.exited) !== 0) throw new Error(`Building ${project} failed:\n${said.join("")}`);
 }
+/** The real server with a made-up library: apps/native/server/src/mock.rs. */
+const MOCK = ["--features", "mock", "--example", "mock"];
 await Promise.all([
-  build("ui", "vite", "build", "--outDir", uiDir, "--emptyOutDir"),
-  build("site", "astro", "build", "--base", "/site", "--outDir", join(dir, "site")),
+  build("ui", "bunx", "vite", "build", "--outDir", uiDir, "--emptyOutDir"),
+  build("site", "bunx", "astro", "build", "--base", "/site", "--outDir", join(dir, "site")),
+  build("native/server", "cargo", "build", ...MOCK),
 ]);
 await cp(join(dir, "site"), join(uiDir, "site"), { recursive: true });
 const bundle = await Bun.build({
   entrypoints: [fileURLToPath(new URL("page.ts", import.meta.url))],
 });
 await Bun.write(join(uiDir, "checks.js"), bundle.outputs[0] as Blob);
+// An empty page of the same origin: the checks open the app in frames inside it.
+await Bun.write(
+  join(uiDir, "frames.html"),
+  "<!doctype html><title>Looptone checks</title><body></body>",
+);
 
 const url = `http://127.0.0.1:${PORT}`;
-const mock = Bun.spawn(["bun", "src/mock.ts"], {
-  cwd: fileURLToPath(new URL("../../server", import.meta.url)),
+const mock = Bun.spawn(["cargo", "run", "--quiet", ...MOCK], {
+  cwd: folderOf("native/server"),
   env: {
     ...process.env,
     LOOPTONE_PORT: String(PORT),
-    LOOPTONE_DATA_DIR: dir,
+    LOOPTONE_DATA_DIR: join(dir, "data"),
     LOOPTONE_UI_DIR: uiDir,
   },
   stdout: "ignore",
@@ -104,8 +111,8 @@ const jobs: Job[] = Object.entries({
   "/taste": "legend",
   [usual]: ".add-row",
   [listPath("Mock Empty List")]: ".add-row",
-  "/artist/MOCKARTIST1": ".track-item",
-  "/album/MOCKALBUM2": ".track-item, .song-row",
+  "/artist/UCmock1": ".track-item",
+  "/album/MPREmock2": ".track-item, .song-row",
   "/stats/all": ".heatmap",
   "/stats/week": ".heatmap",
   "/settings": "button",
@@ -120,7 +127,7 @@ const { browserPageId: page } = await orca<{ browserPageId: string }>(
   "tab",
   "create",
   "--url",
-  `${url}/mock/frames`,
+  `${url}/frames.html`,
 );
 const run = async (js: string) =>
   (await orca<{ result: string }>("eval", "--page", page, "--expression", js)).result;

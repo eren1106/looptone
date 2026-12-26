@@ -32,4 +32,4 @@ jobs:
         with:
           workspaces: apps/native/server -> target
       - run: cargo fmt --check
-      - run: cargo test --locked
+      - run: cargo test --locked --all-features

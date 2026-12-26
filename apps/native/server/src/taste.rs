@@ -193,6 +193,7 @@ mod tests {
     /// A country whose chart has these songs and these top artists.
     fn country(youtube: &FakeYoutube, name: &str, songs: &[usize], artists: &[&str]) {
         let list = format!("PLmocklist{name}");
+        let artists = artists.iter().map(|id| page::artist_row(id, "Mock Artist")).collect();
         youtube.page("browse", &format!("\"{name}\""), page::country_charts(&list, artists));
         let songs: Vec<_> = songs.iter().map(|n| page::song_row(&song(*n, "A"))).collect();
         youtube.page(
@@ -215,7 +216,11 @@ mod tests {
     #[tokio::test]
     async fn without_a_country_the_charts_are_youtubes_own() {
         let (taste, youtube) = setup().await;
-        youtube.page("browse", "FEmusic_explore", page::explore(&[song(1, "A")]));
+        youtube.page(
+            "browse",
+            "FEmusic_explore",
+            page::explore(vec![page::song_row(&song(1, "A"))], vec![]),
+        );
         taste.save(&picks(&["other"], &[])).unwrap();
         assert_eq!(taste.charts().await.unwrap().trending, [song(1, "A")]);
     }

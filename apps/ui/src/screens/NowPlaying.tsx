@@ -19,7 +19,7 @@ import { artistNames, formatDuration } from "../format";
 import { useAudioState } from "../player/useAudioState";
 import type { Player } from "../player/usePlayer";
 import { queries } from "../queries";
-import { LyricsPanel } from "./LyricsPanel";
+import { LyricsPanel, LyricsStrip } from "./LyricsPanel";
 import { SongVideo } from "./SongVideo";
 import "./nowPlaying.css";
 
@@ -34,6 +34,9 @@ export function NowPlaying({ player, onClose }: Props) {
   const [videoOn, setVideoOn] = useState(false);
   /** The song whose video failed to load, and why. Its cover stays. */
   const [videoFailed, setVideoFailed] = useState<{ id: string; text: string } | null>(null);
+
+  /** On a phone, the lyrics fill the screen in place of the song. Wider screens show both. */
+  const [lyricsFull, setLyricsFull] = useState(false);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -56,13 +59,24 @@ export function NowPlaying({ player, onClose }: Props) {
     });
   return (
     <section
-      className="np"
+      className={lyricsFull ? "np np-lyrics-full" : "np"}
       aria-label="Now playing"
       style={tint ? ({ "--np-tint": tint } as CSSProperties) : undefined}
     >
       <button type="button" className="icon-btn np-close" aria-label="Close" onClick={onClose}>
         <ChevronDownIcon size={24} />
       </button>
+      {lyricsFull && (
+        <button type="button" className="np-back" onClick={() => setLyricsFull(false)}>
+          <ChevronDownIcon size={24} />
+          <span className="sr-only">Close the lyrics: </span>
+          <Cover src={track.artworkUrl} seed={track.id} size={44} />
+          <span className="track-text">
+            <span className="track-title ellipsis">{track.title}</span>
+            <span className="track-artist ellipsis">{artistNames(track)}</span>
+          </span>
+        </button>
+      )}
       <div className="np-body">
         <div className="np-song">
           {videoOn && videoId && !failed ? (
@@ -106,6 +120,11 @@ export function NowPlaying({ player, onClose }: Props) {
             </div>
           )}
           {failed && <p className="np-video-note">{failed}</p>}
+          <LyricsStrip
+            trackId={track.id}
+            positionMs={now.currentMs}
+            onOpen={() => setLyricsFull(true)}
+          />
         </div>
         <section className="np-lyrics" aria-label="Lyrics">
           <LyricsPanel

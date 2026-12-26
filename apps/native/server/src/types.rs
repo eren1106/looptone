@@ -246,9 +246,12 @@ pub struct Album {
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct SearchResults {
     pub songs: Vec<Track>,
     pub artists: Vec<ArtistSummary>,
+    /// YouTube Music's top result when that is an artist, as for a search of an artist's name.
+    pub top_artist: Option<ArtistSummary>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]

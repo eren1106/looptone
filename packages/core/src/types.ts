@@ -154,7 +154,16 @@ export type Artist = ArtistSummary & { topSongs: Track[]; albums: AlbumSummary[]
 
 export type Album = AlbumSummary & { artist: string; tracks: Track[] };
 
-export type SearchResults = { songs: Track[]; artists: ArtistSummary[] };
+/**
+ * `topArtist` is YouTube Music's top result when that is an artist, as for a search of an artist's
+ * name. Null otherwise: for a song title YouTube Music picks the music video, and `songs[0]` is
+ * the same song's official audio.
+ */
+export type SearchResults = {
+  songs: Track[];
+  artists: ArtistSummary[];
+  topArtist: ArtistSummary | null;
+};
 
 export type Charts = { trending: Track[]; newReleases: AlbumSummary[] };
 

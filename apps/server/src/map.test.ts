@@ -1,6 +1,14 @@
 import { expect, test } from "bun:test";
 import * as fc from "fast-check";
-import { artwork, entryCount, fromFlatPlaylist, toAlbum, toPlaylist, toTrack } from "./map";
+import {
+  artwork,
+  entryCount,
+  fromFlatPlaylist,
+  toAlbum,
+  toPlaylist,
+  topCardArtist,
+  toTrack,
+} from "./map";
 
 test("a song maps to an official-audio track with its artists, album and length", () => {
   const track = toTrack({
@@ -164,6 +172,24 @@ test("yt-dlp's flat playlist maps to videos, and deleted or private entries coun
     unavailable: 3,
   });
   expect(fromFlatPlaylist(null)).toEqual({ name: "", tracks: [], unavailable: 0 });
+});
+
+test("a top result card for an artist maps to that artist; any other card gives null", () => {
+  const artistPage = { browseEndpointContextMusicConfig: { pageType: "MUSIC_PAGE_TYPE_ARTIST" } };
+  const card = {
+    type: "MusicCardShelf",
+    title: { text: "Mock Artist" },
+    thumbnail: { contents: [{ url: "https://x/a=w120-h120-p-l90-rj", width: 120 }] },
+    on_tap: { payload: { browseId: "UCmock", browseEndpointContextSupportedConfigs: artistPage } },
+  };
+  expect(topCardArtist(card)).toEqual({
+    id: "UCmock",
+    name: "Mock Artist",
+    artworkUrl: "https://x/a=w544-h544-p-l90-rj",
+  });
+  const song = { ...card, title: { text: "Mock Song" }, on_tap: { payload: {} } };
+  expect(topCardArtist(song)).toBeNull();
+  expect(topCardArtist(undefined)).toBeNull();
 });
 
 test("a song's artist shows whether or not YouTube links one, whatever stands around the name", () => {

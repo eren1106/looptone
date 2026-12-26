@@ -151,9 +151,14 @@ impl Youtube {
         Ok(page)
     }
 
-    /// Search YouTube Music. `filter` is the site's own code for "songs only" and the like.
-    pub async fn search(&self, query: &str, filter: &str) -> Result<Value> {
-        self.ask(&MUSIC, "search", json!({ "query": query, "params": filter })).await
+    /// Search YouTube Music. `filter` is the site's own code for "songs only" and the like. Without
+    /// one the answer starts with the top result.
+    pub async fn search(&self, query: &str, filter: Option<&str>) -> Result<Value> {
+        let mut ask = json!({ "query": query });
+        if let Some(filter) = filter {
+            ask["params"] = json!(filter);
+        }
+        self.ask(&MUSIC, "search", ask).await
     }
 
     /// A page of YouTube Music, or the next part of one: `{"browseId": …}` or `{"continuation": …}`.

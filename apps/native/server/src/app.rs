@@ -530,7 +530,14 @@ mod tests {
             found["artists"],
             json!([{ "id": "UC1", "name": "Mock Artist", "artworkUrl": "" }])
         );
+        // The search for the top result failed, which costs nothing else.
+        assert_eq!(found["topArtist"], Value::Null);
         assert_eq!(s.youtube.tube().asked[0].1["query"], "mock song");
+
+        s.youtube.page("search", "mock song", page::top_result("UC1", "Mock Artist", "ARTIST"));
+        let found = s.get("/api/search?q=mock%20song").await;
+        assert_eq!(found["songs"], json!([song(1, "A")]));
+        assert_eq!(found["topArtist"], found["artists"][0]);
         assert_eq!(s.status(Method::GET, "/api/search?q=%20", Value::Null).await, 400);
     }
 

@@ -244,6 +244,19 @@ pub fn found_artists(page: &Value) -> Vec<ArtistSummary> {
         .map_or(Vec::new(), |s| rows(s).filter_map(row_artist).collect())
 }
 
+/// The artist in the "Top result" card of a search without a filter. None when the card is a song, a
+/// video, an album or a playlist.
+pub fn top_artist(page: &Value) -> Option<ArtistSummary> {
+    let card = *find(page, "musicCardShelfRenderer").first()?;
+    let opens = at(card, "/onTap");
+    let id = text_at(opens, "/browseEndpoint/browseId");
+    (page_type(opens) == "MUSIC_PAGE_TYPE_ARTIST" && !id.is_empty()).then(|| ArtistSummary {
+        id: id.to_owned(),
+        name: words(at(card, "/title")),
+        artwork_url: artwork(at(card, "/thumbnail")),
+    })
+}
+
 const ARTIST_HEADERS: [&str; 3] = [
     "/header/musicImmersiveHeaderRenderer",
     "/header/musicVisualHeaderRenderer",
@@ -576,6 +589,27 @@ mod tests {
         let contents = answer["contents"].as_array_mut().unwrap();
         contents.insert(0, json!({ "itemSectionRenderer": { "contents": [correction] } }));
         assert_eq!(found_songs(&answer), [song(1, "a")]);
+    }
+
+    #[test]
+    fn the_top_result_is_an_artist_only_when_its_card_opens_an_artists_page() {
+        let mut answer = page::top_result("UC1", "Mock Artist", "ARTIST");
+        let pictures = json!([{ "url": "https://img.test/a=w120-h120-p-l90-rj", "width": 120 }]);
+        answer["contents"][0]["musicCardShelfRenderer"]["thumbnail"] =
+            json!({ "musicThumbnailRenderer": { "thumbnail": { "thumbnails": pictures } } });
+        let expected = ArtistSummary {
+            id: "UC1".into(),
+            name: "Mock Artist".into(),
+            artwork_url: "https://img.test/a=w544-h544-p-l90-rj".into(),
+        };
+        assert_eq!(top_artist(&answer), Some(expected));
+
+        assert_eq!(top_artist(&page::top_result("MPRE1", "Mock Album", "ALBUM")), None);
+        let mut video = page::top_result("", "Mock Song", "");
+        video["contents"][0]["musicCardShelfRenderer"]["onTap"] =
+            json!({ "watchEndpoint": { "videoId": id(1) } });
+        assert_eq!(top_artist(&video), None);
+        assert_eq!(top_artist(&page::search(vec![page::song_row(&song(1, "a"))])), None);
     }
 
     #[test]

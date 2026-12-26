@@ -80,7 +80,7 @@ const album = (id: string): Album => ({
 });
 
 const catalog: Catalog = {
-  search: async () => ({ songs: songs(0, 20), artists: [0, 1, 2, 3].map(artist) }),
+  search: async () => ({ songs: songs(0, 20), artists: [0, 1, 2, 3].map(artist), topArtist: null }),
   searchSongs: async () => songs(0, 20),
   artist: async (id) => ({
     ...artist(numberIn(id)),

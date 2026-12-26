@@ -103,6 +103,26 @@ export function toArtist(node: Node): ArtistSummary | null {
   return { id: node.id, name: node.name || text(node.title), artworkUrl: artwork(node) };
 }
 
+/** The "Top result" card of an unfiltered YouTube Music search. */
+export type TopCard = Node & {
+  on_tap?: {
+    payload?: {
+      browseId?: string;
+      browseEndpointContextSupportedConfigs?: {
+        browseEndpointContextMusicConfig?: { pageType?: string };
+      };
+    };
+  };
+};
+
+/** The top result card's artist, or null when the card is a song, video, album or playlist. */
+export function topCardArtist(card: TopCard | undefined): ArtistSummary | null {
+  const payload = card?.on_tap?.payload;
+  const page = payload?.browseEndpointContextSupportedConfigs?.browseEndpointContextMusicConfig;
+  if (!payload?.browseId || page?.pageType !== "MUSIC_PAGE_TYPE_ARTIST") return null;
+  return toArtist({ ...card, id: payload.browseId });
+}
+
 export function toAlbum(node: Node): AlbumSummary | null {
   if (!node.id) return null;
   return {

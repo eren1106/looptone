@@ -8,7 +8,7 @@ use serde_json::{json, Value};
 use crate::error::{Error, Result};
 use crate::link::LinkProblem;
 use crate::pages::{self, CountryCharts, PlaylistReader, YoutubePlaylist};
-use crate::types::{Album, Artist, Charts, SearchResults, Track, VideoId};
+use crate::types::{Album, Artist, ArtistSummary, Charts, SearchResults, Track, VideoId};
 use crate::youtube::Youtube;
 use crate::ytdlp::YtDlp;
 
@@ -49,23 +49,38 @@ impl Catalog {
         Catalog { youtube, yt_dlp }
     }
 
+    /// The search without a filter gives only the top result: its own songs and artists are too few
+    /// and mixed with fan profiles, so the filtered searches still fill the lists.
     pub async fn search(&self, query: &str) -> Result<SearchResults> {
         let artists = async {
-            let page = self.youtube.search(query, ARTISTS).await?;
+            let page = self.youtube.search(query, Some(ARTISTS)).await?;
             Ok::<_, Error>(pages::found_artists(&page))
         };
-        match tokio::try_join!(self.search_songs(query), artists) {
-            Ok((songs, artists)) => Ok(SearchResults { songs, artists }),
+        let top_artist = async { Ok(self.search_top_artist(query).await) };
+        match tokio::try_join!(self.search_songs(query), artists, top_artist) {
+            Ok((songs, artists, top_artist)) => Ok(SearchResults { songs, artists, top_artist }),
             Err(e) => {
                 eprintln!("YouTube Music could not search, trying yt-dlp: {}", e.message());
-                Ok(SearchResults { songs: self.yt_dlp_search(query).await?, artists: Vec::new() })
+                let songs = self.yt_dlp_search(query).await?;
+                Ok(SearchResults { songs, artists: Vec::new(), top_artist: None })
+            }
+        }
+    }
+
+    /// YouTube Music's top result when it is an artist. A failure here only costs the artist card.
+    async fn search_top_artist(&self, query: &str) -> Option<ArtistSummary> {
+        match self.youtube.search(query, None).await {
+            Ok(page) => pages::top_artist(&page),
+            Err(e) => {
+                eprintln!("YouTube Music could not find the top result: {}", e.message());
+                None
             }
         }
     }
 
     /// Songs only: official audio from the artists' own uploads.
     pub async fn search_songs(&self, query: &str) -> Result<Vec<Track>> {
-        Ok(pages::found_songs(&self.youtube.search(query, SONGS).await?))
+        Ok(pages::found_songs(&self.youtube.search(query, Some(SONGS)).await?))
     }
 
     /// YouTube's own search: videos rather than YouTube Music's songs, and no artists, but enough to
@@ -195,7 +210,7 @@ mod tests {
             answer.songs.iter().map(|s| (&s.id, s.kind)).collect::<Vec<_>>(),
             [(&id(1), TrackKind::MusicVideo)]
         );
-        assert_eq!(answer.artists, []);
+        assert_eq!((answer.artists, answer.top_artist), (vec![], None));
 
         let fails = async { runs.recv().await.unwrap().fail("ERROR: mock reason") };
         let (answer, ()) = tokio::join!(catalog.search("mock song"), fails);

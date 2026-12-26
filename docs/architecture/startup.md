@@ -14,15 +14,16 @@ of the app itself.
 ## The server is part of the app
 
 The apps used to start a second program and wait until it answered: Bun on a computer, Node on a
-phone. The server is now Rust code in the app's own process.
+phone. The server is now Rust code in the app's own process. The browser version runs the same
+server on its own.
 
 | On a computer, with the same library | Bun, separate | Rust, inside the app |
 | --- | --- | --- |
 | Server ready | 150 ms | 20 ms |
 | Memory | 160 MB or more | About 10 MB |
 
-**The cost:** there are two servers. The browser version still runs on Bun, so a change to the API,
-the database or how songs are found has to be made in both.
+**The cost:** running the browser version takes Rust as well as Bun, and the first start waits for
+the server to be built.
 
 ## yt-dlp gets ready in the background
 

@@ -8,7 +8,7 @@ export default defineConfig({
   plugins: [react()],
   server: {
     proxy: { "/api": server, "/stream": server, "/video": server },
-    // As the Looptone server sends them: karaoke's threads need them (apps/server/src/ui.ts).
+    // As the Looptone server sends them: karaoke's threads need them (apps/native/server/src/files.rs).
     headers: {
       "Cross-Origin-Opener-Policy": "same-origin",
       "Cross-Origin-Embedder-Policy": "credentialless",

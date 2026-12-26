@@ -173,4 +173,4 @@ full volume is 1.
 | One song's karaoke, start to end | `apps/ui/src/karaoke/live.ts` |
 | Turning it on, the slider, saved songs | `apps/ui/src/player/karaokeStore.ts` |
 | Switching between the player and karaoke | `apps/ui/src/player/output.ts` |
-| Storing the models and the songs | `apps/server/src/karaoke.ts`, `apps/native/server/src/karaoke.rs` |
+| Storing the models and the songs | `apps/native/server/src/karaoke.rs` |

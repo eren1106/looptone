@@ -68,12 +68,11 @@ down the song somebody did press.
 
 ## Where the code is
 
-| Part | Rust server | Bun server |
-| --- | --- | --- |
-| Asking InnerTube | `youtube.rs` | `direct.ts` |
-| Picking the file | `streams.rs` | `direct.ts` |
-| Keeping links, guesses, falling back | `streams.rs` | `streams.ts` |
-| Passing the audio on | `app.rs` | `app.ts` |
+| Part | File |
+| --- | --- |
+| Asking InnerTube | `youtube.rs` |
+| Picking the file, keeping links, guesses, falling back | `streams.rs` |
+| Passing the audio on | `app.rs` |
 
-The Rust files are in `apps/native/server/src`, the Bun ones in `apps/server/src`. The page's guesses
-are in `apps/ui/src/player/guess.ts`, and the queue's next songs in `usePlayer.ts` beside it.
+They are in `apps/native/server/src`. The page's guesses are in `apps/ui/src/player/guess.ts`, and
+the queue's next songs in `usePlayer.ts` beside it.

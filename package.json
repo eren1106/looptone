@@ -5,7 +5,8 @@
   "type": "module",
   "workspaces": [
     "packages/*",
-    "apps/*"
+    "apps/*",
+    "apps/native/server"
   ],
   "scripts": {
     "dev": "bun run --filter '@looptone/server' --filter '@looptone/ui' dev",

@@ -6,8 +6,8 @@ UI from. The page and `/stream` share one origin, so Web Audio works (Phase 0, s
 the app stops the server. On Windows a job object also stops any yt-dlp it started, even if the app
 crashes.
 
-`server/` has the same API and the same library file as `apps/server`, the Bun server for the
-browser. It also runs on its own, with the same environment variables:
+`server/` also runs on its own, for the browser version. The
+[main README](../../README.md#settings) lists its environment variables:
 
 ```sh
 LOOPTONE_PORT=4518 LOOPTONE_DATA_DIR=<temp folder> cargo run --release   # in server/
@@ -37,7 +37,7 @@ Silicon `.dmg`, and attach them to a draft release. "Run workflow" on the Action
 release, as downloads on the run's page. The Mac app is ad-hoc signed, not notarized, so macOS asks once
 before it opens (System Settings → Privacy & Security → Open Anyway).
 
-For UI work, `bun run --filter @looptone/ui dev` in a browser is faster: the
+For UI work, `bun dev` in a browser is faster: the
 desktop app shows the UI build, not Vite.
 
 ## Releasing
@@ -112,7 +112,7 @@ build). It needs the Android SDK, the NDK (`NDK_HOME`) and a JDK. The APK is
   localStorage, which belongs to one origin. If the port is taken the window
   says so. `LOOPTONE_PORT` overrides it.
 - Data: the server's default folder, `%APPDATA%\Looptone`, the same one
-  `bun run start` uses.
+  the browser version uses.
 - Server log: `%LOCALAPPDATA%\app.looptone.desktop\logs\server.log`.
 - Mini player: the UI calls
   `window.__TAURI_INTERNALS__.invoke("open_mini_player")`. It opens, or

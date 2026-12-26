@@ -12,7 +12,7 @@ Thanks for helping. Bug reports, ideas and pull requests are all welcome.
 
 ## Set up
 
-Install what the [README](README.md#run-it) lists (Bun, yt-dlp and Deno), then:
+Install what the [README](README.md#run-it) lists (Bun, Rust, yt-dlp and Deno), then:
 
 ```sh
 bun install
@@ -20,18 +20,18 @@ bun dev
 ```
 
 `bun dev` starts the server on port 4517 and the UI on http://localhost:5173. Both reload when you
-save a file.
+save a file; the server is built again first.
 
 The server keeps its library in your normal data folder. To try things without touching your own
 likes and playlists, run a second server with its own port and folder:
 
 ```sh
-LOOPTONE_PORT=4518 LOOPTONE_DATA_DIR=/tmp/looptone-test bun run --cwd apps/server start
+LOOPTONE_PORT=4518 LOOPTONE_DATA_DIR=/tmp/looptone-test bun run --cwd apps/native/server start
 ```
 
-The repo is a Bun workspace: `packages/core` (logic shared by the UI and the server),
-`apps/server`, `apps/ui` and `apps/native`. The [system design](README.md#system-design) shows
-how they fit together.
+The repo is a Bun workspace: `packages/core` (logic shared by the UI and the landing site),
+`apps/ui`, and `apps/native`, which holds the apps and the server. The
+[system design](README.md#system-design) shows how they fit together.
 
 ## Before you open a pull request
 
@@ -42,12 +42,8 @@ how they fit together.
   bun typecheck
   bun run test
   bun run --cwd apps/ui build
-  cargo test --manifest-path apps/native/server/Cargo.toml   # the apps' server
+  cargo test --manifest-path apps/native/server/Cargo.toml --all-features   # the server
   ```
-
-- The apps have a server of their own, in Rust (`apps/native/server`), with the same API and the
-  same library file as `apps/server`. Change both, or say in the pull request that the other still
-  needs it.
 
 - Add or update tests when you change how something behaves.
 - Use mock data in tests ("Mock Artist", "Mock Song"), never real songs.

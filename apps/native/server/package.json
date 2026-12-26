@@ -1,0 +1,9 @@
+{
+  "name": "@looptone/server",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "cargo run --release",
+    "dev": "bun ../scripts/server.ts"
+  }
+}

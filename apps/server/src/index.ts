@@ -1,4 +1,3 @@
-import "./noIntl";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 // The app's one version number lives in the Tauri app's config. It is read at build time, so the
@@ -76,17 +75,8 @@ const uiDir =
 serveUi(app, uiDir);
 
 // Local only: the server never listens on other network interfaces. Never time a connection out:
-// a stream stays open as long as a song plays. Bun on desktop; Node in the Android app.
+// a stream stays open as long as a song plays.
 const hostname = "127.0.0.1";
-if (process.versions.bun) {
-  Bun.serve({ hostname, port, fetch: app.fetch, idleTimeout: 0 });
-} else {
-  const { serve } = await import("@hono/node-server");
-  await new Promise<void>((resolve) =>
-    serve({ hostname, port, fetch: app.fetch, serverOptions: { requestTimeout: 0 } }, () =>
-      resolve(),
-    ),
-  );
-}
+Bun.serve({ hostname, port, fetch: app.fetch, idleTimeout: 0 });
 console.log(`Looptone server on http://${hostname}:${port}`);
 console.log(`Library: ${databasePath}`);

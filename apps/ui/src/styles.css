@@ -148,6 +148,14 @@ p {
   gap: 8px;
 }
 
+/* The app's screens, or Now Playing over them, and the queue beside either. */
+.shell-stage {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  gap: 8px;
+}
+
 .shell-body {
   flex: 1;
   min-width: 0;
@@ -587,6 +595,7 @@ p {
 }
 
 .qrow {
+  position: relative;
   display: flex;
   align-items: center;
   border-radius: 8px;
@@ -596,6 +605,11 @@ p {
 .qrow:hover,
 .qrow:focus-within {
   background: var(--surface);
+}
+
+/* Songs dragged here from elsewhere go last, when they aren't over one of the next songs. */
+.queue.drop-last {
+  box-shadow: inset 0 0 0 2px var(--pink);
 }
 
 /* One height for every row: a long queue draws only those near the screen (drawnRows.tsx). */
@@ -624,13 +638,29 @@ p {
   text-align: left;
 }
 
-.row-action {
+.qrow:not([aria-current]) {
+  cursor: pointer;
+}
+
+.qrow[draggable="true"] {
+  cursor: grab;
+}
+
+/* Smaller than elsewhere: two of them leave the title its room. */
+.qrow-tools > * {
+  width: 32px;
+}
+
+.qrow-tools {
+  flex: none;
+  display: flex;
   opacity: 0;
   transition: opacity 0.15s;
 }
 
-.qrow:hover .row-action,
-.qrow:focus-within .row-action {
+.qrow-tools:has([aria-expanded="true"]),
+.qrow[aria-current] .qrow-tools,
+.qrow:is(:hover, :focus-within) .qrow-tools {
   opacity: 1;
 }
 
@@ -946,9 +976,14 @@ p {
   }
 }
 
-/* A row's "⋯": only where the row has no room for a button per action. */
+/* A row's "⋯": only where the row has no room for a button per action, and always on an album. */
 .row-tools > .row-more {
   display: none;
+}
+
+.track-list.numbered .row-tools > .row-more {
+  display: grid;
+  opacity: 1;
 }
 
 .track-number {
@@ -1265,6 +1300,17 @@ p {
   background: var(--hover);
 }
 
+.tile[draggable="true"] {
+  cursor: pointer;
+  user-select: none;
+}
+
+/* The "⋯": closer to the play button, which leaves the title its room. */
+.tile > :last-child {
+  width: 32px;
+  margin-left: -8px;
+}
+
 .tile-placeholder {
   display: block;
 }
@@ -1295,7 +1341,7 @@ p {
 }
 
 .tile:hover .tile-play,
-.tile:focus-visible .tile-play,
+.tile:has(:focus-visible) .tile-play,
 .tile[data-playing] .tile-play {
   opacity: 1;
   transform: none;
@@ -1963,15 +2009,15 @@ p {
   cursor: grab;
 }
 
-.song-row.dragging {
+:is(.song-row, .qrow).dragging {
   opacity: 0.4;
 }
 
-.song-row.drop-before {
+:is(.song-row, .qrow).drop-before {
   box-shadow: inset 0 2px 0 var(--pink);
 }
 
-.song-row.drop-after {
+:is(.song-row, .qrow).drop-after {
   box-shadow: inset 0 -2px 0 var(--pink);
 }
 
@@ -2002,11 +2048,17 @@ p {
   opacity: 0;
 }
 
+/* In the queue: in the space left of the cover. */
+.qrow > .grip {
+  inset: 0 auto 0 -3px;
+  width: 18px;
+}
+
 .grip:focus-visible {
   opacity: 1;
 }
 
-.song-row:hover .grip {
+:is(.song-row, .qrow):hover .grip {
   opacity: 1;
 }
 

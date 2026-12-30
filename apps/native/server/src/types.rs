@@ -351,6 +351,15 @@ pub struct LastPlay {
     pub position_ms: i64,
 }
 
+/// Something to go back to: a song, or the album it is on when that was played as an album.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct JumpBack {
+    /// The song, or the one played last from the album.
+    pub track: Track,
+    pub is_album: bool,
+}
+
 /// A music video swapped for the official audio of the same song.
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct ImportSwap {

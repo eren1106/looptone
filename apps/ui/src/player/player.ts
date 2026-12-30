@@ -59,7 +59,8 @@ export const MAX_FAILURES = 3;
 export type PlayerAction =
   /** `loop`: the list starts over after its last song, as a playlist does. */
   | { type: "playNow"; tracks: readonly Track[]; start: number; fromMs?: number; loop?: boolean }
-  | { type: "append"; tracks: readonly Track[] }
+  /** `at`: their place in the play order, among what plays next. Without it, or once it has passed, last. */
+  | { type: "append"; tracks: readonly Track[]; at?: number | undefined }
   /** Start the song restored from last time, from `fromMs`. */
   | { type: "resume"; fromMs: number }
   | { type: "next" }
@@ -67,6 +68,8 @@ export type PlayerAction =
   | { type: "ended" }
   | { type: "jumpTo"; index: number }
   | { type: "remove"; index: number }
+  /** Put a song that plays later in another place, by the play order. */
+  | { type: "move"; from: number; to: number }
   /** Play `track` in place of the current one, from `fromMs`. */
   | { type: "replaceCurrent"; track: Track; fromMs: number }
   | { type: "shuffle"; on: boolean }
@@ -116,7 +119,11 @@ export function playerReducer(s: PlayerState, a: PlayerAction): PlayerState {
       return start(withQueue(fresh, queue), a.fromMs ?? 0);
     }
     case "append": {
-      const added = withQueue(s, append(s.queue, a.tracks));
+      let queue = append(s.queue, a.tracks);
+      if (a.at !== undefined && a.at > s.queue.position)
+        for (let i = 0; i < a.tracks.length; i++)
+          queue = move(queue, s.queue.order.length + i, a.at + i);
+      const added = withQueue(s, queue);
       return s.queue.position === -1 ? start(added) : added;
     }
     case "resume":
@@ -131,6 +138,11 @@ export function playerReducer(s: PlayerState, a: PlayerAction): PlayerState {
       return step(s, jumpTo(s.queue, a.index));
     case "remove":
       return withQueue(s, remove(s.queue, a.index));
+    case "move":
+      // The song may have started to play while it was dragged.
+      return Math.min(a.from, a.to) > s.queue.position
+        ? withQueue(s, move(s.queue, a.from, a.to))
+        : s;
     case "replaceCurrent":
       return start({ ...s, queue: replaceCurrent(s.queue, a.track), failures: 0 }, a.fromMs);
     case "shuffle":
@@ -171,27 +183,46 @@ export function playerReducer(s: PlayerState, a: PlayerAction): PlayerState {
 
 export type QueueEntry = {
   track: Track;
-  /** Index into the play order, for jumpTo and remove. */
+  /** Index into the play order, for jumpTo, remove and move. */
   index: number;
   /** Why a suggestion is there. Empty for the user's own songs. */
   why: string;
 };
 
-/** The queue as the queue panel shows it: what plays now, then the user's songs, then suggestions. */
+/**
+ * The queue as the queue panel shows it: when an album plays, its songs before this one, then what
+ * plays now, then the user's songs, then suggestions.
+ */
 export function queueView(s: PlayerState): {
+  earlier: QueueEntry[];
   now: Track | null;
   fromYou: QueueEntry[];
   suggested: QueueEntry[];
 } {
+  const earlier: QueueEntry[] = [];
   const fromYou: QueueEntry[] = [];
   const suggested: QueueEntry[] = [];
   const { queue } = s;
+  const now = current(queue);
+  if (now && !s.suggested.has(now) && playsAlbum(s)) {
+    for (let index = 0; index < queue.position; index++) {
+      const track = queue.items[queue.order[index] as number];
+      if (track && !s.suggested.has(track)) earlier.push({ track, index, why: "" });
+    }
+  }
   for (let index = queue.position + 1; index < queue.order.length; index++) {
     const track = queue.items[queue.order[index] as number];
     const why = track && s.suggested.get(track);
     if (track) (why === undefined ? fromYou : suggested).push({ track, index, why: why ?? "" });
   }
-  return { now: current(queue), fromYou, suggested };
+  return { earlier, now, fromYou, suggested };
+}
+
+/** Most of the user's songs sit beside another of their album: whole albums, and maybe a few others. */
+function playsAlbum({ queue, suggested }: PlayerState): boolean {
+  const albums = queue.items.filter((t) => !suggested.has(t)).map((t) => t.album?.id);
+  const together = albums.filter((id, i) => id && (id === albums[i - 1] || id === albums[i + 1]));
+  return together.length > albums.length / 2;
 }
 
 function streamFailed(s: PlayerState, track: Track): PlayerState {

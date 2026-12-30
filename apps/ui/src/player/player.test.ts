@@ -80,6 +80,53 @@ describe("playing", () => {
   });
 });
 
+describe("the songs before this one", () => {
+  const album = { id: "MPREmock", name: "Mock Album" };
+  const [one, two, three] = [a, b, c].map((t) => ({ ...t, album })) as [Track, Track, Track];
+  const earlier = (s: PlayerState) => titles(queueView(s).earlier);
+
+  test("an album shows them, and clicking one plays it", () => {
+    const s = run({ type: "playNow", tracks: [one, two, three], start: 2 });
+    expect(earlier(s)).toEqual(["a", "b"]);
+    const index = queueView(s).earlier[1]?.index ?? -1;
+    const back = playerReducer(s, { type: "jumpTo", index });
+    expect(started(back)).toBe("b");
+    expect(earlier(back)).toEqual(["a"]);
+    expect(titles(queueView(back).fromYou)).toEqual(["c"]);
+  });
+
+  test("a song added to an album does not hide them", () => {
+    const s = run(
+      { type: "playNow", tracks: [one, two], start: 1 },
+      { type: "append", tracks: [x] },
+      { type: "next" },
+    );
+    expect(earlier(s)).toEqual(["a", "b"]);
+  });
+
+  test("a second, longer album added to the queue keeps them", () => {
+    const other = { id: "MPREother", name: "Mock Other" };
+    const longer = ["d", "e", "f"].map((name) => ({ ...track(name), album: other }));
+    const s = run(
+      { type: "playNow", tracks: [one, two], start: 1 },
+      { type: "append", tracks: longer },
+    );
+    expect(earlier(s)).toEqual(["a"]);
+    expect(earlier(playerReducer(s, { type: "jumpTo", index: 3 }))).toEqual(["a", "b", "d"]);
+  });
+
+  test("a mixed list, and a suggestion after an album, do not show them", () => {
+    expect(earlier(run({ type: "playNow", tracks: [one, x, y], start: 2 }))).toEqual([]);
+    const s = run(
+      { type: "playNow", tracks: [one, two], start: 1 },
+      { type: "suggestions", after: two.id, suggestions: suggest(x) },
+      { type: "next" },
+    );
+    expect(started(s)).toBe("x");
+    expect(earlier(s)).toEqual([]);
+  });
+});
+
 describe("autoplay suggestions", () => {
   const withSuggestions = () =>
     run(
@@ -190,6 +237,25 @@ describe("the queue panel", () => {
     const entry = queueView(s).fromYou.find((e) => e.track === b);
     if (entry) s = playerReducer(s, { type: "remove", index: entry.index });
     expect(titles(queueView(s).fromYou)).toEqual(["c"]);
+  });
+
+  test("moving an upcoming song changes what plays next, never what plays now", () => {
+    const s = run({ type: "playNow", tracks: [a, b, c], start: 0 });
+    const moved = playerReducer(s, { type: "move", from: 2, to: 1 });
+    expect(titles(queueView(moved).fromYou)).toEqual(["c", "b"]);
+    expect(moved.cue).toBe(s.cue);
+    expect(started(playerReducer(moved, { type: "next" }))).toBe("c");
+    expect(playerReducer(s, { type: "move", from: 0, to: 2 })).toBe(s);
+  });
+
+  test("songs dropped among the next ones play there, in their order", () => {
+    const s = run({ type: "playNow", tracks: [a, b, c], start: 0 });
+    const at = (at: number) =>
+      titles(queueView(playerReducer(s, { type: "append", tracks: [x, y], at })).fromYou);
+    expect(at(1)).toEqual(["x", "y", "b", "c"]);
+    expect(at(2)).toEqual(["b", "x", "y", "c"]);
+    // Its place has been played by now.
+    expect(at(0)).toEqual(["b", "c", "x", "y"]);
   });
 
   test("clicking an upcoming song plays it", () => {

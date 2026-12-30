@@ -20,7 +20,7 @@ use crate::link::parse_list_id;
 use crate::local::{parse_folders, picture_type, LocalLibrary};
 use crate::song_order::{move_song, SongList};
 use crate::types::{
-    is_id_byte, parse_count, parse_play_report, parse_track, Download, HistoryPage, LastPlay,
+    is_id_byte, parse_count, parse_play_report, parse_track, Download, HistoryPage, JumpBack, LastPlay,
     Playlist, PlaylistSummary, SavedTrack, Track,
 };
 
@@ -45,6 +45,7 @@ pub fn routes() -> Router<Shared> {
         .route("/plays/{id}", put(record_play))
         .route("/history", get(history))
         .route("/recent", get(recent))
+        .route("/jump-back", get(jump_back))
         .route("/downloads", get(downloads).post(request_downloads))
         .route("/downloads/{id}", delete(remove_download))
         .route("/files/{id}/reveal", post(reveal))
@@ -256,6 +257,12 @@ async fn history(State(app): AppState, Query(query): Params) -> Answer<HistoryPa
 async fn recent(State(app): AppState, Query(query): Params) -> Answer<Vec<Track>> {
     let limit = limit_in(&query, 20)?;
     app.db.read(|c| library::recent(c, limit)).map(Json)
+}
+
+/// Songs and albums, the most recently played first.
+async fn jump_back(State(app): AppState, Query(query): Params) -> Answer<Vec<JumpBack>> {
+    let limit = limit_in(&query, 20)?;
+    app.db.read(|c| library::jump_back(c, limit)).map(Json)
 }
 
 async fn downloads(State(app): AppState) -> Answer<Vec<Download>> {
@@ -509,7 +516,12 @@ mod tests {
         assert_eq!((titles(&page["entries"]), &page["next"]), (vec!["Mock Song 1"], &Value::Null));
         assert_eq!(s.get("/api/plays/last").await["positionMs"], 9);
         assert_eq!(s.get("/api/recent?limit=1").await, json!([song(3, "A")]));
+        assert_eq!(
+            s.get("/api/jump-back?limit=1").await,
+            json!([{ "track": song(3, "A"), "isAlbum": false }])
+        );
         for bad in [
+            "/api/jump-back?limit=0",
             "/api/history?limit=0",
             "/api/history?limit=201",
             "/api/history?before=x",

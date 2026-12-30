@@ -1,5 +1,6 @@
 import type { Track } from "@looptone/core";
 import { useQuery } from "@tanstack/react-query";
+import { AlbumMenu } from "../components/AlbumMenu";
 import { Cover } from "../components/Cover";
 import { ListPlayButton } from "../components/ListActions";
 import { LoadError, Loading } from "../components/Status";
@@ -37,7 +38,10 @@ export function AlbumScreen({ id, player, nowPlaying, onPlay }: Props) {
         </div>
       </header>
       <section className="detail-body">
-        <ListPlayButton player={player} tracks={album.tracks} name={album.title} />
+        <div className="list-actions">
+          <ListPlayButton player={player} tracks={album.tracks} name={album.title} />
+          {count > 0 && <AlbumMenu id={album.id} title={album.title} />}
+        </div>
         {count > 0 ? (
           <TrackList
             tracks={album.tracks}

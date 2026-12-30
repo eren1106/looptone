@@ -200,6 +200,8 @@ pub struct Tube {
     /// Songs refused with this status, and how many more times.
     refuse: Option<(u16, u32)>,
     links: u32,
+    /// How many more visitor ids get links that don't serve a song's end.
+    pub bad_visitors: u32,
 }
 
 /// A stand-in for YouTube. It knows the songs and the pages the test puts in it.
@@ -293,6 +295,14 @@ async fn media(
 ) -> Response {
     let mut tube = lock(&tube);
     let range = headers[header::RANGE].to_str().unwrap().to_owned();
+    // The try of a link's last byte (youtube.rs), which is no part of playing a song.
+    let last = tube.songs[&id].len() - 1;
+    if range == format!("bytes={last}-{last}") {
+        let bad = tube.bad_visitors > 0;
+        tube.bad_visitors -= u32::from(bad);
+        return if bad { StatusCode::FORBIDDEN } else { StatusCode::PARTIAL_CONTENT }
+            .into_response();
+    }
     tube.ranges.push(range.clone());
     if let Some((status, times)) = &mut tube.refuse {
         if *times > 0 {

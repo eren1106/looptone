@@ -96,8 +96,6 @@ pub struct Streams {
     formats: Jobs<VideoId, Arc<Vec<Format>>>,
     asking: Jobs<Key, String>,
     links: Mutex<HashMap<Key, String>>,
-    /// The last direct link made for each song.
-    direct: Mutex<HashMap<Key, String>>,
     loudness: Mutex<HashMap<VideoId, Option<f64>>>,
     guesses: Mutex<Guesses>,
 }
@@ -110,7 +108,6 @@ impl Streams {
             formats: Jobs::default(),
             asking: Jobs::default(),
             links: Mutex::default(),
-            direct: Mutex::default(),
             loudness: Mutex::default(),
             guesses: Mutex::default(),
         })
@@ -207,23 +204,11 @@ impl Streams {
         Ok(formats)
     }
 
-    /// A link from YouTube itself. Links are kept until they expire, so being asked again before that
-    /// means YouTube refused the last one. On a new network a new link is all it takes. On the same
-    /// network YouTube would refuse the new one too: this fails, and yt-dlp gets its turn.
+    /// A link from YouTube itself.
     async fn direct_link(&self, id: &VideoId, kind: StreamKind) -> Result<String> {
         let formats = self.formats_of(id).await?;
         let url = pick(&formats, kind).map(|f| f.url.clone());
-        let url = url.ok_or_else(|| Error::failed("YouTube gave no direct link"))?;
-        let mut made = lock(&self.direct);
-        let last = made.remove(&(kind, id.clone()));
-        let refused = |last: &String| {
-            still_good(last, now_ms()) && value_in(last, "ip") == value_in(&url, "ip")
-        };
-        if last.as_ref().is_some_and(refused) {
-            return Err(Error::failed("YouTube refused its direct link"));
-        }
-        made.insert((kind, id.clone()), url.clone());
-        Ok(url)
+        url.ok_or_else(|| Error::failed("YouTube gave no direct link"))
     }
 
     async fn yt_dlp_link(&self, id: &VideoId, kind: StreamKind) -> Result<String> {
@@ -395,7 +380,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn a_refused_link_goes_to_yt_dlp_on_the_same_network_and_is_made_again_on_a_new_one() {
+    async fn a_refused_link_is_made_again_and_yt_dlp_makes_it_when_youtube_refuses_them_all() {
         let (streams, youtube, mut runs) = setup().await;
         youtube.put(1, b"sound");
         let id = video(1);
@@ -404,21 +389,22 @@ mod tests {
         streams.drop_link(&id, StreamKind::Audio, "another link");
         assert_eq!(streams.link(&id, StreamKind::Audio).await.unwrap(), first);
 
+        // The next one is with a visitor id whose links serve the whole song.
         streams.drop_link(&id, StreamKind::Audio, &first);
+        youtube.tube().bad_visitors = 2;
+        let second = streams.link(&id, StreamKind::Audio).await.unwrap();
+        assert!(second != first && second.starts_with(&youtube.base));
+        assert_eq!(youtube.tube().bad_visitors, 0);
+        let visitors = || youtube.tube().asked.iter().filter(|(w, _)| w == "visitor_id").count();
+        assert_eq!(visitors(), 3);
+
+        streams.drop_link(&id, StreamKind::Audio, &second);
+        youtube.tube().bad_visitors = 99;
         let backup = async {
             runs.recv().await.unwrap().end("https://media.test/backup?expire=99999999999\n")
         };
         let (link, ()) = tokio::join!(streams.link(&id, StreamKind::Audio), backup);
-        let backup = link.unwrap();
-        assert!(backup.contains("backup"));
-
-        // The next refusal starts over with YouTube's own link, and on a new network so does the one after.
-        streams.drop_link(&id, StreamKind::Audio, &backup);
-        let second = streams.link(&id, StreamKind::Audio).await.unwrap();
-        assert!(second != first && !second.contains("backup"));
-        streams.drop_link(&id, StreamKind::Audio, &second);
-        youtube.tube().ip = "2.2.2.2".into();
-        assert!(streams.link(&id, StreamKind::Audio).await.unwrap().contains("ip=2.2.2.2"));
+        assert!(link.unwrap().contains("backup"));
     }
 
     #[tokio::test]

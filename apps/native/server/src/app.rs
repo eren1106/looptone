@@ -571,18 +571,13 @@ mod tests {
 
     #[tokio::test]
     async fn a_stream_passes_the_range_on_and_a_refused_link_is_made_again() {
-        let mut s = app().await;
+        let s = &app().await;
         s.youtube.put(1, b"0123456789");
         s.youtube.refuse(403, 1);
-        // The same network would refuse a second direct link too, so yt-dlp makes it.
-        let mut runs = std::mem::replace(&mut s.runs, tokio::sync::mpsc::unbounded_channel().1);
-        let s = &s;
         let ask = |range: &'static str| async move {
             s.send(Method::GET, "/stream/video_00001", &[("range", range)], "").await
         };
-        let link = format!("{}/media/video_00001?yt-dlp", s.youtube.base);
-        let ended = async { runs.recv().await.unwrap().end(&link) };
-        let (part, ()) = tokio::join!(ask("bytes=2-4"), ended);
+        let part = ask("bytes=2-4").await;
         assert_eq!(
             (part.status().as_u16(), &part.headers()[CONTENT_RANGE]),
             (206, &"bytes 2-4/10".parse().unwrap())

@@ -49,12 +49,12 @@ They last about 6 hours. Closing the app forgets them.
 
 ## When YouTube refuses a link
 
-The server drops the link and gets a new one, once:
+The server drops the link and gets a new one, once.
 
-- **The network changed:** a new direct link is enough.
-- **Same network:** YouTube would refuse the next direct link too, so yt-dlp gets its turn.
-
-It tells the two apart by the network address inside the link.
+YouTube gives every session a visitor id. Since December 2026 about 1 in 3 is bad: every link made
+with it stops after 1 MB, for every song. So the server tries the last byte of a song before it uses
+its links, and if that is refused it takes a new visitor id, up to 5 times. Each try takes about
+0.3 s. Only then does yt-dlp get its turn, whose own links YouTube often refuses as well.
 
 ## Getting links early
 

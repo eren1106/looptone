@@ -43,6 +43,7 @@ export function QueuePanel({ player, onClose }: Props) {
   const { earlier, now, fromYou, suggested } = queueView(state);
   const autoplay = state.queue.autoplay;
   const rows = useRef<HTMLDivElement>(null);
+  const closeButton = useRef<HTMLButtonElement>(null);
   const [drag, setDrag] = useState<Drag | null>(null);
   const [announcement, setAnnouncement] = useState("");
   /** Where a keyboard move put a song: its grip gets focus once the rows are drawn again. */
@@ -156,7 +157,27 @@ export function QueuePanel({ player, onClose }: Props) {
     >
       <div className="queue-head">
         <h2 id="queue-heading">Queue</h2>
-        <button type="button" className="icon-btn" aria-label="Close queue" onClick={onClose}>
+        {(hasEarlier || fromYou.length > 0) && (
+          <button
+            type="button"
+            className="queue-clear"
+            aria-label="Clear queue"
+            onClick={() => {
+              player.clearQueue();
+              // This button goes away with the songs.
+              closeButton.current?.focus();
+            }}
+          >
+            Clear
+          </button>
+        )}
+        <button
+          ref={closeButton}
+          type="button"
+          className="icon-btn"
+          aria-label="Close queue"
+          onClick={onClose}
+        >
           <CloseIcon />
         </button>
       </div>

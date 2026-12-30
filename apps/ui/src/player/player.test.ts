@@ -239,6 +239,29 @@ describe("the queue panel", () => {
     expect(titles(queueView(s).fromYou)).toEqual(["c"]);
   });
 
+  test("clearing leaves the song that plays and the suggestions, and can be undone", () => {
+    let s = run({ type: "playNow", tracks: [a, b, c], start: 1, loop: true });
+    s = playerReducer(s, { type: "append", tracks: [x] });
+    const cleared = playerReducer(s, { type: "clear" });
+    expect(cleared.queue.items).toEqual([b]);
+    // The list is gone, so it doesn't loop: autoplay can go on after the song.
+    expect(cleared.queue.loop).toBe(false);
+    expect(cleared.cue).toBe(s.cue);
+    expect(playerReducer(cleared, { type: "unclear", before: s })).toEqual(s);
+
+    const suggestions = [{ track: y, why: "Mock reason" }];
+    const more = playerReducer(cleared, { type: "suggestions", after: b.id, suggestions });
+    const again = playerReducer(playerReducer(more, { type: "append", tracks: [c] }), {
+      type: "clear",
+    });
+    expect(titles(queueView(again).suggested)).toEqual(["y"]);
+    expect(queueView(again).fromYou).toEqual([]);
+
+    // Another list plays by the time of the undo.
+    const other = playerReducer(cleared, { type: "playNow", tracks: [y], start: 0 });
+    expect(playerReducer(other, { type: "unclear", before: s })).toBe(other);
+  });
+
   test("moving an upcoming song changes what plays next, never what plays now", () => {
     const s = run({ type: "playNow", tracks: [a, b, c], start: 0 });
     const moved = playerReducer(s, { type: "move", from: 2, to: 1 });

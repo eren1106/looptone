@@ -583,6 +583,21 @@ p {
   font-weight: 700;
 }
 
+.queue-clear {
+  height: 32px;
+  margin-left: auto;
+  padding: 0 12px;
+  border-radius: 16px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-2);
+}
+
+.queue-clear:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
 .queue-label,
 .queue-label-text {
   font-size: 13px;

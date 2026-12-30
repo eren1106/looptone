@@ -36,6 +36,10 @@ const press: fc.Arbitrary<(s: PlayerState) => PlayerAction> = fc.oneof(
   fc.integer({ min: -3, max: 5 }).map((i) => (s: PlayerState) => {
     return { type: "remove", index: s.queue.position + (i || 1) } as const;
   }),
+  fc.constant(() => ({ type: "clear" }) as const),
+  fc.constant((s: PlayerState) => {
+    return { type: "unclear", before: s } as const;
+  }),
   fc.tuple(n, n).map(([i, j]) => (s: PlayerState) => {
     return { type: "move", from: s.queue.position + i, to: s.queue.position + j } as const;
   }),

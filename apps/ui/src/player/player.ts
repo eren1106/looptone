@@ -68,6 +68,10 @@ export type PlayerAction =
   | { type: "ended" }
   | { type: "jumpTo"; index: number }
   | { type: "remove"; index: number }
+  /** Take out every song but the one that plays and the suggestions after it. */
+  | { type: "clear" }
+  /** Undo "clear", with the player as it was before. The song that plays goes on. */
+  | { type: "unclear"; before: PlayerState }
   /** Put a song that plays later in another place, by the play order. */
   | { type: "move"; from: number; to: number }
   /** Play `track` in place of the current one, from `fromMs`. */
@@ -138,6 +142,19 @@ export function playerReducer(s: PlayerState, a: PlayerAction): PlayerState {
       return step(s, jumpTo(s.queue, a.index));
     case "remove":
       return withQueue(s, remove(s.queue, a.index));
+    case "clear": {
+      const now = current(s.queue);
+      if (!now) return s;
+      const later = queueView(s).suggested.map((entry) => entry.track);
+      return withQueue(s, append(playNow(s.queue, [now]), later));
+    }
+    case "unclear": {
+      const { queue, suggested } = a.before;
+      const now = current(s.queue);
+      const position = queue.order.findIndex((i) => queue.items[i] === now);
+      // Something else plays by now: that list stays.
+      return position === -1 ? s : withQueue({ ...s, suggested }, { ...queue, position });
+    }
     case "move":
       // The song may have started to play while it was dragged.
       return Math.min(a.from, a.to) > s.queue.position

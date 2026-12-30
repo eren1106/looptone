@@ -78,15 +78,21 @@ export function mergeDuplicates<T>(
 export const bareTitle = (title: string): string =>
   (title.replace(/[([【][^)\]】]*[)\]】]/g, " ").split("|")[0] ?? "").replace(/\s+/g, " ").trim();
 
-/** A song's title without brackets or a " - Remastered" style ending. */
-const coreTitle = (title: string): string => bareTitle(title).split(" - ")[0] ?? "";
-
 /** An artist as YouTube names a channel: "Mock Artist - Topic" and "MockArtistVEVO" are "Mock Artist". */
 export const bareArtist = (name: string): string =>
   name
     .replace(/\s*-\s*Topic$/i, "")
     .replace(/VEVO$/, "")
     .trim();
+
+const letters = (text: string) => normalize(text).replaceAll(" ", "");
+
+/** A song's title without brackets, an "Artist - " in front or a " - Remastered" style ending. */
+function coreTitle(track: Track): string {
+  const parts = bareTitle(track.title).split(" - ");
+  const artists = track.artists.map((a) => letters(bareArtist(a.name)));
+  return parts.find((part) => !artists.includes(letters(part))) ?? parts[0] ?? "";
+}
 
 /** What to search for to find the official audio of an upload: its artist and its bare title. */
 export function swapQuery(entry: Track): string {
@@ -97,23 +103,33 @@ export function swapQuery(entry: Track): string {
 
 /** Whether one of a track's artists is named in `words`, spaces ignored: "MockArtist" names "Mock Artist". */
 const namedIn = (words: string) => {
-  const letters = words.replaceAll(" ", "");
+  const all = words.replaceAll(" ", "");
   return (track: Track) =>
     track.artists.some((a) => {
-      const name = normalize(a.name).replaceAll(" ", "");
-      return name !== "" && letters.includes(name);
+      const name = letters(bareArtist(a.name));
+      return name !== "" && all.includes(name);
     });
 };
 
 /**
  * Other uploads of the song `entry` among search results, in their order: the bare title and one
- * artist of each are named in the entry's artists and title. Live and remixed versions count.
+ * artist of each are named in the entry's artists and title. A video's title may say more, such as
+ * "Artist【Song】Official MV": naming the entry's title is enough. Live and remixed versions count.
  */
 export function otherUploads(entry: Track, candidates: readonly Track[]): Track[] {
   const entryWords = normalize(`${artistNames(entry)} ${entry.title}`);
-  const named = namedIn(entryWords);
-  const same = candidates.filter(
-    (c) => c.id !== entry.id && hasWords(entryWords, normalize(coreTitle(c.title))) && named(c),
+  const nameGiven = namedIn(entryWords);
+  // One artist can go by two names, in their own script and in English, but has one page.
+  const pages = new Set(entry.artists.map((a) => a.id).filter(Boolean));
+  const named = (c: Track) => c.artists.some((a) => pages.has(a.id)) || nameGiven(c);
+  const entryTitle = normalize(coreTitle(entry));
+  const isVideo = (c: Track) => c.kind === "music-video";
+  const sameTitle = (c: Track) =>
+    hasWords(entryWords, normalize(coreTitle(c))) ||
+    (isVideo(c) && hasWords(normalize(c.title), entryTitle));
+  const same = candidates.filter((c) => c.id !== entry.id && sameTitle(c) && named(c));
+  // A video often has the very title and artist of the official audio: it is no duplicate of it.
+  return [same.filter((c) => !isVideo(c)), same.filter(isVideo)].flatMap(
+    (uploads) => mergeDuplicates(uploads, (c) => c).kept,
   );
-  return mergeDuplicates(same, (c) => c).kept;
 }

@@ -152,6 +152,7 @@ impl App {
 pub fn router(app: Shared, ui: PathBuf, token: Option<String>) -> Router {
     let api = library_routes::routes()
         .route("/search", get(search))
+        .route("/uploads", get(uploads))
         .route("/artist/{id}", get(artist))
         .route("/album/{id}", get(album))
         .route("/song/{id}", get(song))
@@ -230,12 +231,20 @@ struct Asked {
     ids: String,
 }
 
-async fn search(State(app): AppState, Query(asked): Query<Asked>) -> Answer<SearchResults> {
-    let query = asked.q.trim();
-    if query.is_empty() {
-        return Err(Error::Refused(StatusCode::BAD_REQUEST, "Missing q".into()));
+impl Asked {
+    fn query(&self) -> Result<&str> {
+        let missing = || Error::Refused(StatusCode::BAD_REQUEST, "Missing q".into());
+        Some(self.q.trim()).filter(|query| !query.is_empty()).ok_or_else(missing)
     }
-    app.catalog.search(query).await.map(Json)
+}
+
+async fn search(State(app): AppState, Query(asked): Query<Asked>) -> Answer<SearchResults> {
+    app.catalog.search(asked.query()?).await.map(Json)
+}
+
+/// What Now Playing picks a song's other uploads from.
+async fn uploads(State(app): AppState, Query(asked): Query<Asked>) -> Answer<Vec<Track>> {
+    app.catalog.search_uploads(asked.query()?).await.map(Json)
 }
 
 async fn artist(State(app): AppState, Path(id): Path<String>) -> Answer<Artist> {
@@ -513,6 +522,7 @@ async fn about(State(app): AppState) -> Json<About> {
 mod tests {
     use super::*;
     use crate::testing::{app, id, page, read, song, until};
+    use crate::types::TrackKind;
     use serde_json::json;
 
     #[tokio::test]
@@ -539,6 +549,11 @@ mod tests {
         assert_eq!(found["songs"], json!([song(1, "A")]));
         assert_eq!(found["topArtist"], found["artists"][0]);
         assert_eq!(s.status(Method::GET, "/api/search?q=%20", Value::Null).await, 400);
+
+        let video = Track { kind: TrackKind::MusicVideo, ..song(2, "A") };
+        s.youtube.page("search", "EgWKAQIQAQ", page::search(vec![page::song_row(&video)]));
+        assert_eq!(s.get("/api/uploads?q=other%20song").await, json!([song(1, "A"), video]));
+        assert_eq!(s.status(Method::GET, "/api/uploads?q=%20", Value::Null).await, 400);
     }
 
     #[tokio::test]

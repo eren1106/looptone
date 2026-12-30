@@ -4,6 +4,7 @@ import {
   otherUploads,
   swapQuery,
   type Track,
+  type TrackId,
   type TrackKind,
   versionWords,
   videoIdOf,
@@ -214,9 +215,21 @@ function UploadPicker({ track, onPick }: { track: Track; onPick: (upload: Track)
   );
 }
 
+/**
+ * The other uploads of a song picked from the list, by its id: the way back to the one that played
+ * before must not depend on another search finding it.
+ */
+const uploadsOf = new Map<TrackId, Track[]>();
+
 function UploadList({ track, onPick }: { track: Track; onPick: (upload: Track) => void }) {
-  const load = useQuery(queries.search(swapQuery(track)));
-  const others = load.data ? otherUploads(track, load.data.songs) : [];
+  const known = uploadsOf.get(track.id);
+  const load = useQuery({ ...queries.uploads(swapQuery(track)), enabled: !known });
+  const others = known ?? otherUploads(track, load.data ?? []);
+  const pick = (upload: Track) => {
+    if (upload !== track)
+      uploadsOf.set(upload.id, [track, ...others.filter((t) => t.id !== upload.id)]);
+    onPick(upload);
+  };
   return (
     <div className="np-menu" role="listbox" aria-label="Choose an upload">
       {[track, ...others].map((t) => (
@@ -226,7 +239,7 @@ function UploadList({ track, onPick }: { track: Track; onPick: (upload: Track) =
           role="option"
           aria-selected={t === track}
           className="np-option"
-          onClick={() => onPick(t)}
+          onClick={() => pick(t)}
         >
           <span className="np-option-text">
             <span className="np-option-name">{uploadName(t)}</span>
@@ -238,8 +251,8 @@ function UploadList({ track, onPick }: { track: Track; onPick: (upload: Track) =
           {t === track && <CheckIcon />}
         </button>
       ))}
-      {load.isPending && <p className="np-menu-note">Looking for other uploads…</p>}
-      {load.isError && !load.data && (
+      {load.isLoading && <p className="np-menu-note">Looking for other uploads…</p>}
+      {load.isError && !load.isFetching && (
         <p className="np-menu-note">
           Couldn't search YouTube.{" "}
           <button type="button" className="np-menu-retry" onClick={() => load.refetch()}>
@@ -247,7 +260,7 @@ function UploadList({ track, onPick }: { track: Track; onPick: (upload: Track) =
           </button>
         </p>
       )}
-      {load.data && others.length === 0 && (
+      {(known || load.data) && others.length === 0 && (
         <p className="np-menu-note">No other uploads of this song.</p>
       )}
     </div>

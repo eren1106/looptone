@@ -21,6 +21,7 @@ import {
   HttpError,
   LinkFailed,
   search,
+  searchUploads,
 } from "./api";
 import { readyUpdate } from "./platform";
 
@@ -52,6 +53,13 @@ export const queries = {
   album: (id: string) => queryOptions({ queryKey: ["album", id], queryFn: () => getAlbum(id) }),
   search: (query: string) =>
     queryOptions({ queryKey: ["search", query], queryFn: () => search(query) }),
+  /** Not tried again by itself: the list it fills has a button for that. */
+  uploads: (query: string) =>
+    queryOptions({
+      queryKey: ["uploads", query],
+      queryFn: () => searchUploads(query),
+      retry: false,
+    }),
   /** The song of a pasted song link. */
   song: (videoId: string) =>
     queryOptions({ queryKey: ["song", videoId], queryFn: () => getSong(videoId) }),

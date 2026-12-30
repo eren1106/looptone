@@ -230,7 +230,8 @@ fn shelf<'a>(page: &'a Value, title: &str) -> &'a Value {
     shelves.find(|(heading, _)| words(heading) == title).map_or(&NOTHING, |(_, shelf)| shelf)
 }
 
-/// The songs of a search for songs. "Did you mean" and the like come in boxes of their own.
+/// The songs of a search for songs, or the videos of one for videos. "Did you mean" and the like
+/// come in boxes of their own.
 pub fn found_songs(page: &Value) -> Vec<Track> {
     find(page, "musicShelfRenderer")
         .first()

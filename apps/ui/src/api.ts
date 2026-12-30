@@ -86,6 +86,10 @@ async function send<T>(method: string, path: string, body?: unknown): Promise<T>
 export const search = (query: string) =>
   get<SearchResults>(`/api/search?q=${encodeURIComponent(query)}`);
 
+/** Official audio and videos that may be of one song. */
+export const searchUploads = (query: string) =>
+  get<Track[]>(`/api/uploads?q=${encodeURIComponent(query)}`);
+
 /** A pasted link could not be used. `problem` says why. */
 export class LinkFailed extends Error {
   constructor(readonly problem: LinkProblem) {

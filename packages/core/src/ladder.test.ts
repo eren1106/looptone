@@ -1,5 +1,12 @@
 import { describe, expect, test } from "vitest";
-import { lengthMatches, mergeDuplicates, songKey, swapQuery, versionWords } from "./ladder";
+import {
+  lengthMatches,
+  mergeDuplicates,
+  otherUploads,
+  songKey,
+  swapQuery,
+  versionWords,
+} from "./ladder";
 import type { Track, VideoId } from "./types";
 
 let next = 0;
@@ -115,5 +122,37 @@ describe("swapQuery", () => {
   test("keeps a title that is all brackets, and works with no artist", () => {
     expect(swapQuery(video({ title: "[Mock Song]" }))).toBe("Mock Artist [Mock Song]");
     expect(swapQuery(video({ artists: [] }))).toBe("Mock Song");
+  });
+});
+
+describe("otherUploads", () => {
+  test("official audio finds its video, even beside another audio with the same title", () => {
+    const [audio, again, clip] = [track(), track(), video()];
+    expect(otherUploads(audio, [audio, again, clip])).toEqual([again, clip]);
+    expect(otherUploads(clip, [audio, clip])).toEqual([audio]);
+  });
+
+  test("a video's title may name the artist and say more", () => {
+    const audio = track();
+    const videos = [
+      video({ title: "Mock Artist - Mock Song (Official Video)" }),
+      video({ title: "Mock Artist【Mock Song】Official MV" }),
+    ];
+    expect(otherUploads(audio, videos)).toEqual(videos);
+    for (const v of videos) expect(otherUploads(v, [audio])).toEqual([audio]);
+  });
+
+  test("knows an artist by their page when the name is in another language", () => {
+    const audio = track({ artists: [{ id: "UCmock", name: "模擬歌手" }] });
+    const clip = video({ title: "Mock Song - Another Name" });
+    expect(otherUploads(audio, [clip])).toEqual([clip]);
+    expect(otherUploads(clip, [audio])).toEqual([audio]);
+  });
+
+  test("leaves out the artist's other songs, and other people's uploads", () => {
+    const other = video({ title: "Mock Artist - Other Tune" });
+    const fan = video({ artists: [{ id: "", name: "Somebody" }] });
+    expect(otherUploads(track(), [other, fan])).toEqual([]);
+    expect(otherUploads(video({ title: "Mock Artist - Mock Song" }), [other, fan])).toEqual([]);
   });
 });

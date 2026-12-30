@@ -12,8 +12,9 @@ use crate::types::{Album, Artist, ArtistSummary, Charts, SearchResults, Track, V
 use crate::youtube::Youtube;
 use crate::ytdlp::YtDlp;
 
-/// YouTube Music's own codes for its "Songs" and "Artists" search buttons.
+/// YouTube Music's own codes for its "Songs", "Videos" and "Artists" search buttons.
 pub const SONGS: &str = "EgWKAQIIAQ%3D%3D";
+pub const VIDEOS: &str = "EgWKAQIQAQ%3D%3D";
 pub const ARTISTS: &str = "EgWKAQIgAQ%3D%3D";
 /// A playlist holds at most 5,000 songs, 100 to a page.
 const MAX_PAGES: usize = 60;
@@ -81,6 +82,16 @@ impl Catalog {
     /// Songs only: official audio from the artists' own uploads.
     pub async fn search_songs(&self, query: &str) -> Result<Vec<Track>> {
         Ok(pages::found_songs(&self.youtube.search(query, Some(SONGS)).await?))
+    }
+
+    /// Uploads that may be of one song: official audio first, then videos.
+    pub async fn search_uploads(&self, query: &str) -> Result<Vec<Track>> {
+        // Without "MV", covers by fans push the artist's own video out of the results.
+        let mv = format!("{query} MV");
+        let videos = self.youtube.search(&mv, Some(VIDEOS));
+        let (mut uploads, videos) = tokio::try_join!(self.search_songs(query), videos)?;
+        uploads.extend(pages::found_songs(&videos));
+        Ok(uploads)
     }
 
     /// YouTube's own search: videos rather than YouTube Music's songs, and no artists, but enough to

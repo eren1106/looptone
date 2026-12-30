@@ -13,7 +13,7 @@ type Props = {
   tracks: readonly Track[];
   nowPlaying: CurrentSong | null;
   onPlay: (index: number) => void;
-  /** Album pages number the rows instead of showing covers. */
+  /** Album pages number the rows instead of showing covers, and always show a row's "⋯". */
   numbered?: boolean;
   /** Ranked lists number the rows and keep the covers. */
   ranked?: boolean;
@@ -28,7 +28,7 @@ type Props = {
 export function TrackList(props: Props) {
   const { tracks, nowPlaying, onPlay, numbered, ranked, highlightFirst, why, onNotForMe } = props;
   return (
-    <ol className="track-list">
+    <ol className={`track-list${numbered ? " numbered" : ""}`}>
       {tracks.map((track, i) => {
         const active = nowPlaying?.id === track.id;
         const playing = isPlaying(nowPlaying, track.id);

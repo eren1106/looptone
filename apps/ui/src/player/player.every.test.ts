@@ -26,11 +26,23 @@ const press: fc.Arbitrary<(s: PlayerState) => PlayerAction> = fc.oneof(
     return { type: "playNow", tracks: songs(l), start, loop } as const;
   }),
   list.map((l) => () => ({ type: "append", tracks: songs(l) }) as const),
+  fc.tuple(list, n).map(([l, i]) => (s: PlayerState) => {
+    return { type: "append", tracks: songs(l), at: s.queue.position + i } as const;
+  }),
   fc.constantFrom("next", "ended", "playing").map((type) => () => ({ type }) as const),
   fc.nat(6000).map((positionMs) => () => ({ type: "previous", positionMs }) as const),
   n.map((i) => (s: PlayerState) => ({ type: "jumpTo", index: i + s.queue.position - 2 }) as const),
-  // The queue panel only offers to remove what plays next.
-  n.map((i) => (s: PlayerState) => ({ type: "remove", index: s.queue.position + 1 + i }) as const),
+  // The queue panel offers to remove every song but the one that plays.
+  fc.integer({ min: -3, max: 5 }).map((i) => (s: PlayerState) => {
+    return { type: "remove", index: s.queue.position + (i || 1) } as const;
+  }),
+  fc.constant(() => ({ type: "clear" }) as const),
+  fc.constant((s: PlayerState) => {
+    return { type: "unclear", before: s } as const;
+  }),
+  fc.tuple(n, n).map(([i, j]) => (s: PlayerState) => {
+    return { type: "move", from: s.queue.position + i, to: s.queue.position + j } as const;
+  }),
   fc.constant(() => ({ type: "replaceCurrent", track: song(), fromMs: 0 }) as const),
   fc.boolean().map((on) => () => ({ type: "shuffle", on }) as const),
   fc.boolean().map((on) => () => ({ type: "autoplay", on }) as const),

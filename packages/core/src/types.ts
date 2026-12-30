@@ -216,6 +216,12 @@ export type PlayReport = {
 /** GET /api/plays/last: the song to offer on the resume card. */
 export type LastPlay = { track: Track; playedAt: number; positionMs: number };
 
+/**
+ * GET /api/jump-back: a song, or its album when that was played as an album. `track` is then the
+ * song played last from it.
+ */
+export type JumpBack = { track: Track; isAlbum: boolean };
+
 // Importing a YouTube playlist.
 
 /** A music video swapped for the official audio of the same song. */

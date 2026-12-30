@@ -9,6 +9,7 @@ import {
   getCharts,
   getFavouriteArtists,
   getImportPreview,
+  getJumpBack,
   getLastPlay,
   getLyrics,
   getRecent,
@@ -70,6 +71,8 @@ export const queries = {
     queryOptions({ queryKey: ["stats-day", day], queryFn: () => getStatsDay(day), ...LIVE }),
   recent: (limit: number) =>
     queryOptions({ queryKey: ["recent", limit], queryFn: () => getRecent(limit), ...LIVE }),
+  jumpBack: (limit: number) =>
+    queryOptions({ queryKey: ["jump-back", limit], queryFn: () => getJumpBack(limit), ...LIVE }),
   lastPlay: () => queryOptions({ queryKey: ["last-play"], queryFn: getLastPlay, ...LIVE }),
   /** Changes only when the owner saves new picks, which updates this cache itself. */
   taste: () => queryOptions({ queryKey: ["taste"], queryFn: getTaste, staleTime: Infinity }),

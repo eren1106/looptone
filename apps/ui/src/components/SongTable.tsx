@@ -16,6 +16,7 @@ import { type CurrentSong, isPlaying } from "../player/nowPlaying";
 import { AddToPlaylist } from "./AddToPlaylist";
 import { Cover } from "./Cover";
 import { DownloadButton, DownloadItem } from "./DownloadButton";
+import { useDragScroll } from "./dragScroll";
 import { useDrawnRows } from "./drawnRows";
 import { GripIcon, PauseIcon, PlayIcon, RemoveIcon } from "./Icons";
 import { LikeButton } from "./LikeButton";
@@ -46,7 +47,7 @@ const ROW_HEIGHT = 56;
 type Drag = { id: TrackId; over: TrackId | null; after: boolean };
 
 /** The press landed on the row itself, not on one of its buttons. */
-function onRow(e: MouseEvent<HTMLElement>): boolean {
+export function onRow(e: MouseEvent<HTMLElement>): boolean {
   // A menu opened from the row is on the page body: React still bubbles its events here.
   const target = e.target;
   return target instanceof Element && e.currentTarget.contains(target) && !target.closest("button");
@@ -62,6 +63,7 @@ export function SongTable(props: Props) {
   const [moved, setMoved] = useState<{ id: TrackId } | null>(null);
   const list = useRef<HTMLOListElement>(null);
   const keysHint = useId();
+  useDragScroll(list, drag !== null);
   const now = Date.now();
   const movable = onMove !== undefined && query === "";
   const shown = rows

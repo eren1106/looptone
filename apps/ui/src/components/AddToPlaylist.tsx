@@ -1,6 +1,7 @@
 import { type Track, videoIdOf } from "@looptone/core";
 import type { ReactNode } from "react";
 import { useLibrary } from "../library/useLibrary";
+import { AddToQueueItem } from "../player/addToQueue";
 import { RadioItem } from "../player/radio";
 import { useNavigation } from "../route";
 import { AddCircleIcon, CheckedIcon, MoreIcon, PlusIcon } from "./Icons";
@@ -12,7 +13,8 @@ export const Check = ({ on }: { on: boolean }) =>
   on ? <CheckedIcon /> : <span className="check-off" aria-hidden="true" />;
 
 /**
- * The + beside a song: a menu of the user's playlists to tick and untick, and "New playlist".
+ * The + beside a song: "Add to queue", then the user's playlists to tick and untick, and "New
+ * playlist".
  * It turns into a pink check once the song is in a playlist. Liked songs is in the menu too, but
  * the heart beside this button already shows it, so it does not count toward the check.
  *
@@ -51,6 +53,8 @@ export function AddToPlaylist({
     >
       {(close) => (
         <>
+          <AddToQueueItem songs={[track]} name={track.title} close={close} />
+          <hr className="menu-divider" />
           <span className="menu-title">Add to playlist</span>
           <button
             type="button"

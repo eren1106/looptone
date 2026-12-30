@@ -12,6 +12,7 @@ import { LibraryProvider } from "./library/useLibrary";
 import { MiniBroadcast } from "./mini/channel";
 import { MiniPip, useMiniPlayer } from "./mini/useMiniPlayer";
 import { inDesktopApp } from "./platform";
+import { AddToQueueContext, type Songs } from "./player/addToQueue";
 import { endAndroidSplash } from "./player/androidMedia";
 import { type CurrentSong, usePaused } from "./player/nowPlaying";
 import { RadioContext } from "./player/radio";
@@ -157,6 +158,19 @@ export function App() {
   }, [openSearch]);
 
   const play = (tracks: readonly Track[], start: number) => player.play(tracks, start);
+  const addToQueue = async (songs: Songs, name: string, at?: number) => {
+    let tracks: readonly Track[];
+    try {
+      tracks = typeof songs === "function" ? await songs() : songs;
+    } catch {
+      notify(`Couldn't load ${name}. Check your connection and try again.`, "error");
+      return;
+    }
+    // Copies: the player tells a song the user adds from a suggestion by the object.
+    player.dispatch({ type: "append", tracks: tracks.map((track) => ({ ...track })), at });
+    // An empty queue starts the song it is given.
+    notify(nowPlaying ? `Added ${name} to your queue` : `Playing ${name}`);
+  };
 
   const screen = () => {
     switch (route.name) {
@@ -254,43 +268,48 @@ export function App() {
       <DownloadsProvider notify={notify}>
         <NavigationContext.Provider value={navigation}>
           <RadioContext.Provider value={player.startRadio}>
-            <div className={showNowPlaying ? "shell np-open" : "shell"}>
-              <div className="np-stage">
-                <div className="shell-body" inert={showNowPlaying}>
-                  <Sidebar route={route} onNavigate={startOver} />
-                  <main ref={main} className="main panel scroll">
-                    {depth > 0 && (
-                      <button type="button" className="back-btn" onClick={back}>
-                        <BackIcon />
-                        Back
-                      </button>
-                    )}
-                    {screen()}
-                  </main>
+            <AddToQueueContext.Provider value={addToQueue}>
+              <div className={showNowPlaying ? "shell np-open" : "shell"}>
+                <div className="shell-stage">
+                  <div className="np-stage">
+                    <div className="shell-body" inert={showNowPlaying}>
+                      <Sidebar route={route} onNavigate={startOver} />
+                      <main ref={main} className="main panel scroll">
+                        {depth > 0 && (
+                          <button type="button" className="back-btn" onClick={back}>
+                            <BackIcon />
+                            Back
+                          </button>
+                        )}
+                        {screen()}
+                      </main>
+                    </div>
+                    {showNowPlaying && <NowPlaying player={player} onClose={closeNowPlaying} />}
+                  </div>
+                  {/* Beside Now Playing too, which covers only the rest. */}
                   {queueOpen && <QueuePanel player={player} onClose={() => setQueueOpen(false)} />}
                 </div>
-                {showNowPlaying && <NowPlaying player={player} onClose={closeNowPlaying} />}
-              </div>
-              {!showNowPlaying && (
-                <PhoneDock
+                {!showNowPlaying && (
+                  <PhoneDock
+                    player={player}
+                    route={route}
+                    onNavigate={startOver}
+                    onOpenNowPlaying={() => setLyricsOpen(true)}
+                  />
+                )}
+                <PlayerBar
                   player={player}
-                  route={route}
-                  onNavigate={startOver}
-                  onOpenNowPlaying={() => setLyricsOpen(true)}
+                  queueOpen={queueOpen}
+                  onToggleQueue={() => setQueueOpen((open) => !open)}
+                  lyricsOpen={showNowPlaying}
+                  onToggleLyrics={() => setLyricsOpen((open) => !open)}
+                  mini={mini.control}
                 />
-              )}
-              <PlayerBar
-                player={player}
-                queueOpen={queueOpen}
-                onToggleQueue={() => setQueueOpen((open) => !open)}
-                lyricsOpen={showNowPlaying}
-                onToggleLyrics={() => setLyricsOpen((open) => !open)}
-                mini={mini.control}
-              />
-              <Toast message={toast} onDismiss={dismissToast} />
-              {inDesktopApp && <MiniBroadcast player={player} />}
-              {mini.pip && <MiniPip player={player} target={mini.pip} />}
-            </div>
+                <Toast message={toast} onDismiss={dismissToast} />
+                {inDesktopApp && <MiniBroadcast player={player} />}
+                {mini.pip && <MiniPip player={player} target={mini.pip} />}
+              </div>
+            </AddToQueueContext.Provider>
           </RadioContext.Provider>
         </NavigationContext.Provider>
       </DownloadsProvider>

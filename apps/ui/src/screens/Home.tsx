@@ -1,6 +1,7 @@
 import type { Track } from "@looptone/core";
 import { useQuery } from "@tanstack/react-query";
 import { AlbumCard } from "../components/AlbumCard";
+import { AlbumTile } from "../components/AlbumTile";
 import { ArtistRow } from "../components/ArtistRow";
 import { SearchIcon } from "../components/Icons";
 import { ResumeCard } from "../components/ResumeCard";
@@ -14,7 +15,7 @@ import type { Route } from "../route";
 import { languageNames } from "./Taste";
 
 const POPULAR_SHOWN = 6;
-const RECENT_SHOWN = 6;
+const JUMP_BACK_SHOWN = 6;
 const RELEASES_SHOWN = 12;
 
 type Props = {
@@ -30,7 +31,8 @@ export function HomeScreen({ player, nowPlaying, onPlay, onNavigate, onOpenSearc
   const taste = useQuery(queries.taste());
   // Loaded each time Home opens, so it includes what played since. If the server is down, the
   // charts below already say so.
-  const recent = useQuery(queries.recent(RECENT_SHOWN));
+  const jumpBack = useQuery(queries.jumpBack(JUMP_BACK_SHOWN));
+  const recentSongs = (jumpBack.data ?? []).filter((j) => !j.isAlbum).map((j) => j.track);
   // The artists played most, then those picked on "Artists you like". Read from this computer, so
   // it shows at once and needs no YouTube.
   const artists = useQuery(queries.favouriteArtists());
@@ -55,20 +57,30 @@ export function HomeScreen({ player, nowPlaying, onPlay, onNavigate, onOpenSearc
         <ResumeCard player={player} />
       </section>
 
-      {recent.data && recent.data.length > 0 && (
+      {jumpBack.data && jumpBack.data.length > 0 && (
         <section className="section" aria-labelledby="jump-back">
           <h2 id="jump-back" className="section-title">
             Jump back in
           </h2>
           <div className="tile-grid">
-            {recent.data.map((track, i) => (
-              <TrackTile
-                key={track.id}
-                track={track}
-                nowPlaying={nowPlaying}
-                onPlay={() => onPlay(recent.data, i)}
-              />
-            ))}
+            {jumpBack.data.map(({ track, isAlbum }) => {
+              const album = isAlbum && track.album;
+              return album ? (
+                <AlbumTile
+                  key={album.id}
+                  album={album}
+                  track={track}
+                  onOpen={() => onNavigate({ name: "album", id: album.id })}
+                />
+              ) : (
+                <TrackTile
+                  key={track.id}
+                  track={track}
+                  nowPlaying={nowPlaying}
+                  onPlay={() => onPlay(recentSongs, recentSongs.indexOf(track))}
+                />
+              );
+            })}
           </div>
         </section>
       )}

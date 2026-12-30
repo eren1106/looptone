@@ -10,8 +10,9 @@ import {
 } from "@looptone/core";
 import { useQuery } from "@tanstack/react-query";
 import { type CSSProperties, useEffect, useRef, useState } from "react";
+import { AddToPlaylist } from "../components/AddToPlaylist";
 import { Cover } from "../components/Cover";
-import { DownloadButton } from "../components/DownloadButton";
+import { DownloadButton, DownloadItem } from "../components/DownloadButton";
 import { CheckIcon, ChevronDownIcon } from "../components/Icons";
 import { KaraokeButton } from "../components/Karaoke";
 import { LikeButton } from "../components/LikeButton";
@@ -94,6 +95,10 @@ export function NowPlaying({ player, onClose }: Props) {
               <DownloadButton track={track} />
               {/* A phone has no player bar: its karaoke button is here. */}
               <KaraokeButton track={track} />
+              <AddToPlaylist
+                track={track}
+                more={(close) => <DownloadItem track={track} close={close} />}
+              />
             </span>
           </div>
           {videoId && (

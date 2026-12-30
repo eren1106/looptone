@@ -11,7 +11,7 @@ use crate::db::now_ms;
 use crate::error::{Error, Result};
 use crate::song_order::{self, SongList};
 use crate::types::{
-    HistoryEntry, HistoryPage, ImportedFrom, LastPlay, Named, PlayReport, Playlist,
+    HistoryEntry, HistoryPage, ImportedFrom, JumpBack, LastPlay, Named, PlayReport, Playlist,
     PlaylistSummary, SavedTrack, Track, TrackId,
 };
 
@@ -509,6 +509,54 @@ pub fn recent(c: &Connection, limit: usize) -> Result<Vec<Track>> {
     tracks(c, &ids)
 }
 
+/// Songs and albums, the most recently played first. Different songs of one album played in a row
+/// count as the album, and from then on so does any song of it, so that none shows beside its album.
+/// Only YouTube's albums ("MPR…") count: music folders have no album pages. A song can have several
+/// uploads (a single, a music video): its title and first artist tell that they are one song.
+pub fn jump_back(c: &Connection, limit: usize) -> Result<Vec<JumpBack>> {
+    let rows: Vec<(TrackId, bool)> = all(
+        c,
+        "WITH songs AS (
+           SELECT track_id, album_id, lower(title) || char(10) || coalesce(
+             (SELECT lower(a.name) FROM track_artists a WHERE a.track_id = tracks.track_id
+              ORDER BY a.position LIMIT 1), '') AS song
+           FROM tracks
+         ), listens AS (
+           SELECT p.track_id, p.played_at, s.album_id, s.song,
+             lag(s.song) OVER near AS song_before, lag(s.album_id) OVER near AS album_before,
+             lead(s.song) OVER near AS song_after, lead(s.album_id) OVER near AS album_after
+           FROM plays p JOIN songs s ON s.track_id = p.track_id
+           WINDOW near AS (ORDER BY p.played_at, p.id)
+         ), albums AS (
+           SELECT DISTINCT album_id FROM listens WHERE album_id LIKE 'MPR%' AND (
+             (album_before = album_id AND song_before <> song)
+             OR (album_after = album_id AND song_after <> song)
+           )
+         ), on_albums AS (
+           SELECT song, min(album_id) AS album_id FROM songs
+           WHERE album_id IN (SELECT album_id FROM albums) GROUP BY song
+         ), grouped AS (
+           SELECT l.track_id, l.played_at, l.song,
+             CASE WHEN l.album_id IN (SELECT album_id FROM albums) THEN l.album_id
+               ELSE o.album_id END AS album
+           FROM listens l LEFT JOIN on_albums o ON o.song = l.song
+         )
+         -- With max(), SQLite takes track_id from the newest row. An album is shown by a song that
+         -- names it, which its newest listen, of a single, may not.
+         SELECT CASE WHEN album IS NULL THEN track_id ELSE
+             (SELECT l.track_id FROM listens l WHERE l.album_id = album
+              ORDER BY l.played_at DESC LIMIT 1) END,
+           album IS NOT NULL, max(played_at) AS latest
+         FROM grouped GROUP BY album IS NOT NULL, coalesce(album, song)
+         ORDER BY latest DESC LIMIT ?1",
+        [limit],
+        |r| Ok((r.get(0)?, r.get(1)?)),
+    )?;
+    let found = tracks_by_id(c, rows.iter().map(|r| &r.0))?;
+    let item = |(id, is_album)| Some(JumpBack { track: found.get(&id)?.clone(), is_album });
+    Ok(rows.into_iter().filter_map(item).collect())
+}
+
 pub fn last_play(c: &Connection) -> Result<Option<LastPlay>> {
     let sql = "SELECT track_id, played_at, position_ms FROM plays ORDER BY played_at DESC, id DESC LIMIT 1";
     let row = first(c, sql, [], |r| Ok((r.get::<_, TrackId>(0)?, r.get(1)?, r.get(2)?)))?;
@@ -789,6 +837,42 @@ mod tests {
                 (1, 90_000, true)
             );
             assert_eq!(last_play(c)?.unwrap().position_ms, 3);
+            Ok(())
+        })
+        .unwrap();
+    }
+
+    #[test]
+    fn songs_of_one_album_played_in_a_row_come_back_as_the_album() {
+        let on = |n, album: &str| Track {
+            album: Some(Named { id: album.into(), name: "Mock Album".into() }),
+            ..song(n, "A")
+        };
+        let plays = [
+            on(1, "MPRE1"),
+            on(2, "MPRE1"),
+            song(3, "A"),
+            on(4, "MPRE2"), // One song on repeat, or as two uploads, is not its album.
+            on(4, "MPRE2"),
+            Track { title: song(4, "A").title, ..on(8, "MPRE2") },
+            on(5, "local-album:1"),
+            on(6, "local-album:1"),
+            on(1, "MPRE1"), // Played alone later: still its album.
+            song(9, "A"),
+            Track { title: song(2, "A").title, ..on(7, "MPRE3") }, // As a single: its album too.
+        ];
+        let db = Db::in_memory();
+        db.write(|c| {
+            assert_eq!(jump_back(c, 9)?, []);
+            for (n, track) in plays.into_iter().enumerate() {
+                record_play(c, &format!("play-{n:04}"), &report(track, n as i64, 1, true))?;
+            }
+            let shown = |limit| -> Result<Vec<_>> {
+                Ok(jump_back(c, limit)?.into_iter().map(|j| (j.track.id, j.is_album)).collect())
+            };
+            let all = [(1, true), (9, false), (6, false), (5, false), (8, false), (3, false)];
+            assert_eq!(shown(9)?, all.map(|(n, is_album)| (id(n), is_album)));
+            assert_eq!(shown(2)?.len(), 2);
             Ok(())
         })
         .unwrap();

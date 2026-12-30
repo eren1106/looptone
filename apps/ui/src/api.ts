@@ -10,6 +10,7 @@ import {
   type ImportPreview,
   type ImportRequest,
   isLinkProblem,
+  type JumpBack,
   type KaraokeMade,
   type KaraokeSetup,
   type KaraokeSongs,
@@ -235,6 +236,7 @@ export const getLikes = () => get<SavedTrack[]>("/api/likes");
 export const putLike = (like: Like) => send<SavedTrack>("PUT", `/api/likes/${like.track.id}`, like);
 export const deleteLike = (id: TrackId) => send<void>("DELETE", `/api/likes/${id}`);
 export const getRecent = (limit: number) => get<Track[]>(`/api/recent?limit=${limit}`);
+export const getJumpBack = (limit: number) => get<JumpBack[]>(`/api/jump-back?limit=${limit}`);
 
 export const getPlaylists = () => get<PlaylistSummary[]>("/api/playlists");
 

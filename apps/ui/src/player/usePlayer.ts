@@ -67,6 +67,8 @@ export type Player = {
    */
   play: (tracks: readonly Track[], start: number, loop?: boolean) => void;
   previous: () => void;
+  /** Empty the queue around the song that plays. The message it shows can undo it. */
+  clearQueue: () => void;
   /** "Not for me" on a suggestion in the queue: it leaves the queue and is not suggested again. */
   notForMe: (entry: QueueEntry) => void;
   /** "Not for me" anywhere else. `onUndo` runs when the owner takes it back. */
@@ -277,6 +279,11 @@ export function usePlayer(notify: Notify): Player {
       else dispatch({ type: "playNow", tracks, start, loop });
     },
     previous: () => dispatch({ type: "previous", positionMs: audio.currentTime * 1000 }),
+    clearQueue: () => {
+      dispatch({ type: "clear" });
+      const undo = () => dispatch({ type: "unclear", before: state });
+      notify("Queue cleared", "info", { label: "Undo", run: undo });
+    },
     notForMe: ({ track, index }) => {
       dispatch({ type: "remove", index });
       dislike(track);

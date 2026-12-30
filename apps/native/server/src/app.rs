@@ -35,8 +35,8 @@ use crate::taste::Taste;
 use crate::toolbox::Toolbox;
 use crate::tools::{self, Tools};
 use crate::types::{
-    parse_taste_picks, parse_track, Album, Artist, ArtistSummary, Charts, ImportPreview,
-    SearchResults, Suggestion, TastePicks, Track, TrackId, VideoId,
+    parse_taste_picks, parse_track, Album, AlbumSummary, Artist, ArtistSummary, Charts,
+    ImportPreview, SearchResults, Suggestion, TastePicks, Track, TrackId, VideoId,
 };
 use crate::youtube::{http_client, Youtube, YOUTUBE};
 use crate::ytdlp::YtDlp;
@@ -153,6 +153,7 @@ pub fn router(app: Shared, ui: PathBuf, token: Option<String>) -> Router {
     let api = library_routes::routes()
         .route("/search", get(search))
         .route("/artist/{id}", get(artist))
+        .route("/artist/{id}/playlists", get(artist_playlists))
         .route("/album/{id}", get(album))
         .route("/song/{id}", get(song))
         .route("/up-next/{id}", get(up_next))
@@ -240,6 +241,13 @@ async fn search(State(app): AppState, Query(asked): Query<Asked>) -> Answer<Sear
 
 async fn artist(State(app): AppState, Path(id): Path<String>) -> Answer<Artist> {
     app.catalog.artist(&id).await.map(Json)
+}
+
+async fn artist_playlists(
+    State(app): AppState,
+    Path(id): Path<String>,
+) -> Answer<Vec<AlbumSummary>> {
+    app.catalog.artist_playlists(&id).await.map(Json)
 }
 
 async fn album(State(app): AppState, Path(id): Path<String>) -> Answer<Album> {

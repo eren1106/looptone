@@ -8,7 +8,9 @@ use serde_json::{json, Value};
 use crate::error::{Error, Result};
 use crate::link::LinkProblem;
 use crate::pages::{self, CountryCharts, PlaylistReader, YoutubePlaylist};
-use crate::types::{Album, Artist, ArtistSummary, Charts, SearchResults, Track, VideoId};
+use crate::types::{
+    Album, AlbumSummary, Artist, ArtistSummary, Charts, SearchResults, Track, VideoId,
+};
 use crate::youtube::Youtube;
 use crate::ytdlp::YtDlp;
 
@@ -100,6 +102,18 @@ impl Catalog {
 
     pub async fn artist(&self, id: &str) -> Result<Artist> {
         Ok(pages::artist(&self.youtube.browse(page_id(id, "UC")?).await?, id))
+    }
+
+    /// Every playlist of a channel. YouTube Music's page stops at ten.
+    pub async fn artist_playlists(&self, id: &str) -> Result<Vec<AlbumSummary>> {
+        page_id(id, "UC")?;
+        let url = format!("https://www.youtube.com/channel/{id}/playlists");
+        let output = self.yt_dlp.run(&["--flat-playlist", "-J", &url]).await?;
+        if !output.ok {
+            let why = first_words(&output.err);
+            return Err(Error::failed(format!("yt-dlp could not read {id}'s playlists: {why}")));
+        }
+        Ok(pages::flat_channel(&serde_json::from_str(&output.out)?))
     }
 
     pub async fn album(&self, id: &str) -> Result<Album> {
@@ -235,6 +249,25 @@ mod tests {
         }
         assert!(catalog.album("UC1").await.is_err());
         assert!(youtube.tube().asked.is_empty());
+    }
+
+    #[tokio::test]
+    async fn yt_dlp_lists_every_playlist_of_a_channel() {
+        let (catalog, _youtube, mut runs) = setup().await;
+        let reads = async {
+            let run = runs.recv().await.unwrap();
+            assert_eq!(run.args.last().unwrap(), "https://www.youtube.com/channel/UC1/playlists");
+            let entries = json!([{ "id": "PLmock", "title": "Mock Mix" }, { "id": "PLgone" }]);
+            run.end(&json!({ "entries": entries }).to_string());
+        };
+        let (answer, ()) = tokio::join!(catalog.artist_playlists("UC1"), reads);
+        let ids: Vec<_> = answer.unwrap().into_iter().map(|p| p.id).collect();
+        assert_eq!(ids, ["PLmock"]);
+
+        let fails = async { runs.recv().await.unwrap().fail("ERROR: mock reason") };
+        let (answer, ()) = tokio::join!(catalog.artist_playlists("UC1"), fails);
+        assert!(answer.is_err());
+        assert!(catalog.artist_playlists("UC/../x").await.is_err());
     }
 
     #[tokio::test]

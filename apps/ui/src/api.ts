@@ -2,6 +2,7 @@ import {
   type About,
   type AddTracks,
   type Album,
+  type AlbumSummary,
   type Artist,
   type ArtistSummary,
   type Charts,
@@ -132,6 +133,9 @@ export const getSuggestedArtists = (languages: readonly Language[]) =>
   get<ArtistSummary[]>(`/api/taste/artists?languages=${languages.join(",")}`);
 
 export const getArtist = (id: string) => get<Artist>(`/api/artist/${encodeURIComponent(id)}`);
+/** Every playlist of a channel. Takes a few seconds. */
+export const getArtistPlaylists = (id: string) =>
+  get<AlbumSummary[]>(`/api/artist/${encodeURIComponent(id)}/playlists`);
 export const getAlbum = (id: string) => get<Album>(`/api/album/${encodeURIComponent(id)}`);
 /** Songs to follow `id`, ranked by the owner's listening, each with why it is there. */
 export const getSuggestions = (id: VideoId) => get<Suggestion[]>(`/api/suggestions/${id}`);

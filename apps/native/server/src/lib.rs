@@ -57,7 +57,7 @@ pub use ytdlp::{Program, Source};
 /// settings in localStorage, which belongs to one origin, so a new port would forget them.
 pub const PORT: u16 = 4517;
 
-/// Take the server's address. This device only: the server never listens on another network.
+/// Take the server's address. This device only: just main.rs can listen beyond it, for Docker.
 pub fn listen(port: u16) -> std::io::Result<TcpListener> {
     TcpListener::bind(("127.0.0.1", port))
 }

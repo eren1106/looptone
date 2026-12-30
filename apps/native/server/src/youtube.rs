@@ -14,6 +14,9 @@ use crate::types::VideoId;
 
 pub const YOUTUBE: &str = "https://www.youtube.com";
 
+/// Visitor ids tried for one song. About 1 in 3 is bad, and a new one takes about 0.3 s.
+const VISITOR_TRIES: usize = 5;
+
 /// An app YouTube knows. Each gets its own view of YouTube.
 struct App {
     name: &'static str,
@@ -176,8 +179,37 @@ impl Youtube {
         self.ask(&MUSIC, "next", song).await
     }
 
-    /// The files YouTube offers of a video, each with a link that plays.
+    /// The files YouTube offers of a video, each with a link that plays. With some visitor ids every
+    /// link stops after 1 MB, so a link's last byte is tried first, and a bad id makes way for a new one.
     pub async fn formats(&self, id: &VideoId) -> Result<Vec<Format>> {
+        for _ in 0..VISITOR_TRIES {
+            let formats = self.offered(id).await?;
+            let visitor = lock(&self.visitor).clone();
+            if self.serves_the_end(&formats).await? {
+                return Ok(formats);
+            }
+            let mut now = lock(&self.visitor);
+            // Another song may have replaced it already.
+            if *now == visitor {
+                *now = None;
+            }
+        }
+        Err(Error::failed("YouTube refused its direct links"))
+    }
+
+    /// False when YouTube refuses the last byte of a sound. True when no size is given to try it with.
+    async fn serves_the_end(&self, formats: &[Format]) -> Result<bool> {
+        let sized = formats.iter().filter(|f| f.mime_type.starts_with("audio/")).find_map(|f| {
+            let size: u64 = f.content_length.as_ref()?.parse().ok()?;
+            (!f.url.is_empty()).then_some((&f.url, size.checked_sub(1)?))
+        });
+        let Some((url, last)) = sized else {
+            return Ok(true);
+        };
+        Ok(self.file(url, &format!("bytes={last}-{last}")).await?.status().as_u16() != 403)
+    }
+
+    async fn offered(&self, id: &VideoId) -> Result<Vec<Format>> {
         // YouTube answers no player request without a visitor id.
         if lock(&self.visitor).is_none() {
             self.ask(&VISION, "visitor_id", json!({})).await?;

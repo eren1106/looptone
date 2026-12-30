@@ -141,6 +141,8 @@ export type Album = AlbumSummary & { artist: string; tracks: Track[] };
 export type SearchResults = {
   songs: Track[];
   artists: ArtistSummary[];
+  /** `artists` is empty because they could not be read, not because there are none. */
+  artistsFailed: boolean;
   topArtist: ArtistSummary | null;
 };
 

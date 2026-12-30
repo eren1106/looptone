@@ -32,7 +32,7 @@ export function ImportCard({ listId, onCancel, notify }: Props) {
         <span className="link-note-text">
           <span className="link-note-why">Reading the playlist…</span>
           <span className="muted">
-            And swapping music videos for the official audio. 100 songs take about 10 seconds.
+            And swapping music videos for the official audio. 100 songs take about 30 seconds.
           </span>
         </span>
       </div>

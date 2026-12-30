@@ -199,6 +199,8 @@ pub struct Tube {
     pub ip: String,
     /// Songs refused with this status, and how many more times. A look at the last byte isn't.
     refuse: Option<(u16, u32)>,
+    /// Questions that hold these words get a 403, and how many more times.
+    turn_away: Option<(String, u32)>,
     links: u32,
     visitors: u32,
     /// Serve no song to this many of the first visitors.
@@ -240,6 +242,11 @@ impl FakeYoutube {
         self.tube().answers.push((what.into(), words.into(), page));
     }
 
+    /// Answer questions that hold `words` with a 403, `times` times.
+    pub fn turn_away(&self, words: &str, times: u32) {
+        self.tube().turn_away = Some((words.into(), times));
+    }
+
     pub fn cut_at(&self, bytes: usize) {
         self.tube().cut_at = Some(bytes);
     }
@@ -265,6 +272,12 @@ async fn answer(
     }
     if what != "player" {
         let question = body.to_string();
+        if let Some((words, times)) = &mut tube.turn_away {
+            if *times > 0 && question.contains(words.as_str()) {
+                *times -= 1;
+                return StatusCode::FORBIDDEN.into_response();
+            }
+        }
         let page =
             tube.answers.iter().find(|(kind, words, _)| *kind == what && question.contains(words));
         return page.map_or(StatusCode::NOT_FOUND.into_response(), |(.., page)| {

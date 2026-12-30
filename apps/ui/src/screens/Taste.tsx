@@ -150,6 +150,20 @@ function TastePicker({ initial, saveLabel, leaveLabel, onLeave, onSaved, notify 
           )}
           {trimmed && search.error ? (
             <p className="muted">Couldn't search YouTube. Check your connection.</p>
+          ) : trimmed && search.fresh && search.data?.artistsFailed ? (
+            <div>
+              <p className="muted" role="status">
+                Couldn't load artists.
+              </p>
+              <button
+                type="button"
+                className="ghost-btn"
+                disabled={search.retrying}
+                onClick={search.retry}
+              >
+                {search.retrying ? "Trying again…" : "Try again"}
+              </button>
+            </div>
           ) : trimmed && search.fresh && shown.length === 0 ? (
             <p className="muted">No artists match "{trimmed}".</p>
           ) : !trimmed && suggested.isError ? (

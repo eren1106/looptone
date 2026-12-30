@@ -26,11 +26,13 @@ import { readyUpdate } from "./platform";
 
 const MINUTE = 60_000;
 
+/** YouTube answers: charts, artists, albums and searches change slowly. */
+export const YOUTUBE_STALE = 5 * MINUTE;
+
 export const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
-      // YouTube answers: charts, artists, albums and searches change slowly.
-      staleTime: 5 * MINUTE,
+      staleTime: YOUTUBE_STALE,
       gcTime: 30 * MINUTE,
       // One more try for a hiccup. A refusal (a bad id, a private playlist) won't change.
       retry: (failures, error) =>

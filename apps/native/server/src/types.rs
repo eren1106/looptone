@@ -250,6 +250,8 @@ pub struct Album {
 pub struct SearchResults {
     pub songs: Vec<Track>,
     pub artists: Vec<ArtistSummary>,
+    /// `artists` is empty because they could not be read, not because there are none.
+    pub artists_failed: bool,
     /// YouTube Music's top result when that is an artist, as for a search of an artist's name.
     pub top_artist: Option<ArtistSummary>,
 }

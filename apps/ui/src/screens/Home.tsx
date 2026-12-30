@@ -14,6 +14,7 @@ import type { Route } from "../route";
 import { languageNames } from "./Taste";
 
 const POPULAR_SHOWN = 6;
+const FOR_YOU_SHOWN = 6;
 const RECENT_SHOWN = 6;
 const RELEASES_SHOWN = 12;
 
@@ -34,6 +35,8 @@ export function HomeScreen({ player, nowPlaying, onPlay, onNavigate, onOpenSearc
   // The artists played most, then those picked on "Artists you like". Read from this computer, so
   // it shows at once and needs no YouTube.
   const artists = useQuery(queries.favouriteArtists());
+  // Needs YouTube. When that is out of reach, the charts below already say so.
+  const forYou = useQuery(queries.forYou());
 
   return (
     <>
@@ -79,6 +82,30 @@ export function HomeScreen({ player, nowPlaying, onPlay, onNavigate, onOpenSearc
             Artists
           </h2>
           <ArtistRow artists={artists.data} onOpen={(id) => onNavigate({ name: "artist", id })} />
+        </section>
+      )}
+
+      {forYou.data && forYou.data.length > 0 && (
+        <section className="section" aria-labelledby="for-you">
+          <h2 id="for-you" className="section-title">
+            For you
+          </h2>
+          <div className="tile-grid">
+            {forYou.data.slice(0, FOR_YOU_SHOWN).map(({ track, why }, i) => (
+              <TrackTile
+                key={track.id}
+                track={track}
+                why={why}
+                nowPlaying={nowPlaying}
+                onPlay={() =>
+                  onPlay(
+                    forYou.data.map((song) => song.track),
+                    i,
+                  )
+                }
+              />
+            ))}
+          </div>
         </section>
       )}
 

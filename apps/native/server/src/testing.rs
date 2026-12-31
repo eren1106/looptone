@@ -201,6 +201,8 @@ pub struct Tube {
     refuse: Option<(u16, u32)>,
     /// Questions that hold these words get a 403, and how many more times.
     turn_away: Option<(String, u32)>,
+    /// How long every question waits for its answer.
+    pub slow: Duration,
     links: u32,
     visitors: u32,
     /// Serve no song to this many of the first visitors.
@@ -263,6 +265,8 @@ async fn answer(
     headers: HeaderMap,
     Json(body): Json<Value>,
 ) -> Response {
+    let slow = lock(&tube).slow;
+    tokio::time::sleep(slow).await;
     let mut tube = lock(&tube);
     tube.asked.push((what.clone(), body.clone()));
     if what == "visitor_id" {

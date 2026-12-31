@@ -2,8 +2,9 @@
 //! YouTube Music can't be read, yt-dlp still finds songs and reads playlists.
 
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
+use axum::http::StatusCode;
 use serde_json::{json, Value};
 
 use crate::error::{Error, Result};
@@ -20,6 +21,9 @@ pub const ARTISTS: &str = "EgWKAQIgAQ%3D%3D";
 const MAX_PAGES: usize = 60;
 /// Before a search YouTube turned away is asked again.
 const SEARCH_AGAIN: Duration = Duration::from_millis(if cfg!(test) { 5 } else { 1000 });
+/// A refusal slower than this is no hiccup. YouTube holds each search of a computer it blocks for
+/// about nine seconds, and asking again at once gets the same answer.
+const HICCUP: Duration = Duration::from_millis(if cfg!(test) { 300 } else { 3000 });
 
 pub struct Catalog {
     youtube: Arc<Youtube>,
@@ -64,7 +68,14 @@ impl Catalog {
             Ok(page) => pages::found_songs(&page),
             Err(e) => {
                 eprintln!("YouTube Music could not search, trying yt-dlp: {}", e.message());
-                self.yt_dlp_search(query).await?
+                match (self.yt_dlp_search(query).await, e) {
+                    // The page doesn't ask again after a 429, and says that YouTube is the cause.
+                    (Err(backup), Error::TurnedAway(e)) => {
+                        eprintln!("{}", backup.message());
+                        return Err(Error::Refused(StatusCode::TOO_MANY_REQUESTS, e));
+                    }
+                    (found, _) => found?,
+                }
             }
         };
         if let Err(e) = &artists {
@@ -78,10 +89,11 @@ impl Catalog {
         })
     }
 
-    /// A search that is asked once more when YouTube turns it away.
+    /// A search that is asked once more when YouTube turns it away at once.
     async fn search_twice(&self, query: &str, filter: Option<&str>) -> Result<Value> {
+        let asked = Instant::now();
         match self.youtube.search(query, filter).await {
-            Err(Error::TurnedAway(_)) => {
+            Err(Error::TurnedAway(_)) if asked.elapsed() < HICCUP => {
                 tokio::time::sleep(SEARCH_AGAIN).await;
                 self.youtube.search(query, filter).await
             }
@@ -262,6 +274,19 @@ mod tests {
         youtube.page("search", ARTISTS, page::search(vec![]));
         let found = catalog.search("mock").await.unwrap();
         assert_eq!((found.artists, found.artists_failed), (vec![], false));
+    }
+
+    #[tokio::test]
+    async fn a_search_of_a_blocked_computer_is_asked_once_and_says_so() {
+        let (catalog, youtube, mut runs) = setup().await;
+        youtube.turn_away("mock", u32::MAX);
+        youtube.tube().slow = HICCUP;
+        let fails = async { runs.recv().await.unwrap().fail("ERROR: mock reason") };
+        let (answer, ()) = tokio::join!(catalog.search("mock"), fails);
+        let blocked = Error::Refused(StatusCode::TOO_MANY_REQUESTS, "YouTube answered 403".into());
+        assert_eq!(answer.unwrap_err(), blocked);
+        // Songs, artists and the top result, once each.
+        assert_eq!(youtube.tube().asked.len(), 3);
     }
 
     #[tokio::test]

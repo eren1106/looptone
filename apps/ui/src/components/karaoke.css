@@ -118,6 +118,11 @@ body:has(.karaoke-more[aria-expanded="true"]) .tooltip {
   overflow-wrap: anywhere;
 }
 
+.karaoke-real-name {
+  font-weight: 400;
+  color: var(--text-2);
+}
+
 /* Settings › Karaoke: the models that remove vocals. */
 .settings-row.karaoke-removers {
   flex-direction: column;

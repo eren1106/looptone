@@ -61,21 +61,24 @@ export function KaraokeSettings() {
 
 const REMOVERS: readonly Remover[] = ["all", "light"];
 
-/** Each model's name in the list and in a sentence, and what it is for. */
-const MODELS: Record<KaraokeVoices, { name: string; long: string; use: string }> = {
+/** What each model is called in the list and in a sentence, its real name, and what it is for. */
+const MODELS: Record<KaraokeVoices, { name: string; long: string; model: string; use: string }> = {
   all: {
     name: "Best quality",
     long: "best quality vocal remover",
+    model: "MDX-Net HQ 4",
     use: "Takes out more of the singer",
   },
   light: {
     name: "Light",
     long: "light vocal remover",
+    model: "Spleeter",
     use: `${inAndroidApp ? "" : "For slower computers. "}You may still hear the singer faintly`,
   },
   lead: {
     name: "Lead singer remover",
     long: "lead singer remover",
+    model: "MDX-Net KARA 2",
     use: "Karaoke needs it to keep the backing vocals",
   },
 };
@@ -93,7 +96,7 @@ function Model({
 }) {
   const { setup: each, unsupported, engine } = useKaraoke();
   const setup = each?.[voices];
-  const { name, long, use } = MODELS[voices];
+  const { name, long, model: realName, use } = MODELS[voices];
   const { mb } = KARAOKE_MODELS[voices];
   const [confirming, setConfirming] = useState(false);
 
@@ -124,7 +127,13 @@ function Model({
   const canDownload = !unsupported && (model?.state === "missing" || model?.state === "failed");
   const text = (
     <span className="track-text">
-      {!inAndroidApp && <span className="sound-label">{name}</span>}
+      {inAndroidApp ? (
+        <span className="sound-label">{realName}</span>
+      ) : (
+        <span className="sound-label">
+          {name} <span className="karaoke-real-name">· {realName}</span>
+        </span>
+      )}
       <span className="hint karaoke-status">{line}</span>
     </span>
   );

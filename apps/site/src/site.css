@@ -245,6 +245,26 @@ a {
   color: var(--text-2);
 }
 
+/* Keeps its place while the newest release is looked up, so the cards below don't jump. */
+.head .version {
+  visibility: hidden;
+  margin-top: 8px;
+  font-size: 15px;
+}
+
+.head .version.known {
+  visibility: visible;
+}
+
+.head .version strong {
+  color: var(--text);
+}
+
+.head .version a {
+  color: var(--text);
+  text-underline-offset: 3px;
+}
+
 .feats,
 .feats-wide {
   display: grid;

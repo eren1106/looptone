@@ -66,7 +66,20 @@ export const SOURCE_STEPS = [
 export const LATEST_RELEASE_API = `https://api.github.com/repos/${SLUG}/releases/latest`;
 
 /** The part of the API's answer the site reads. */
-type Release = { assets?: { name: string; browser_download_url: string }[] };
+type Release = {
+  tag_name?: string;
+  published_at?: string;
+  html_url?: string;
+  assets?: { name: string; browser_download_url: string }[];
+};
+
+/** What the download section says about a release, or null when its answer lacks a part. */
+export function describeRelease({ tag_name, published_at, html_url }: Release) {
+  const version = tag_name?.match(/^v(\d+\.\d+\.\d+)$/)?.[1];
+  if (!version || !published_at || !html_url) return null;
+  const date = new Date(published_at).toLocaleDateString("en-US", { dateStyle: "long" });
+  return { version, date, url: html_url };
+}
 
 /** The download URL of the file in a release whose name matches, or null when it has none. */
 export function findAsset(release: Release, pattern: RegExp): string | null {

@@ -314,6 +314,9 @@ const WAVE = Array.from(
       <div class="head reveal">
         <h2>Download Looptone</h2>
         <p>Free on every platform. Installers come straight from GitHub Releases.</p>
+        <p class="version" id="version">
+          <strong></strong> · <span></span> · <a>What's new</a>
+        </p>
       </div>
       <div class="plats">
         {
@@ -366,7 +369,13 @@ const WAVE = Array.from(
 
     <script>
       import { countUp, lyrics, reveal, spotlight, tilt, waves } from "../motion";
-      import { detectPlatform, findAsset, LATEST_RELEASE_API, PLATFORMS } from "../platforms";
+      import {
+        describeRelease,
+        detectPlatform,
+        findAsset,
+        LATEST_RELEASE_API,
+        PLATFORMS,
+      } from "../platforms";
 
       const canvas = document.getElementById("waves");
       if (canvas instanceof HTMLCanvasElement) waves(canvas, document.getElementById("cta"));
@@ -395,24 +404,29 @@ const WAVE = Array.from(
         }
       }
 
-      // A file whose name has the version in it (the APK) is found in the newest release. Until that
-      // answers, or if it fails, its buttons open the releases page.
-      const lookups = PLATFORMS.filter((p) => p.asset);
-      if (lookups.length) {
-        fetch(LATEST_RELEASE_API)
-          .then((r) => (r.ok ? r.json() : null))
-          .then((release) => {
-            if (!release) return;
-            for (const p of lookups) {
-              const url = p.asset && findAsset(release, p.asset);
-              if (!url) continue;
-              for (const link of document.querySelectorAll(`[data-download="${p.id}"]`)) {
-                link.setAttribute("href", url);
-              }
+      // The newest release says its version, and where a file is whose name has the version in it (the
+      // APK). Until that answers, or if it fails, the version stays hidden and the APK's buttons open
+      // the releases page.
+      fetch(LATEST_RELEASE_API)
+        .then((r) => (r.ok ? r.json() : null))
+        .then((release) => {
+          if (!release) return;
+          for (const p of PLATFORMS) {
+            const url = p.asset && findAsset(release, p.asset);
+            if (!url) continue;
+            for (const link of document.querySelectorAll(`[data-download="${p.id}"]`)) {
+              link.setAttribute("href", url);
             }
-          })
-          .catch(() => {});
-      }
+          }
+          const line = document.getElementById("version");
+          const about = describeRelease(release);
+          if (!line || !about) return;
+          line.querySelector("strong")?.append(`Version ${about.version}`);
+          line.querySelector("span")?.append(about.date);
+          line.querySelector("a")?.setAttribute("href", about.url);
+          line.classList.add("known");
+        })
+        .catch(() => {});
     </script>
   </body>
 </html>

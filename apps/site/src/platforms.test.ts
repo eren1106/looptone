@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, test } from "vitest";
-import { detectPlatform, findAsset, PLATFORMS } from "./platforms";
+import { describeRelease, detectPlatform, findAsset, PLATFORMS } from "./platforms";
 
 const workflow = readFileSync(
   new URL("../../../.github/workflows/release.yml", import.meta.url),
@@ -43,6 +43,14 @@ test("findAsset picks the signed APK from the newest release", () => {
   // A debug or unsigned APK installs badly over the real app, so the button keeps the releases page.
   expect(findAsset({ assets: [file("Looptone-0.2.0-unsigned.apk")] }, apk)).toBeNull();
   expect(findAsset({}, apk)).toBeNull();
+});
+
+test("describeRelease gives the version without its v, and nothing for a half answer", () => {
+  const url = "https://example.com/v0.2.0";
+  const release = { tag_name: "v0.2.0", published_at: "2026-12-05T12:00:00Z", html_url: url };
+  expect(describeRelease(release)).toEqual({ version: "0.2.0", date: "December 5, 2026", url });
+  expect(describeRelease({ ...release, tag_name: "nightly" })).toBeNull();
+  expect(describeRelease({ message: "API rate limit exceeded" } as object)).toBeNull();
 });
 
 test("the release workflow builds the APK the Android button looks for", () => {

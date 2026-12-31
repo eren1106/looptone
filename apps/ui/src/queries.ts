@@ -6,6 +6,7 @@ import {
   getAbout,
   getAlbum,
   getArtist,
+  getArtistPlaylists,
   getCharts,
   getFavouriteArtists,
   getImportPreview,
@@ -49,6 +50,8 @@ const LIVE = { staleTime: 0 };
 export const queries = {
   charts: () => queryOptions({ queryKey: ["charts"], queryFn: getCharts }),
   artist: (id: string) => queryOptions({ queryKey: ["artist", id], queryFn: () => getArtist(id) }),
+  artistPlaylists: (id: string) =>
+    queryOptions({ queryKey: ["artist-playlists", id], queryFn: () => getArtistPlaylists(id) }),
   album: (id: string) => queryOptions({ queryKey: ["album", id], queryFn: () => getAlbum(id) }),
   search: (query: string) =>
     queryOptions({ queryKey: ["search", query], queryFn: () => search(query) }),

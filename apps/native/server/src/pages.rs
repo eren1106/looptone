@@ -222,12 +222,16 @@ fn cards(shelf: &Value) -> impl Iterator<Item = AlbumSummary> + '_ {
 
 /// The shelf with this title: a list of rows, or a carousel of cards.
 fn shelf<'a>(page: &'a Value, title: &str) -> &'a Value {
+    shelf_where(page, |heading| heading == title)
+}
+
+fn shelf_where(page: &Value, wanted: impl Fn(&str) -> bool) -> &Value {
     let carousel = "/header/musicCarouselShelfBasicHeaderRenderer/title";
     let mut shelves = find(page, "musicShelfRenderer")
         .into_iter()
         .map(|s| (at(s, "/title"), s))
         .chain(find(page, "musicCarouselShelfRenderer").into_iter().map(|s| (at(s, carousel), s)));
-    shelves.find(|(heading, _)| words(heading) == title).map_or(&NOTHING, |(_, shelf)| shelf)
+    shelves.find(|(heading, _)| wanted(&words(heading))).map_or(&NOTHING, |(_, shelf)| shelf)
 }
 
 /// The songs of a search for songs. "Did you mean" and the like come in boxes of their own.
@@ -273,6 +277,12 @@ pub fn artist(page: &Value, id: &str) -> Artist {
     Artist {
         top_songs: row_tracks(shelf(page, "Top songs"), &known),
         albums: cards(shelf(page, "Albums")).chain(cards(shelf(page, "Singles & EPs"))).collect(),
+        // "Playlists" on a channel's page, "Playlists by Mock Artist" on an artist's.
+        playlists: cards(shelf_where(page, |heading| heading.starts_with("Playlists")))
+            .filter_map(|card| {
+                Some(AlbumSummary { id: card.id.strip_prefix("VL")?.to_owned(), ..card })
+            })
+            .collect(),
         summary: ArtistSummary {
             id: id.to_owned(),
             name,
@@ -470,6 +480,20 @@ pub fn flat_playlist(json: &Value) -> YoutubePlaylist {
     }
 }
 
+/// `yt-dlp --flat-playlist -J` of a channel's playlists.
+pub fn flat_channel(json: &Value) -> Vec<AlbumSummary> {
+    let playlist = |entry: &Value| {
+        let (id, title) = (text_at(entry, "/id"), text_at(entry, "/title"));
+        (!id.is_empty() && !title.is_empty()).then(|| AlbumSummary {
+            id: id.to_owned(),
+            title: title.to_owned(),
+            subtitle: "Playlist".into(),
+            artwork_url: widest(list(at(entry, "/thumbnails"))),
+        })
+    };
+    list(at(json, "/entries")).iter().filter_map(playlist).collect()
+}
+
 fn flat_entry(entry: &Value) -> Option<Track> {
     let title = text_at(entry, "/title");
     let gone = ["[deleted video]", "[private video]"].contains(&title.to_lowercase().as_str());
@@ -623,6 +647,7 @@ mod tests {
             page::carousel("Singles & EPs", vec![page::card("MPRE2", "Mock Single", "2025")]);
         answer["contents"].as_array_mut().unwrap().push(singles);
         let artist = artist(&answer, "UC1");
+        assert_eq!(artist.playlists, []);
         assert_eq!(artist.summary.name, "Mock Artist");
         let top = &artist.top_songs[0];
         assert_eq!(top.artists, [Named { id: "UC1".into(), name: "Mock Artist".into() }]);
@@ -630,6 +655,21 @@ mod tests {
         let albums: Vec<_> =
             artist.albums.iter().map(|a| (a.title.as_str(), a.subtitle.as_str())).collect();
         assert_eq!(albums, [("Mock Album", "Album • 2026"), ("Mock Single", "2025")]);
+    }
+
+    #[test]
+    fn a_page_has_the_playlists_of_its_channel_or_artist() {
+        for heading in ["Playlists", "Playlists by Mock Artist"] {
+            let lists = vec![page::card("VLPLmock", "Mock Mix", "Playlist • Mock Artist")];
+            let mut answer = page::artist("Mock Artist", vec![], vec![]);
+            answer["contents"].as_array_mut().unwrap().push(page::carousel(heading, lists));
+            let found = artist(&answer, "UC1").playlists;
+            assert_eq!(
+                found.iter().map(|p| (p.id.as_str(), p.title.as_str())).collect::<Vec<_>>(),
+                [("PLmock", "Mock Mix")],
+                "{heading}"
+            );
+        }
     }
 
     #[test]

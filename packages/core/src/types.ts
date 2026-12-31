@@ -129,7 +129,12 @@ export type AlbumSummary = {
   artworkUrl: string;
 };
 
-export type Artist = ArtistSummary & { topSongs: Track[]; albums: AlbumSummary[] };
+export type Artist = ArtistSummary & {
+  topSongs: Track[];
+  albums: AlbumSummary[];
+  /** Their YouTube playlists, by playlist id. YouTube Music shows the first ten at most. */
+  playlists: AlbumSummary[];
+};
 
 export type Album = AlbumSummary & { artist: string; tracks: Track[] };
 

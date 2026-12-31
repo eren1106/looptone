@@ -156,6 +156,13 @@ export function App() {
     return () => window.removeEventListener("keydown", onKey);
   }, [openSearch]);
 
+  /** Show a YouTube playlist as if its link was pasted into Search, ready to import. */
+  const openYoutubePlaylist = (listId: string) => {
+    const link = `https://www.youtube.com/playlist?list=${listId}`;
+    setQuery(link);
+    go({ name: "search" }, depthOf(window.history.state) + 1, link);
+  };
+
   const play = (tracks: readonly Track[], start: number) => player.play(tracks, start);
 
   const screen = () => {
@@ -192,6 +199,7 @@ export function App() {
             nowPlaying={nowPlaying}
             onPlay={play}
             onNavigate={navigate}
+            onOpenPlaylist={openYoutubePlaylist}
           />
         );
       case "album":

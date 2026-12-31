@@ -24,6 +24,7 @@ const mockArtist: Artist = {
   artworkUrl: "",
   topSongs: ["hit one", "hit two", "hit three"].map(track),
   albums: [],
+  playlists: [],
 };
 
 /** A search whose top result is Mock Artist. Its songs list is not what the artist card plays. */

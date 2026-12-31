@@ -39,7 +39,7 @@ export const PLATFORMS: Platform[] = [
   {
     id: "android",
     name: "Android",
-    note: "For arm64 phones. Your phone asks once before it installs an app from your browser. Karaoke isn't available on Android yet.",
+    note: "For arm64 phones. Your phone asks once before it installs an app from your browser.",
     ready: true,
     href: RELEASES,
     action: "Download .apk",

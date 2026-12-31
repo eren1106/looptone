@@ -75,6 +75,7 @@ function PlaylistView({ playlist, fresh, player, nowPlaying }: ViewProps) {
   const [query, setQuery] = useState("");
   const [renaming, setRenaming] = useState(false);
   const [confirming, setConfirming] = useState(false);
+  const [syncing, setSyncing] = useState(false);
   const titleButton = useRef<HTMLButtonElement>(null);
   const moreButton = useRef<HTMLButtonElement>(null);
   const { id, name } = playlist;
@@ -166,6 +167,20 @@ function PlaylistView({ playlist, fresh, player, nowPlaying }: ViewProps) {
         <ListPlayButton player={player} tracks={tracks} name={name} loop />
         <ShufflePlayButton player={player} tracks={tracks} name={name} />
         <ListDownloadButton tracks={tracks} name={name} />
+        {playlist.importedFrom && (
+          <button
+            type="button"
+            className="ghost-btn"
+            disabled={syncing}
+            onClick={async () => {
+              setSyncing(true);
+              await library.syncPlaylist(id);
+              setSyncing(false);
+            }}
+          >
+            {syncing ? "Syncing…" : "Sync YouTube playlist"}
+          </button>
+        )}
         <Menu
           label={`More options for ${name}`}
           className="icon-btn"

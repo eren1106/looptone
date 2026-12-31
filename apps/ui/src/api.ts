@@ -118,6 +118,9 @@ export function getImportPreview(listId: string): Promise<ImportPreview> {
 export const postImport = (request: ImportRequest) =>
   send<Playlist>("POST", "/api/import", request);
 
+export const postPlaylistSync = (id: string, request: ImportRequest) =>
+  send<Playlist>("POST", `/api/playlists/${encodeURIComponent(id)}/sync`, request);
+
 /** The song of a pasted song link. */
 export const getSong = (id: string) => linkGet<Track>(`/api/song/${id}`);
 

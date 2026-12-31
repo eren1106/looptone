@@ -15,6 +15,7 @@ const preview = (swaps: number, skipped: number, duplicates: number): ImportPrev
   youtubePlaylistId: "PLmock",
   name: "Mock",
   tracks: [],
+  sourceTracks: [],
   durationMs: 0,
   swaps: Array.from({ length: swaps }, (_, i) => ({ from: song(i), to: song(i + 100) })),
   skipped,

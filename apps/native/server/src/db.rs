@@ -46,7 +46,7 @@ pub fn now_ms() -> i64 {
 
 /// One entry per schema version: entry N moves a database from version N to N + 1.
 /// Append new entries; never edit one that has shipped.
-const MIGRATIONS: [&str; 9] = [
+const MIGRATIONS: [&str; 10] = [
     "
   CREATE TABLE artists (
     id TEXT PRIMARY KEY,
@@ -218,6 +218,17 @@ const MIGRATIONS: [&str; 9] = [
     place INTEGER NOT NULL,
     PRIMARY KEY (list, track_id)
   ) WITHOUT ROWID;
+  ",
+    // Keep original YouTube entry IDs separate from playable tracks (which may be substituted).
+    "
+  CREATE TABLE playlist_import_tracks (
+    playlist_id TEXT NOT NULL REFERENCES playlists (id) ON DELETE CASCADE,
+    source_video_id TEXT NOT NULL,
+    track_id TEXT NOT NULL REFERENCES tracks (track_id),
+    source_position INTEGER NOT NULL,
+    PRIMARY KEY (playlist_id, source_video_id, source_position)
+  ) WITHOUT ROWID;
+  CREATE INDEX playlist_import_track ON playlist_import_tracks (playlist_id, track_id);
   ",
 ];
 

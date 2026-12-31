@@ -358,6 +358,15 @@ pub struct ImportSwap {
     pub to: Track,
 }
 
+/// One original YouTube entry and the playable Looptone track it resolves to.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ImportSourceTrack {
+    pub source_video_id: String,
+    pub track: Track,
+    pub position: usize,
+}
+
 /// What importing a YouTube playlist would save.
 #[derive(Clone, Debug, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -366,6 +375,8 @@ pub struct ImportPreview {
     pub name: String,
     /// The songs to save in playlist order, after the swaps, each song once.
     pub tracks: Vec<Track>,
+    /// Every available source entry, including entries collapsed as duplicate songs.
+    pub source_tracks: Vec<ImportSourceTrack>,
     pub duration_ms: i64,
     pub swaps: Vec<ImportSwap>,
     /// Deleted or blocked videos, left out.

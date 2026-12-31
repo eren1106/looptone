@@ -228,6 +228,8 @@ export type ImportPreview = {
   name: string;
   /** The songs to save in playlist order, after the swaps, each song once. */
   tracks: Track[];
+  /** Original YouTube entries mapped to their playable Looptone tracks. */
+  sourceTracks: ImportSourceTrack[];
   /** The sum of the known song lengths. */
   durationMs: number;
   swaps: ImportSwap[];
@@ -237,8 +239,16 @@ export type ImportPreview = {
   duplicates: number;
 };
 
+/** Original source video and its resolved playable track. */
+export type ImportSourceTrack = { sourceVideoId: string; track: Track; position: number };
+
 /** POST /api/import: save the songs of a preview as a new playlist. */
-export type ImportRequest = { youtubePlaylistId: string; name: string; tracks: Track[] };
+export type ImportRequest = {
+  youtubePlaylistId: string;
+  name: string;
+  tracks: Track[];
+  sourceTracks: ImportSourceTrack[];
+};
 
 // Downloads: YouTube songs saved on this computer, so they play with no connection.
 

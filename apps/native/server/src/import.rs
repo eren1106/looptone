@@ -5,12 +5,28 @@ use futures_util::stream::{self, StreamExt};
 
 use crate::catalog::Catalog;
 use crate::error::{Error, Result};
-use crate::ladder::{merge_duplicates, pick_official_audio, swap_query};
+use crate::ladder::{merge_duplicates, normalize, pick_official_audio, swap_query};
 use crate::link::LinkProblem;
-use crate::types::{ImportPreview, ImportSwap, Track, TrackKind};
+use crate::types::{ImportPreview, ImportSourceTrack, ImportSwap, Track, TrackKind};
 
 /// Searches for official audio at once. 8 keeps a 100-video playlist well under 30 s.
 const SWAP_SEARCHES: usize = 8;
+
+fn same_song(a: &Track, b: &Track) -> bool {
+    if a.id == b.id {
+        return true;
+    }
+    let title = normalize(&a.title);
+    if title.is_empty() || title != normalize(&b.title) {
+        return false;
+    }
+    let artists = |track: &Track| {
+        normalize(
+            &track.artists.iter().map(|artist| artist.name.as_str()).collect::<Vec<_>>().join(" "),
+        )
+    };
+    artists(a) == artists(b)
+}
 
 /// The official audio to play instead of `entry`, or None to keep it. A failed search keeps it.
 async fn official_audio(catalog: &Catalog, entry: &Track) -> Option<Track> {
@@ -38,15 +54,36 @@ pub async fn preview(catalog: &Catalog, list_id: &str) -> Result<ImportPreview> 
         return Err(Error::Link(LinkProblem::Empty));
     }
     let entries = source.tracks.len();
-    let swapped = stream::iter(source.tracks).map(|entry| async {
-        let to = official_audio(catalog, &entry).await;
-        (entry, to)
-    });
+    let swapped =
+        stream::iter(source.tracks.into_iter().enumerate()).map(|(position, entry)| async move {
+            let to = official_audio(catalog, &entry).await;
+            (position, entry, to)
+        });
     let swapped: Vec<_> = swapped.buffered(SWAP_SEARCHES).collect().await;
-    let kept = merge_duplicates(swapped, |(entry, to)| to.as_ref().unwrap_or(entry));
+    let kept = merge_duplicates(swapped.clone(), |(_, entry, to)| to.as_ref().unwrap_or(entry));
     let duplicates = entries - kept.len();
+    // Point duplicate source entries at the canonical kept track, not their discarded upload ID.
+    // This is important when a user later adds that discarded upload manually.
+    let source_tracks: Vec<_> = swapped
+        .iter()
+        .map(|(position, entry, to)| {
+            let resolved = to.as_ref().unwrap_or(entry);
+            let canonical = kept
+                .iter()
+                .find(|(_, kept_entry, kept_to)| {
+                    same_song(resolved, kept_to.as_ref().unwrap_or(kept_entry))
+                })
+                .map(|(_, kept_entry, kept_to)| kept_to.as_ref().unwrap_or(kept_entry))
+                .unwrap_or(resolved);
+            ImportSourceTrack {
+                source_video_id: entry.id.to_string(),
+                track: canonical.clone(),
+                position: *position,
+            }
+        })
+        .collect();
     let (mut tracks, mut swaps) = (Vec::new(), Vec::new());
-    for (entry, to) in kept {
+    for (_, entry, to) in kept {
         tracks.push(to.clone().unwrap_or_else(|| entry.clone()));
         swaps.extend(to.map(|to| ImportSwap { from: entry, to }));
     }
@@ -55,6 +92,7 @@ pub async fn preview(catalog: &Catalog, list_id: &str) -> Result<ImportPreview> 
         name: source.name,
         duration_ms: tracks.iter().map(|track| track.duration_ms).sum(),
         tracks,
+        source_tracks,
         swaps,
         skipped: source.unavailable,
         duplicates,
@@ -91,10 +129,14 @@ mod tests {
         // The search for song 3 fails: the video stays.
         let found = preview(&catalog, LIST).await.unwrap();
         assert_eq!(found.tracks, [song(1, "A"), audio.clone(), video(3)]);
-        assert_eq!(found.swaps, [ImportSwap { from: video(2), to: audio }]);
+        assert_eq!(found.swaps, [ImportSwap { from: video(2), to: audio.clone() }]);
         // One blocked video, and one that only the count on the page knows of.
         assert_eq!((found.skipped, found.duplicates, found.duration_ms), (2, 1, 600_000));
         assert_eq!((found.name.as_str(), found.youtube_playlist_id.as_str()), ("Mock List", LIST));
+        assert_eq!(found.source_tracks.len(), 4);
+        assert_eq!(found.source_tracks[1].source_video_id, video(2).id.to_string());
+        assert_eq!(found.source_tracks[1].track, audio);
+        assert_eq!(found.source_tracks[2].track, audio);
     }
 
     #[tokio::test]

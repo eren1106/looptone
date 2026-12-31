@@ -23,6 +23,7 @@ import {
   deleteLike,
   deletePlaylist as deletePlaylistRequest,
   deleteTrack,
+  getImportPreview,
   getLikes,
   getPlaylist,
   getPlaylists,
@@ -31,6 +32,7 @@ import {
   patchTrack,
   postImport,
   postPlaylist,
+  postPlaylistSync,
   postTracks,
   putLike,
 } from "../api";
@@ -72,6 +74,7 @@ export type Library = {
   createPlaylist: (tracks?: readonly Track[]) => Promise<Playlist | null>;
   /** Save a YouTube playlist as a new playlist. Null when it could not be saved. */
   importPlaylist: (request: ImportRequest) => Promise<Playlist | null>;
+  syncPlaylist: (id: PlaylistId) => Promise<Playlist | null>;
   renamePlaylist: (id: PlaylistId, name: string) => void;
   deletePlaylist: (id: PlaylistId) => void;
   addToPlaylist: (id: PlaylistId, tracks: readonly Track[], options?: AddOptions) => void;
@@ -268,6 +271,38 @@ function useLibraryStore(notify: Notify): Library {
     [writes, notify],
   );
 
+  const syncPlaylist = useCallback(
+    async (id: PlaylistId): Promise<Playlist | null> => {
+      const summary = findPlaylist(latest.current, id);
+      const sourceId = summary?.importedFrom?.youtubePlaylistId;
+      if (!summary || !sourceId) return null;
+      try {
+        const preview = await getImportPreview(sourceId);
+        const r = await writes.run(`playlist:${id}`, () =>
+          postPlaylistSync(id, {
+            youtubePlaylistId: sourceId,
+            name: summary.name,
+            tracks: preview.tracks,
+            sourceTracks: preview.sourceTracks,
+          }),
+        );
+        if (r.ok) {
+          dispatch({ type: "playlist", playlist: r.value });
+          notify(`Synced "${summary.name}"`);
+          return r.value;
+        }
+        notify(`Couldn't sync "${summary.name}". ${OFFLINE}`, "error");
+      } catch {
+        notify(
+          `Couldn't read the YouTube playlist for "${summary.name}". Check your connection and try again.`,
+          "error",
+        );
+      }
+      return null;
+    },
+    [writes, notify],
+  );
+
   const renamePlaylist = useCallback(
     (id: PlaylistId, name: string) => {
       const p = findPlaylist(latest.current, id);
@@ -387,6 +422,7 @@ function useLibraryStore(notify: Notify): Library {
       loadPlaylist,
       createPlaylist,
       importPlaylist,
+      syncPlaylist,
       renamePlaylist,
       deletePlaylist,
       addToPlaylist,
@@ -403,6 +439,7 @@ function useLibraryStore(notify: Notify): Library {
       loadPlaylist,
       createPlaylist,
       importPlaylist,
+      syncPlaylist,
       renamePlaylist,
       deletePlaylist,
       addToPlaylist,

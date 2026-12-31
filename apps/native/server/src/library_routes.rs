@@ -20,8 +20,8 @@ use crate::link::parse_list_id;
 use crate::local::{parse_folders, picture_type, LocalLibrary};
 use crate::song_order::{move_song, SongList};
 use crate::types::{
-    is_id_byte, parse_count, parse_play_report, parse_track, Download, HistoryPage, LastPlay,
-    Playlist, PlaylistSummary, SavedTrack, Track,
+    is_id_byte, parse_count, parse_play_report, parse_track, Download, HistoryPage,
+    ImportSourceTrack, LastPlay, Playlist, PlaylistSummary, SavedTrack, Track,
 };
 
 const MAX_NAME: usize = 200;
@@ -39,6 +39,7 @@ pub fn routes() -> Router<Shared> {
         .route("/playlists", get(playlists).post(create_playlist))
         .route("/playlists/{id}", get(playlist).patch(rename_playlist).delete(delete_playlist))
         .route("/playlists/{id}/tracks", post(add_tracks))
+        .route("/playlists/{id}/sync", post(sync_playlist))
         .route("/playlists/{id}/tracks/{position}", delete(remove_track).patch(move_track))
         .route("/import", post(import))
         .route("/plays/last", get(last_play))
@@ -169,11 +170,58 @@ async fn import(State(app): AppState, body: Bytes) -> Result<(StatusCode, Json<P
     let list = list.ok_or_else(|| Error::bad("playlist id"))?;
     let name = parse_name(&body["name"]).ok_or_else(|| Error::bad("name"))?;
     let tracks = parse_tracks(&body["tracks"], MAX_IMPORT)?;
-    if tracks.is_empty() {
+    let sources = parse_import_sources(&body["sourceTracks"], MAX_IMPORT)?;
+    if tracks.is_empty() || sources.is_empty() {
         return Err(Error::bad("songs"));
     }
-    let made = app.db.write(|c| library::import_playlist(c, name, &tracks, list, now_ms()))?;
+    let made =
+        app.db.write(|c| library::import_playlist(c, name, &tracks, &sources, list, now_ms()))?;
     Ok((StatusCode::CREATED, Json(made)))
+}
+
+fn parse_import_sources(value: &Value, max: usize) -> Result<Vec<ImportSourceTrack>> {
+    let list = value.as_array().filter(|list| list.len() <= max);
+    let sources = list.and_then(|list| {
+        list.iter()
+            .map(|v| {
+                Some(ImportSourceTrack {
+                    source_video_id: {
+                        let id = v.get("sourceVideoId")?.as_str()?;
+                        if id.len() != 11 || !id.bytes().all(is_id_byte) {
+                            return None;
+                        }
+                        id.to_owned()
+                    },
+                    track: parse_track(v.get("track")?)?,
+                    position: parse_count(v.get("position")?)? as usize,
+                })
+            })
+            .collect()
+    });
+    sources.ok_or_else(|| Error::bad("source tracks"))
+}
+
+async fn sync_playlist(
+    State(app): AppState,
+    Path(id): Path<String>,
+    body: Bytes,
+) -> Answer<Playlist> {
+    let (id, body) = (playlist_id(&id)?, json_in(&body));
+    let youtube_id = body["youtubePlaylistId"]
+        .as_str()
+        .and_then(parse_list_id)
+        .ok_or_else(|| Error::bad("playlist id"))?;
+    let name = parse_name(&body["name"]).ok_or_else(|| Error::bad("name"))?;
+    let tracks = parse_tracks(&body["tracks"], MAX_IMPORT)?;
+    let sources = parse_import_sources(&body["sourceTracks"], MAX_IMPORT)?;
+    if sources.is_empty() || tracks.is_empty() {
+        return Err(Error::bad("empty sync"));
+    }
+    app.db
+        .write(|c| {
+            library::sync_imported_playlist(c, id, youtube_id, name, &tracks, &sources, now_ms())
+        })
+        .map(Json)
 }
 
 async fn playlist(State(app): AppState, Path(id): Path<String>) -> Answer<Playlist> {
@@ -475,7 +523,25 @@ mod tests {
     #[tokio::test]
     async fn an_import_becomes_a_playlist_that_says_where_it_came_from() {
         let s = app().await;
-        let import = |list: &str, tracks: &[Track]| json!({ "youtubePlaylistId": list, "name": "Mock List", "tracks": tracks });
+        let import = |list: &str, tracks: &[Track]| {
+            let source_tracks: Vec<_> = tracks
+                .iter()
+                .enumerate()
+                .map(|(position, track)| {
+                    json!({
+                        "sourceVideoId": track.id.as_str(),
+                        "track": track,
+                        "position": position,
+                    })
+                })
+                .collect();
+            json!({
+                "youtubePlaylistId": list,
+                "name": "Mock List",
+                "tracks": tracks,
+                "sourceTracks": source_tracks,
+            })
+        };
         // More than axum reads without being told to: 5,000 songs are about 2 MB.
         let songs: Vec<_> =
             (0..5000).map(|n| song(n, &format!("Mock Artist {}", "x".repeat(150)))).collect();

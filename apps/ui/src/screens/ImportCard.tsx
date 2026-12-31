@@ -69,6 +69,7 @@ function ImportReady({
       youtubePlaylistId: preview.youtubePlaylistId,
       name: name.trim() || preview.name || FALLBACK_NAME,
       tracks,
+      sourceTracks: preview.sourceTracks,
     });
     if (!playlist) {
       setSaving({ status: "idle" });

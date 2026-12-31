@@ -11,8 +11,8 @@ use crate::db::now_ms;
 use crate::error::{Error, Result};
 use crate::song_order::{self, SongList};
 use crate::types::{
-    HistoryEntry, HistoryPage, ImportedFrom, LastPlay, Named, PlayReport, Playlist,
-    PlaylistSummary, SavedTrack, Track, TrackId,
+    HistoryEntry, HistoryPage, ImportSourceTrack, ImportedFrom, LastPlay, Named, PlayReport,
+    Playlist, PlaylistSummary, SavedTrack, Track, TrackId,
 };
 
 const COVERS: usize = 4;
@@ -388,12 +388,99 @@ pub fn import_playlist(
     c: &Connection,
     name: &str,
     songs: &[Track],
+    source_tracks: &[ImportSourceTrack],
     youtube_playlist_id: &str,
     now: i64,
 ) -> Result<Playlist> {
     let playlist = create_playlist(c, Some(name), songs, Some(youtube_playlist_id), now)?;
     songs.iter().try_for_each(|song| mark(c, &song.id, "import", now).map(drop))?;
+    for source in source_tracks {
+        save_track(c, &source.track)?;
+    }
+    save_import_sources(c, &playlist.summary.id, source_tracks)?;
     Ok(playlist)
+}
+
+fn save_import_sources(c: &Connection, id: &str, sources: &[ImportSourceTrack]) -> Result<()> {
+    let mut insert = c.prepare_cached(
+        "INSERT INTO playlist_import_tracks (playlist_id, source_video_id, track_id, source_position)
+         VALUES (?1, ?2, ?3, ?4)",
+    )?;
+    for source in sources {
+        insert.execute(params![
+            id,
+            source.source_video_id,
+            source.track.id,
+            source.position as i64,
+        ])?;
+    }
+    Ok(())
+}
+
+/// Replace the imported portion of a playlist, retaining manually added songs after it.
+pub fn sync_imported_playlist(
+    c: &Connection,
+    id: &str,
+    expected_youtube_id: &str,
+    name: &str,
+    songs: &[Track],
+    source_tracks: &[ImportSourceTrack],
+    now: i64,
+) -> Result<Playlist> {
+    let (youtube_id, imported_at): (Option<String>, Option<i64>) = c
+        .query_row("SELECT imported_from, imported_at FROM playlists WHERE id = ?1", [id], |r| {
+            Ok((r.get(0)?, r.get(1)?))
+        })
+        .optional()?
+        .ok_or_else(no_playlist)?;
+    let youtube_id = youtube_id.ok_or_else(no_playlist)?;
+    if youtube_id.as_str() != expected_youtube_id {
+        return Err(Error::bad("source playlist"));
+    }
+    save_tracks(c, songs)?;
+    for source in source_tracks {
+        save_track(c, &source.track)?;
+    }
+    let mut old_imported: HashSet<String> = all(
+        c,
+        "SELECT DISTINCT track_id FROM playlist_import_tracks WHERE playlist_id = ?1",
+        [id],
+        |r| r.get(0),
+    )?
+    .into_iter()
+    .collect();
+    let before = entries(c, id)?;
+    // Older imports predate per-source tracking. Their original entries share imported_at; later
+    // manual additions have a newer added_at, so recover that boundary on the first sync.
+    if old_imported.is_empty() {
+        if let Some(imported_at) = imported_at {
+            old_imported.extend(
+                before
+                    .iter()
+                    .filter(|(_, added_at)| *added_at <= imported_at)
+                    .map(|(track_id, _)| track_id.to_string()),
+            );
+        }
+    }
+    let manual: Vec<Entry> = before
+        .into_iter()
+        .filter(|(track_id, _)| !old_imported.contains(track_id.as_str()))
+        .collect();
+    c.prepare_cached("DELETE FROM playlist_import_tracks WHERE playlist_id = ?1")?.execute([id])?;
+    save_import_sources(c, id, source_tracks)?;
+    // `songs` is already in the importer's deduplicated order (including title/artist matches).
+    let mut imported = Vec::new();
+    for song in songs {
+        imported.push((song.id.clone(), now));
+        mark(c, &song.id, "import", now)?;
+    }
+    let imported_ids: HashSet<_> = imported.iter().map(|(id, _)| id.clone()).collect();
+    let mut after = imported;
+    after.extend(manual.into_iter().filter(|(id, _)| !imported_ids.contains(id)));
+    c.prepare_cached("UPDATE playlists SET name = ?2, updated_at = ?3 WHERE id = ?1")?
+        .execute(params![id, name, now])?;
+    write_entries(c, id, &entries(c, id)?, &after, now)?;
+    playlist(c, id)
 }
 
 pub fn rename_playlist(c: &Connection, id: &str, name: &str, now: i64) -> Result<Playlist> {
@@ -625,12 +712,103 @@ mod tests {
     fn an_import_remembers_its_source_and_likes_nothing() {
         let db = Db::in_memory();
         db.write(|c| {
-            let saved = import_playlist(c, "Mock List", &[song(1, "A")], "PLmock", 7)?;
+            let first = song(1, "A");
+            let source = ImportSourceTrack {
+                source_video_id: first.id.to_string(),
+                track: first.clone(),
+                position: 0,
+            };
+            let saved = import_playlist(c, "Mock List", &[first], &[source], "PLmock", 7)?;
             let from = ImportedFrom { youtube_playlist_id: "PLmock".into(), imported_at: 7 };
             assert_eq!(saved.summary.imported_from, Some(from));
             assert!(likes(c)?.is_empty());
             let marks: String = c.query_row("SELECT kind FROM feedback", [], |r| r.get(0))?;
             assert_eq!(marks, "import");
+            Ok(())
+        })
+        .unwrap();
+    }
+
+    #[test]
+    fn syncing_reorders_imported_songs_and_keeps_manual_songs() {
+        let db = Db::in_memory();
+        db.write(|c| {
+            let first = song(1, "A");
+            let second = song(2, "A");
+            let source = vec![
+                ImportSourceTrack {
+                    source_video_id: first.id.to_string(),
+                    track: first.clone(),
+                    position: 0,
+                },
+                ImportSourceTrack {
+                    source_video_id: second.id.to_string(),
+                    track: second.clone(),
+                    position: 1,
+                },
+            ];
+            let made = import_playlist(
+                c,
+                "Source",
+                &[first.clone(), second.clone()],
+                &source,
+                "PLmock",
+                7,
+            )?;
+            let playlist_id = made.summary.id;
+            add_tracks(c, &playlist_id, &[song(3, "A")], None, Some(8), 8)?;
+            let next = vec![song(2, "A"), song(4, "A")];
+            let next_sources = vec![
+                ImportSourceTrack {
+                    source_video_id: second.id.to_string(),
+                    track: next[0].clone(),
+                    position: 0,
+                },
+                ImportSourceTrack {
+                    source_video_id: next[1].id.to_string(),
+                    track: next[1].clone(),
+                    position: 1,
+                },
+            ];
+            let synced = sync_imported_playlist(
+                c,
+                &playlist_id,
+                "PLmock",
+                "Source",
+                &next,
+                &next_sources,
+                9,
+            )?;
+            assert_eq!(ids(&synced), vec![id(2), id(4), id(3)]);
+            Ok(())
+        })
+        .unwrap();
+    }
+
+    #[test]
+    fn syncing_with_no_available_youtube_videos_removes_imported_songs_but_keeps_manual_songs() {
+        let db = Db::in_memory();
+        db.write(|c| {
+            let first = song(1, "A");
+            let second = song(2, "A");
+            let source = vec![
+                ImportSourceTrack {
+                    source_video_id: first.id.to_string(),
+                    track: first.clone(),
+                    position: 0,
+                },
+                ImportSourceTrack {
+                    source_video_id: second.id.to_string(),
+                    track: second.clone(),
+                    position: 1,
+                },
+            ];
+            let made = import_playlist(c, "Source", &[first, second], &source, "PLmock", 7)?;
+            let playlist_id = made.summary.id;
+            add_tracks(c, &playlist_id, &[song(3, "Manual")], None, Some(8), 8)?;
+
+            let synced = sync_imported_playlist(c, &playlist_id, "PLmock", "Source", &[], &[], 9)?;
+            assert_eq!(ids(&synced), vec![id(3)]);
             Ok(())
         })
         .unwrap();

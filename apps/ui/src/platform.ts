@@ -11,12 +11,13 @@ declare global {
   }
 }
 
-const inApp = "__TAURI_INTERNALS__" in window;
+// Not "in window": the tests have none.
+const inApp = "__TAURI_INTERNALS__" in globalThis;
 
 const agent = navigator.userAgent;
 
 /** Used with a finger, so the keyboard is on the screen too: a phone or a tablet. */
-export const touchScreen = window.matchMedia?.("(pointer: coarse)").matches ?? false;
+export const touchScreen = globalThis.matchMedia?.("(pointer: coarse)").matches ?? false;
 
 /**
  * Inside the iPhone app. Apple's own player plays the songs there, since iOS stops a page's sound when
@@ -40,6 +41,11 @@ export const inPhoneApp = inIosApp || (inApp && onAndroid);
  * play, so there a song is made again each time.
  */
 export const savesKaraoke = !inIosApp;
+
+/** What to do when the server doesn't answer. In a phone's app it is a part of the app. */
+export const CHECK_SERVER = inPhoneApp
+  ? "Close Looptone and open it again."
+  : "Check that the Looptone server is running.";
 
 /** Inside the desktop app, where the mini player is a window of its own that the app opens. */
 export const inDesktopApp = inApp && !inPhoneApp;

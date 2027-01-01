@@ -23,6 +23,7 @@ import {
   type Track,
   type TrackId,
 } from "@looptone/core";
+import { inPhoneApp } from "../platform";
 import type { SavedQueue } from "../storage";
 
 /** What the audio element must do next. `seq` changes on every cue, so the same cue twice still runs. */
@@ -197,7 +198,7 @@ export function queueView(s: PlayerState): {
 function streamFailed(s: PlayerState, track: Track): PlayerState {
   const failures = s.failures + 1;
   if (failures >= MAX_FAILURES) {
-    const text = `${failures} songs in a row didn't load. Check your internet connection and that the Looptone server is running. Downloaded songs play offline.`;
+    const text = `${failures} songs in a row didn't load. Check your internet connection${inPhoneApp ? "" : " and that the Looptone server is running"}. Downloaded songs play offline.`;
     return { ...s, failures, error: notice(s, text), cue: { seq: s.cue.seq + 1, kind: "stop" } };
   }
   const skip = next(s.queue);

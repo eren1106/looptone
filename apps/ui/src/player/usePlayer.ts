@@ -19,7 +19,7 @@ import {
   putPlay,
   youtubeUnreachable,
 } from "../api";
-import { inIosApp } from "../platform";
+import { CHECK_SERVER, inIosApp } from "../platform";
 import { loadQueue, loadResume, loadVolume, saveQueue, saveResume, saveVolume } from "../storage";
 import { listenToAndroid, showOnAndroid } from "./androidMedia";
 import { IosOutput } from "./iosOutput";
@@ -54,8 +54,6 @@ export type Notify = (text: string, tone?: "info" | "error", action?: ToastActio
 export type RadioSource =
   | { from: "song"; track: Track }
   | { from: RadioFrom; id: string; name: string };
-
-const SERVER_DOWN = "Check that the Looptone server is running.";
 
 export type Player = {
   state: PlayerState;
@@ -276,11 +274,11 @@ export function usePlayer(notify: Notify): Player {
 
   const dislike = (song: Track, onUndo?: () => void) => {
     const undo = () =>
-      deleteDislike(song.id).then(onUndo, () => notify(`Couldn't undo. ${SERVER_DOWN}`, "error"));
+      deleteDislike(song.id).then(onUndo, () => notify(`Couldn't undo. ${CHECK_SERVER}`, "error"));
     putDislike(song).then(
       () =>
         notify(`"${song.title}" won't be suggested again`, "info", { label: "Undo", run: undo }),
-      () => notify(`Couldn't save that. ${SERVER_DOWN}`, "error"),
+      () => notify(`Couldn't save that. ${CHECK_SERVER}`, "error"),
     );
   };
 
@@ -326,7 +324,7 @@ export function usePlayer(notify: Notify): Player {
           notify(
             youtubeUnreachable(e)
               ? "A radio needs YouTube. Check your internet connection."
-              : `Couldn't start the radio. ${SERVER_DOWN}`,
+              : `Couldn't start the radio. ${CHECK_SERVER}`,
             "error",
           ),
       );

@@ -4,6 +4,7 @@ import { useId, useState } from "react";
 import { putTaste } from "../api";
 import { Cover } from "../components/Cover";
 import { CheckIcon, CloseIcon, Logo, SearchIcon } from "../components/Icons";
+import { CHECK_SERVER } from "../platform";
 import type { Notify } from "../player/usePlayer";
 import { queries } from "../queries";
 import { useSearchResults } from "../useSearchResults";
@@ -72,7 +73,7 @@ function TastePicker({ initial, saveLabel, leaveLabel, onLeave, onSaved, notify 
       await putTaste(picks);
     } catch {
       setSaving(false);
-      notify("Couldn't save your picks. Check that the Looptone server is running.", "error");
+      notify(`Couldn't save your picks. ${CHECK_SERVER}`, "error");
       return;
     }
     client.setQueryData(queries.taste().queryKey, picks);

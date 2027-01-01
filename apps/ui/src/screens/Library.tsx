@@ -24,7 +24,7 @@ import {
   shelfName,
 } from "../library/arrange";
 import { useLibrary } from "../library/useLibrary";
-import { inPhoneApp } from "../platform";
+import { CHECK_SERVER, inPhoneApp } from "../platform";
 import { usePaused } from "../player/nowPlaying";
 import type { Notify, Player } from "../player/usePlayer";
 import { useNavigation } from "../route";
@@ -78,10 +78,7 @@ export function LibraryScreen({ player, notify }: Props) {
       try {
         tracks = (await getPlaylist(shelf.playlist.id))?.tracks.map((t) => t.track) ?? [];
       } catch {
-        notify(
-          `Couldn't play ${shelf.playlist.name}. Check that the Looptone server is running.`,
-          "error",
-        );
+        notify(`Couldn't play ${shelf.playlist.name}. ${CHECK_SERVER}`, "error");
         return;
       }
     }

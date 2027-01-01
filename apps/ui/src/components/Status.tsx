@@ -1,4 +1,5 @@
 import { youtubeUnreachable } from "../api";
+import { CHECK_SERVER } from "../platform";
 
 /** What to say when YouTube is out of reach: the library still works, and downloads still play. */
 export const NO_YOUTUBE =
@@ -8,7 +9,7 @@ export const NO_YOUTUBE =
 export const searchFailure = (error: unknown): string =>
   youtubeUnreachable(error)
     ? `Search needs YouTube. ${NO_YOUTUBE}`
-    : "Search isn't working. Check that the Looptone server is running.";
+    : `Search isn't working. ${CHECK_SERVER}`;
 
 export function Loading() {
   return (
@@ -30,11 +31,7 @@ export function LoadError({ what, error, onRetry }: LoadErrorProps) {
   return (
     <div className="status" role="alert">
       <p className="status-title">Couldn't load {what}.</p>
-      <p className="muted">
-        {youtubeUnreachable(error)
-          ? NO_YOUTUBE
-          : "Check that the Looptone server is running, then try again."}
-      </p>
+      <p className="muted">{youtubeUnreachable(error) ? NO_YOUTUBE : CHECK_SERVER}</p>
       <button type="button" className="ghost-btn" onClick={onRetry}>
         Try again
       </button>

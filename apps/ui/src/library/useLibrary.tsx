@@ -34,6 +34,7 @@ import {
   postTracks,
   putLike,
 } from "../api";
+import { CHECK_SERVER } from "../platform";
 import type { Notify } from "../player/usePlayer";
 import { createLikes } from "./likes";
 import { createMoves } from "./moves";
@@ -47,7 +48,6 @@ import {
 } from "./state";
 import { createWrites } from "./writes";
 
-const OFFLINE = "Check that the Looptone server is running.";
 /** The line that new playlists wait in: they have no id yet. */
 const NEW_PLAYLIST = "playlist:new";
 
@@ -102,7 +102,7 @@ function editFailure(error: unknown): string {
   if (error instanceof HttpError && error.status === 404) return "The playlist was deleted.";
   if (error instanceof HttpError && error.status === 409)
     return "It changed in another window, so it was reloaded.";
-  return OFFLINE;
+  return CHECK_SERVER;
 }
 
 /**
@@ -158,7 +158,7 @@ function useLibraryStore(notify: Notify): Library {
       const put = () => putLike(likedAt === undefined ? { track } : { track, likedAt });
       writeLike(track.id, saved, put).then((ok) => {
         if (ok === false)
-          notify(`Couldn't add "${track.title}" to Liked songs. ${OFFLINE}`, "error");
+          notify(`Couldn't add "${track.title}" to Liked songs. ${CHECK_SERVER}`, "error");
       });
     },
     [writeLike, notify],
@@ -173,7 +173,7 @@ function useLibraryStore(notify: Notify): Library {
       });
       writeLike(track.id, null, () => deleteLike(track.id).then(() => null)).then((ok) => {
         if (ok === false)
-          notify(`Couldn't remove "${track.title}" from Liked songs. ${OFFLINE}`, "error");
+          notify(`Couldn't remove "${track.title}" from Liked songs. ${CHECK_SERVER}`, "error");
       });
     },
     [writeLike, notify, like],
@@ -252,7 +252,7 @@ function useLibraryStore(notify: Notify): Library {
     async (tracks: readonly Track[] = []): Promise<Playlist | null> => {
       const r = await writes.run(NEW_PLAYLIST, () => postPlaylist({ tracks: [...tracks] }));
       if (r.ok) dispatch({ type: "playlist", playlist: r.value });
-      else notify(`Couldn't make a new playlist. ${OFFLINE}`, "error");
+      else notify(`Couldn't make a new playlist. ${CHECK_SERVER}`, "error");
       return r.ok ? r.value : null;
     },
     [writes, notify],
@@ -262,7 +262,7 @@ function useLibraryStore(notify: Notify): Library {
     async (request: ImportRequest): Promise<Playlist | null> => {
       const r = await writes.run(NEW_PLAYLIST, () => postImport(request));
       if (r.ok) dispatch({ type: "playlist", playlist: r.value });
-      else notify(`Couldn't import "${request.name}". ${OFFLINE}`, "error");
+      else notify(`Couldn't import "${request.name}". ${CHECK_SERVER}`, "error");
       return r.ok ? r.value : null;
     },
     [writes, notify],
@@ -294,7 +294,7 @@ function useLibraryStore(notify: Notify): Library {
         .then((r) => {
           if (r.ok) return;
           dispatch({ type: "restore", id, snapshot: before });
-          notify(`Couldn't delete "${name}". ${OFFLINE}`, "error");
+          notify(`Couldn't delete "${name}". ${CHECK_SERVER}`, "error");
         });
     },
     [writes, notify],

@@ -2326,6 +2326,10 @@ p {
   overflow: auto;
 }
 
+.menu-shade {
+  display: none;
+}
+
 .menu-item {
   width: 100%;
   min-height: 44px;

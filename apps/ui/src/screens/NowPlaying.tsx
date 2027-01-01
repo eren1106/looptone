@@ -16,9 +16,10 @@ import { DownloadButton } from "../components/DownloadButton";
 import { CheckIcon, ChevronDownIcon } from "../components/Icons";
 import { KaraokeButton } from "../components/Karaoke";
 import { LikeButton } from "../components/LikeButton";
+import { MenuShade } from "../components/MenuShade";
 import { artistNames, formatDuration } from "../format";
-import { useAudioState } from "../player/useAudioState";
 import { onAndroid } from "../platform";
+import { useAudioState } from "../player/useAudioState";
 import type { Player } from "../player/usePlayer";
 import { queries } from "../queries";
 import { LyricsPanel, LyricsStrip } from "./LyricsPanel";
@@ -39,13 +40,13 @@ export function NowPlaying({ player, onClose }: Props) {
 
   /** On a phone, the lyrics fill the screen in place of the song. Wider screens show both. */
   const [lyricsFull, setLyricsFull] = useState(false);
-
   useLayer(
     "lyrics",
     lyricsFull,
     () => setLyricsFull(false),
     () => setLyricsFull(true),
   );
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape" && !e.defaultPrevented) onClose();
@@ -177,9 +178,9 @@ function uploadNote(t: Track, playing: Track): string {
 function UploadPicker({ track, onPick }: { track: Track; onPick: (upload: Track) => void }) {
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
-
   const close = () => setOpen(false);
   useLayer("menu", open && onAndroid, close);
+
   useEffect(() => {
     if (!open) return;
     const onDown = (e: PointerEvent) => {
@@ -212,13 +213,16 @@ function UploadPicker({ track, onPick }: { track: Track; onPick: (upload: Track)
         <ChevronDownIcon size={16} />
       </button>
       {open && (
-        <UploadList
-          track={track}
-          onPick={(upload) => {
-            setOpen(false);
-            if (upload !== track) onPick(upload);
-          }}
-        />
+        <>
+          <MenuShade onPress={close} />
+          <UploadList
+            track={track}
+            onPick={(upload) => {
+              close();
+              if (upload !== track) onPick(upload);
+            }}
+          />
+        </>
       )}
     </div>
   );

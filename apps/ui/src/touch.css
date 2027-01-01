@@ -60,6 +60,13 @@
     background: var(--line);
   }
 
+  .menu-shade {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 19;
+  }
+
   .np-chip:active:not([aria-pressed="true"]) {
     background: rgb(255 255 255 / 14%);
   }

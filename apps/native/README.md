@@ -120,11 +120,14 @@ With a free Apple ID the app stops opening after 7 days, until Sideloadly signs 
 over the old one, with the same Apple ID, keeps the library.
 
 - `player/`: plays the songs with Apple's player, because iOS stops a page's sound when the screen
-  locks. `engine.rs` holds the rules and runs on any computer (`cargo test`); `ios.rs` is the
-  player, the lock screen and calls. `cargo clippy --target aarch64-apple-ios` checks it without
+  locks. `engine.rs` holds the rules and `mixer.rs` plays karaoke; both run on any computer
+  (`cargo test`). `ios.rs` is the player, the lock screen and calls. `cargo clippy --target aarch64-apple-ios` checks it without
   a Mac. The page's side is `apps/ui/src/player/iosOutput.ts`.
-- Not there: karaoke and the equalizer, which need the page's own sound, and yt-dlp, which iOS
-  doesn't let an app run. A song that YouTube gives no direct link to doesn't play.
+- Karaoke has the light model only, as on Android. The page takes the singer out and sends the music
+  to the app, which mixes it. With the screen off the page sleeps, so the singer comes back where
+  nothing is made yet. Finished songs are not kept.
+- Not there: the equalizer, which needs the page's own sound, and yt-dlp, which iOS doesn't let an
+  app run. A song that YouTube gives no direct link to doesn't play.
 - On a Mac: `pnpm ios:build`. `scripts/try-ios.ts` tries the app on a simulator, as the workflow does.
 
 ## Details

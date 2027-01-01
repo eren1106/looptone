@@ -1,10 +1,11 @@
 //! The iPhone half of the app: where its files are, and the songs, which the app plays itself
 //! (../player) because iOS stops a page's sound when the screen locks.
 
-use looptone_player::{Command, Event, Message};
+use looptone_player::{Command, Event, Made, Message, Piece, Sound, Tape};
 use looptone_server::{new_token, Config, Source, Wake};
 use objc2::msg_send;
 use objc2::runtime::AnyObject;
+use tauri::ipc::{InvokeBody, Request};
 use tauri::{AppHandle, Manager, Url, WebviewWindow};
 
 /// Where the songs come from: the server's address, and the key every request must carry.
@@ -97,4 +98,45 @@ pub fn player(page: WebviewWindow, mut message: Message) -> Result<(), String> {
     }
     looptone_player::handle(message);
     Ok(())
+}
+
+/// What the page made of a song for karaoke. The body is sound, 16-bit numbers: all of the left
+/// channel, then all of the right. The headers say what it is (apps/ui/src/player/iosOutput.ts).
+#[tauri::command]
+pub fn karaoke_sound(request: Request<'_>) -> Result<(), String> {
+    let InvokeBody::Raw(body) = request.body() else {
+        return Err("The sound must come as bytes".into());
+    };
+    let header = |name: &str| {
+        request
+            .headers()
+            .get(name)
+            .and_then(|value| value.to_str().ok())
+    };
+    let number = |name: &str| {
+        let value = header(name).and_then(|value| value.parse::<isize>().ok());
+        value.ok_or_else(|| format!("No {name}"))
+    };
+    let id = header("song").ok_or("No song")?.to_owned();
+    let from = number("from")?.unsigned_abs();
+    let made = if header("kind") == Some("tape") {
+        Made::Tape(Tape::new(from, sound(body)), number("shift")?)
+    } else {
+        Made::Piece(Piece {
+            from,
+            sound: sound(body),
+        })
+    };
+    looptone_player::hear(id, made);
+    Ok(())
+}
+
+fn sound(body: &[u8]) -> Sound {
+    let (left, right) = body.split_at(body.len() / 4 * 2);
+    [left, right].map(|channel| {
+        channel
+            .chunks_exact(2)
+            .map(|two| i16::from_le_bytes([two[0], two[1]]))
+            .collect()
+    })
 }

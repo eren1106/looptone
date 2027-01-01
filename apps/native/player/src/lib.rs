@@ -7,7 +7,10 @@
 mod engine;
 #[cfg(target_os = "ios")]
 mod ios;
+#[cfg_attr(not(target_os = "ios"), allow(dead_code))]
+mod mixer;
 
-pub use engine::{Command, Event, Message};
+pub use engine::{Command, Event, Made, Message};
 #[cfg(target_os = "ios")]
-pub use ios::{handle, start};
+pub use ios::{handle, hear, start};
+pub use mixer::{Piece, Sound, Tape};

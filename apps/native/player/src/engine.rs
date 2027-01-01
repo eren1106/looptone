@@ -2,7 +2,11 @@
 //! one ends and the two can fade into each other. The page may be asleep while the screen is off, so
 //! everything up to the start of the next song is decided here, without asking it.
 
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+
 use serde::{Deserialize, Serialize};
+
+use crate::mixer::{Mixer, Piece, Tape};
 
 /// Load the next song this long before it starts.
 const PRELOAD_S: f64 = 20.0;
@@ -67,6 +71,13 @@ pub enum Command {
     Gain {
         id: String,
         gain: f64,
+    },
+    /// The singer is taken out of song `id`, or of none. `singer` is how much of them to leave in.
+    /// Off, the song goes on as it is, ready to go on without them.
+    Karaoke {
+        id: Option<String>,
+        on: bool,
+        singer: f64,
     },
     Settings {
         volume: f64,
@@ -143,6 +154,26 @@ pub trait Deck {
     fn status(&mut self) -> Status;
 }
 
+/// What the page made of a song for karaoke.
+pub enum Made {
+    /// The song, or the part of it that is here so far. `shift`: see [`Mixer::load`].
+    Tape(Tape, isize),
+    /// More of it without its singer.
+    Piece(Piece),
+}
+
+/// The song whose singer is taken out. Its deck plays on unheard, for the song's time and its end.
+struct Karaoke {
+    id: String,
+    on: bool,
+    singer: f64,
+    /// The mixer plays it, not its deck.
+    heard: bool,
+    deck: usize,
+    /// The page is done with it, and it still fades out.
+    leaving: bool,
+}
+
 /// The other deck plays out its song, for `len_ms` from `at`.
 #[derive(Clone, Copy)]
 struct Fade {
@@ -162,6 +193,8 @@ pub struct Engine<D> {
     finished: bool,
     failed: bool,
     fade: Option<Fade>,
+    karaoke: Option<Karaoke>,
+    mixer: Arc<Mutex<Mixer>>,
     volume: f64,
     crossfade_s: f64,
     sleep: Sleep,
@@ -189,6 +222,8 @@ impl<D: Deck> Engine<D> {
             finished: false,
             failed: false,
             fade: None,
+            karaoke: None,
+            mixer: Arc::default(),
             volume: 1.0,
             crossfade_s: 0.0,
             sleep: Sleep::Off,
@@ -213,7 +248,21 @@ impl<D: Deck> Engine<D> {
 
     /// Whether `tick` has anything to do.
     pub fn busy(&self) -> bool {
-        self.playing || self.fade.is_some()
+        self.playing || self.fade.is_some() || self.karaoke_sounds()
+    }
+
+    /// Plays karaoke's sound. Whoever fills the speakers' buffers asks it for more.
+    pub fn mixer(&self) -> Arc<Mutex<Mixer>> {
+        self.mixer.clone()
+    }
+
+    fn mix(&self) -> MutexGuard<'_, Mixer> {
+        self.mixer.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// The mixer has something to play, or to fade out.
+    pub fn karaoke_sounds(&self) -> bool {
+        !self.mix().silent()
     }
 
     /// What the page has to be told since the last time. `now` is the time in milliseconds.
@@ -255,11 +304,90 @@ impl<D: Deck> Engine<D> {
                 let songs = self.songs.iter_mut().flatten().chain(next);
                 songs.filter(|song| song.id == id).for_each(|song| song.gain = gain);
             }
+            Command::Karaoke { id: Some(id), on, singer } => {
+                match &mut self.karaoke {
+                    Some(same) if same.id == id => (same.on, same.singer) = (on, singer),
+                    _ => {
+                        self.end_karaoke();
+                        let deck = self.now;
+                        self.karaoke =
+                            Some(Karaoke { id, on, singer, heard: false, deck, leaving: false });
+                    }
+                };
+            }
+            Command::Karaoke { id: None, .. } => match &mut self.karaoke {
+                // The song fades into the next one: it stays without its singer to its end.
+                Some(song) if self.fade.is_some() && song.deck != self.now => song.leaving = true,
+                _ => self.end_karaoke(),
+            },
             Command::Settings { volume, crossfade_s, sleep } => {
                 (self.volume, self.crossfade_s, self.sleep) = (volume, crossfade_s, sleep);
             }
         }
+        self.follow_karaoke();
         self.apply_volume(now);
+    }
+
+    /// The page made more of song `id` for karaoke.
+    pub fn hear(&mut self, id: &str, made: Made, now: f64) {
+        if !self.karaoke.as_ref().is_some_and(|song| song.id == id) {
+            return;
+        }
+        match made {
+            Made::Tape(tape, shift) => self.mix().load(tape, shift),
+            Made::Piece(piece) => self.mix().add(piece),
+        }
+        self.follow_karaoke();
+        self.apply_volume(now);
+    }
+
+    /// The song plays from its deck again.
+    pub fn end_karaoke(&mut self) {
+        if self.karaoke.take().is_some() {
+            self.mix().clear();
+        }
+    }
+
+    /// Nothing plays what the mixer makes: the same, with no fade to wait for.
+    pub fn karaoke_broke(&mut self, now: f64) {
+        self.karaoke = None;
+        *self.mix() = Mixer::default();
+        self.apply_volume(now);
+    }
+
+    /// Keep the mixer where the song is, and let it be heard once it can take over.
+    fn follow_karaoke(&mut self) {
+        let Some(mut song) = self.karaoke.take() else {
+            return;
+        };
+        let has = |i: &usize| self.songs[*i].as_ref().is_some_and(|it| it.id == song.id);
+        let Some(deck) = [self.now, 1 - self.now].into_iter().find(has) else {
+            // Its song is not loaded: the page's next command says what becomes of it.
+            song.heard = false;
+            self.mix().pause();
+            self.karaoke = Some(song);
+            return;
+        };
+        song.deck = deck;
+        let status = self.decks[deck].status();
+        let used = {
+            let mut mixer = self.mix();
+            // From then on the mixer plays the song by itself, with its singer wherever they are not
+            // taken out yet.
+            song.heard = mixer.has(status.position)
+                && (song.heard || (song.on && mixer.covers(status.position)));
+            if !song.leaving {
+                mixer.set_singer(if song.on { song.singer } else { 1.0 });
+            }
+            if song.heard && status.phase == Phase::Playing {
+                mixer.play(status.position);
+            } else if !mixer.silent() {
+                mixer.pause();
+            }
+            mixer.tidy()
+        };
+        drop(used);
+        self.karaoke = Some(song);
     }
 
     fn load(&mut self, song: Song, from_s: f64) {
@@ -350,6 +478,7 @@ impl<D: Deck> Engine<D> {
         if self.playing {
             self.follow(now);
         }
+        self.follow_karaoke();
         self.apply_volume(now);
     }
 
@@ -472,6 +601,9 @@ impl<D: Deck> Engine<D> {
             let other = 1 - self.now;
             self.decks[other].unload();
             self.songs[other] = None;
+            if self.karaoke.as_ref().is_some_and(|song| song.leaving) {
+                self.end_karaoke();
+            }
         }
     }
 
@@ -488,7 +620,12 @@ impl<D: Deck> Engine<D> {
                 }
                 _ => 1.0,
             };
-            self.decks[i].set_volume(gain * fade * asleep * self.volume.clamp(0.0, 1.0));
+            let volume = gain * fade * asleep * self.volume.clamp(0.0, 1.0);
+            let mixed = self.karaoke.as_ref().is_some_and(|song| song.heard && song.deck == i);
+            if mixed {
+                self.mix().set_volume(volume);
+            }
+            self.decks[i].set_volume(if mixed { 0.0 } else { volume });
         }
     }
 

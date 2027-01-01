@@ -1,6 +1,28 @@
 import type { Track, TrackId } from "@looptone/core";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { type IosCommand, type IosEvent, type IosMessage, IosOutput } from "./iosOutput";
+import {
+  type IosCommand,
+  type IosEvent,
+  type IosMessage,
+  IosOutput,
+  type IosSound,
+} from "./iosOutput";
+
+/** A stand-in for karaokeStore.ts: the song made without its singer, if any. */
+const karaoke = vi.hoisted(() => ({
+  state: { on: null as string | null, singer: 0 },
+  live: null as { track: { id: string } } | null,
+  changed: () => {},
+}));
+vi.mock("./karaokeStore", () => ({
+  followSpot: () => {},
+  getKaraoke: () => karaoke.state,
+  liveKaraoke: (id: string) => (karaoke.live?.track.id === id ? karaoke.live : null),
+  subscribeKaraoke: (listener: () => void) => {
+    karaoke.changed = listener;
+    return () => {};
+  },
+}));
 
 const song = (id: string): Track => ({
   id: id as TrackId,
@@ -13,6 +35,7 @@ const song = (id: string): Track => ({
 const [a, b] = [song("aaaaaaaaaaa"), song("bbbbbbbbbbb")];
 
 let sent: IosMessage[] = [];
+let sounds: IosSound[] = [];
 let audio: IosOutput;
 let events: string[] = [];
 const skipped = vi.fn();
@@ -25,8 +48,15 @@ beforeEach(() => {
   vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {} });
   vi.stubGlobal("fetch", () => Promise.reject(new Error("offline")));
   sent = [];
+  sounds = [];
+  Object.assign(karaoke, { state: { on: null, singer: 0 }, live: null });
   events = [];
-  audio = new IosOutput(1, 0, async (message) => sent.push(message));
+  audio = new IosOutput(
+    1,
+    0,
+    async (message) => sent.push(message),
+    async (sound) => sounds.push(sound),
+  );
   for (const name of HEARD) audio.addEventListener(name, () => events.push(name));
   audio.connect(skipped);
 });
@@ -121,4 +151,39 @@ test("the lock screen skips songs, and stopping reaches an app that moved on", a
   sent = [];
   audio.stop();
   expect(await commands("pause")).toHaveLength(1);
+});
+
+test("what karaoke makes of the song goes to the app, until another song plays", async () => {
+  audio.load(a, 0);
+  audio.play();
+  state({ position: 5 });
+  const live = { track: a, player: {} as { onmessage?: (event: object) => void }, follow: vi.fn() };
+  Object.assign(karaoke, { live, state: { on: a.id, singer: 0 } });
+  karaoke.changed();
+  karaoke.changed();
+  expect(await commands("karaoke")).toEqual([{ type: "karaoke", id: a.id, on: true, singer: 0 }]);
+  state({ position: 6 });
+  expect(live.follow).toHaveBeenLastCalledWith({ seconds: expect.closeTo(6), playing: true });
+
+  const left = new Int16Array([1, -2]);
+  const right = new Int16Array([3, 4]);
+  const make = (data: object) => live.player.onmessage?.({ data });
+  make({ type: "tape", tape: { from: 7, song: [left, right] }, shift: -9 });
+  make({ type: "music", from: 8, left: right, right: left });
+  await vi.advanceTimersByTimeAsync(0);
+  expect(sounds.map((s) => s.headers)).toEqual([
+    { song: a.id, kind: "tape", from: "7", shift: "-9" },
+    { song: a.id, kind: "music", from: "8", shift: "0" },
+  ]);
+  expect([...(sounds[0]?.body ?? [])]).toEqual([1, 0, 254, 255, 3, 0, 4, 0]);
+
+  karaoke.state = { on: a.id, singer: 0.5 };
+  karaoke.changed();
+  audio.load(b, 0);
+  make({ type: "music", from: 9, left, right });
+  expect((await commands("karaoke")).slice(1)).toEqual([
+    { type: "karaoke", id: a.id, on: true, singer: 0.5 },
+    { type: "karaoke", id: null, on: false, singer: 0.5 },
+  ]);
+  expect(sounds).toHaveLength(2);
 });

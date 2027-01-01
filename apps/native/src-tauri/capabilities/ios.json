@@ -5,5 +5,5 @@
   "platforms": ["iOS"],
   "windows": ["main"],
   "remote": { "urls": ["http://127.0.0.1:*"] },
-  "permissions": ["allow-player"]
+  "permissions": ["allow-player", "allow-karaoke-sound"]
 }

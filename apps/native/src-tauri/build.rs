@@ -4,6 +4,7 @@ fn main() {
     // grants it, so capabilities/default.json grants these to http://127.0.0.1.
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(
         tauri_build::AppManifest::new().commands(&[
+            "karaoke_sound",
             "open_mini_player",
             "player",
             "ready_update",

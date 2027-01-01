@@ -93,12 +93,14 @@ function restoredSecond(track: Track | null): number {
 /** What plays the songs: the page itself, or the app around it on an iPhone. */
 function createAudio(startS: number): PlayerAudio {
   if (!inIosApp) return new Output(loadVolume(), startS);
+  const app = window.__TAURI_INTERNALS__;
+  const invoke = async (command: string, args: object, options?: object) =>
+    app?.invoke(command, args, options);
   return new IosOutput(
     loadVolume(),
     startS,
-    (message) =>
-      window.__TAURI_INTERNALS__?.invoke("player", { message }) ??
-      Promise.reject(new Error("no app")),
+    (message) => invoke("player", { message }),
+    ({ body, headers }) => invoke("karaoke_sound", body, { headers }),
   );
 }
 

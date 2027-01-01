@@ -50,7 +50,7 @@ pub fn run() {
     let builder = builder.plugin(plugin());
     #[cfg(target_os = "ios")]
     let builder = builder
-        .invoke_handler(tauri::generate_handler![ios::player])
+        .invoke_handler(tauri::generate_handler![ios::player, ios::karaoke_sound])
         // iOS may end the page to free memory while another app is on the screen.
         .on_web_content_process_terminate(|page| {
             let _ = page.reload();

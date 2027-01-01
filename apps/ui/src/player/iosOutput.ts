@@ -1,5 +1,8 @@
 import type { Track } from "@looptone/core";
 import { streamUrl } from "../api";
+import type { Live } from "../karaoke/live";
+import type { FromWorkerToPlayer } from "../karaoke/player.worklet";
+import { followSpot, getKaraoke, liveKaraoke, subscribeKaraoke } from "./karaokeStore";
 import { loudnessOf } from "./loudness";
 import { normalizationGain, type Sleep } from "./sound";
 import { getSleep, getSound, setSleep, subscribe } from "./soundStore";
@@ -22,7 +25,17 @@ export type IosCommand =
   | { type: "seek"; seconds: number }
   | { type: "next"; song: IosSong | null }
   | { type: "gain"; id: string; gain: number }
+  | { type: "karaoke"; id: string | null; on: boolean; singer: number }
   | { type: "settings"; volume: number; crossfadeS: number; sleep: Sleep };
+
+/**
+ * What karaoke made of a song (apps/native/src-tauri/src/ios.rs): 16-bit sound, all of the left
+ * channel and then all of the right, and what it is.
+ */
+export type IosSound = {
+  body: Uint8Array<ArrayBuffer>;
+  headers: { song: string; kind: "tape" | "music"; from: string; shift: string };
+};
 
 /** `seq` counts the page's commands: a state names the last one it knows of. */
 export type IosMessage = { seq: number; command: IosCommand };
@@ -77,12 +90,17 @@ export class IosOutput extends EventTarget {
   /** Commands go one at a time: two on their way at once could change places. */
   private sending: Promise<unknown> = Promise.resolve();
   private gains = new Map<string, number>();
+  /** Takes the singer out of the song that plays. The app mixes what it makes. */
+  private live: Live | null = null;
+  /** What the app was last told of karaoke. */
+  private karaoke = { on: false, singer: 0 };
 
   /** `startS`: where the song restored from last time waits, until the first song loads. */
   constructor(
     volume: number,
     startS: number,
     private readonly invoke: (message: IosMessage) => Promise<unknown>,
+    private readonly sendSound: (sound: IosSound) => Promise<unknown>,
   ) {
     super();
     this.level = volume;
@@ -199,18 +217,69 @@ export class IosOutput extends EventTarget {
     };
     update();
     const unsubscribe = subscribe(update);
+    followSpot(() => ({ ...this.spot(), duration: this.length || 0 }));
+    const unsubscribeKaraoke = subscribeKaraoke(() => this.applyKaraoke());
     const timer = window.setInterval(() => {
       if (this.playing && !this.waiting) this.emit("timeupdate");
     }, TICK_MS);
     return () => {
       delete window.looptonePlayer;
       unsubscribe();
+      unsubscribeKaraoke();
       window.clearInterval(timer);
     };
   }
 
   private emit(type: string): void {
     this.dispatchEvent(new Event(type));
+    this.live?.follow(this.spot());
+  }
+
+  private spot() {
+    return { seconds: this.currentTime, playing: this.playing && !this.waiting };
+  }
+
+  /** Karaoke was turned on or off, its slider moved, or the song is another one. */
+  private applyKaraoke(): void {
+    const { song } = this;
+    const live = song && liveKaraoke(song.id);
+    const { on, singer } = getKaraoke();
+    const wanted = { on: song !== null && on === song.id, singer };
+    const same = wanted.on === this.karaoke.on && wanted.singer === this.karaoke.singer;
+    if (live === this.live && (!live || same)) return;
+    const isNew = live !== this.live;
+    this.live = live;
+    this.karaoke = wanted;
+    this.send({ type: "karaoke", id: live?.track.id ?? null, ...wanted });
+    if (live && isNew) this.passOn(live);
+  }
+
+  /** Send what karaoke makes of the song on to the app, in order, once it knows of the song. */
+  private passOn(live: Live): void {
+    let sending = this.sending;
+    const pass = (
+      kind: IosSound["headers"]["kind"],
+      from: number,
+      shift: number,
+      channels: readonly Int16Array[],
+    ) => {
+      const size = channels.reduce((sum, c) => sum + c.byteLength, 0);
+      const body = new Uint8Array(size);
+      let at = 0;
+      for (const c of channels) {
+        body.set(new Uint8Array(c.buffer, c.byteOffset, c.byteLength), at);
+        at += c.byteLength;
+      }
+      const headers = { song: live.track.id, kind, from: String(from), shift: String(shift) };
+      sending = sending
+        .then(() => (this.live === live ? this.sendSound({ body, headers }) : undefined))
+        .catch((e: unknown) => console.error("Karaoke's sound didn't reach the app:", e));
+    };
+    live.player.onmessage = ({ data }: MessageEvent<FromWorkerToPlayer>) => {
+      // The app keeps the music it has: a tape brings only more of the song.
+      if (data.type === "tape") pass("tape", data.tape.from, data.shift, data.tape.song);
+      else pass("music", data.from, 0, [data.left, data.right]);
+    };
   }
 
   private moveTo(seconds: number): void {
@@ -224,6 +293,7 @@ export class IosOutput extends EventTarget {
     this.failed = false;
     this.length = track.durationMs > 0 ? track.durationMs / 1000 : Number.NaN;
     this.moveTo(seconds);
+    this.applyKaraoke();
   }
 
   private send(command: IosCommand): void {

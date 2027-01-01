@@ -142,6 +142,10 @@ An **AudioWorklet** does this on the browser's audio thread, where a busy page c
 stutter. The normal player keeps running unheard, so the song's time, its end, the queue and
 crossfade work as they always do.
 
+On an iPhone the page can't play the sound, because iOS stops a page when the screen locks. There the
+page still removes the singer, and sends the song and each finished chunk to the app, which mixes the
+two in the same way.
+
 ## Songs made before
 
 A finished instrumental is encoded as **Opus** and stored by the server. Next time it plays from
@@ -178,7 +182,9 @@ full volume is 1.
   leave a faint singer behind, or take a little music away.
 - **A slow computer without a graphics card can't start at once.** The first time a song plays, its
   singer may stay for much of it.
-- **The Android app has the light model only,** without "Keep backing vocals". Long songs and the
+- **The iPhone app keeps no finished songs.** Its player can't play Opus in an Ogg file, so a song is
+  made again each time. Nothing was measured on a real iPhone yet.
+- **The phone apps have the light model only,** without "Keep backing vocals". Long songs and the
   phone's heat weren't measured.
 - **Memory.** The loaded model holds over 1 GB, so it is dropped 5 minutes after the last karaoke
   song.
@@ -194,6 +200,7 @@ full volume is 1.
 | Fetching the part around a spot | `apps/ui/src/karaoke/song.ts`, `webm.ts` |
 | Running the model, chunk by chunk | `apps/ui/src/karaoke/worker.ts` |
 | Mixing the song and its instrumental | `apps/ui/src/karaoke/tape.ts`, `player.worklet.ts` |
+| The same in the iPhone app | `apps/native/player/src/mixer.rs` |
 | One song's karaoke, start to end | `apps/ui/src/karaoke/live.ts` |
 | Turning it on, the slider, saved songs | `apps/ui/src/player/karaokeStore.ts` |
 | Switching between the player and karaoke | `apps/ui/src/player/output.ts` |

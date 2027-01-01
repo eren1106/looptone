@@ -4,6 +4,7 @@
 import { KARAOKE_SAMPLE_RATE, type KaraokeVoices, type Track } from "@looptone/core";
 import type { Stretch } from "@looptone/core/mdx";
 import { karaokeModelUrl, streamUrl } from "../api";
+import { savesKaraoke } from "../platform";
 import { OPUS_CONFIG } from "./ogg";
 import { readSong } from "./song";
 import type { Engine, FromWorker, ToWorker } from "./worker";
@@ -21,6 +22,7 @@ export async function karaokeEngine(): Promise<Engine> {
 
 /** Null when this browser can take singers out, else why it can't. */
 export async function karaokeUnsupported(): Promise<string | null> {
+  if (!savesKaraoke) return null;
   if (typeof AudioEncoder === "undefined") return "This browser can't save karaoke songs.";
   const { supported } = await AudioEncoder.isConfigSupported(OPUS_CONFIG).catch(() => ({
     supported: false,

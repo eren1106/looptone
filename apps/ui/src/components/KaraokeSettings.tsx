@@ -7,7 +7,7 @@ import {
 import { useEffect, useState } from "react";
 import { getKaraokeMade } from "../api";
 import { artistNames, formatBytes } from "../format";
-import { inPhoneApp } from "../platform";
+import { inPhoneApp, savesKaraoke } from "../platform";
 import {
   clearKaraokeSongs,
   downloadKaraokeModel,
@@ -54,7 +54,7 @@ export function KaraokeSettings() {
           <Model voices="lead" />
         </div>
       )}
-      <MadeSongs />
+      {savesKaraoke && <MadeSongs />}
     </>
   );
 }

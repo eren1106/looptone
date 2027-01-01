@@ -5,7 +5,9 @@
 declare global {
   interface Window {
     /** Present inside the Looptone apps. */
-    __TAURI_INTERNALS__?: { invoke: (command: string, args?: object) => Promise<unknown> };
+    __TAURI_INTERNALS__?: {
+      invoke: (command: string, args?: object, options?: object) => Promise<unknown>;
+    };
   }
 }
 
@@ -15,7 +17,7 @@ const agent = navigator.userAgent;
 
 /**
  * Inside the iPhone app. Apple's own player plays the songs there, since iOS stops a page's sound when
- * the screen locks, and that player has no equalizer and no karaoke. An iPad calls itself a Mac.
+ * the screen locks, and that player has no equalizer. An iPad calls itself a Mac.
  */
 export const inIosApp =
   inApp && (/iPhone|iPad/.test(agent) || (/Macintosh/.test(agent) && navigator.maxTouchPoints > 1));
@@ -26,6 +28,12 @@ export const inIosApp =
  * than the song there.
  */
 export const inPhoneApp = inIosApp || (inApp && /Android/i.test(agent));
+
+/**
+ * Whether songs made for karaoke are kept. They are saved as Ogg files, which an iPhone's player can't
+ * play, so there a song is made again each time.
+ */
+export const savesKaraoke = !inIosApp;
 
 /** Inside the desktop app, where the mini player is a window of its own that the app opens. */
 export const inDesktopApp = inApp && !inPhoneApp;

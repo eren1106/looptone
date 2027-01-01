@@ -5,7 +5,7 @@ use std::cell::RefCell;
 use std::ptr::NonNull;
 use std::rc::Rc;
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use block2::RcBlock;
@@ -17,9 +17,11 @@ use objc2_av_foundation::{
     AVPlayer, AVPlayerActionAtItemEnd, AVPlayerItem, AVPlayerItemStatus, AVPlayerTimeControlStatus,
 };
 use objc2_avf_audio::{
-    AVAudioSession, AVAudioSessionCategoryPlayback, AVAudioSessionInterruptionNotification,
-    AVAudioSessionInterruptionOptionKey, AVAudioSessionInterruptionTypeKey,
+    AVAudioEngine, AVAudioFormat, AVAudioSession, AVAudioSessionCategoryPlayback,
+    AVAudioSessionInterruptionNotification, AVAudioSessionInterruptionOptionKey,
+    AVAudioSessionInterruptionTypeKey, AVAudioSourceNode,
 };
+use objc2_core_audio_types::{AudioBuffer, AudioBufferList, AudioTimeStamp};
 use objc2_core_foundation::CGSize;
 use objc2_core_media::CMTime;
 use objc2_foundation::{
@@ -35,7 +37,8 @@ use objc2_media_player::{
 };
 use objc2_ui_kit::{UIApplication, UIBackgroundTaskIdentifier, UIBackgroundTaskInvalid, UIImage};
 
-use crate::engine::{Deck, Engine, Event, Message, Phase, State, Status};
+use crate::engine::{Deck, Engine, Event, Made, Message, Phase, State, Status};
+use crate::mixer::{Mixer, RATE};
 
 /// How often the engine looks at the song while it plays.
 const TICK: Duration = Duration::from_millis(100);
@@ -210,10 +213,84 @@ impl Deck for AvDeck {
     }
 }
 
+/// Fills the speakers' buffers with karaoke's sound. It only runs while there is some.
+struct Speaker(Retained<AVAudioEngine>);
+
+impl Speaker {
+    fn new(mixer: Arc<Mutex<Mixer>>) -> Option<Speaker> {
+        let fill = RcBlock::new(
+            move |_: NonNull<Bool>,
+                  _: NonNull<AudioTimeStamp>,
+                  frames: u32,
+                  buffers: NonNull<AudioBufferList>| {
+                // SAFETY: the format below asks for one buffer of floats for each of two channels, and
+                // each has room for `frames` of them.
+                let [left, right] = unsafe {
+                    let list = buffers.as_ref();
+                    if list.mNumberBuffers < 2 {
+                        return -1;
+                    }
+                    let first = (&raw const (*buffers.as_ptr()).mBuffers).cast::<AudioBuffer>();
+                    let channel = |i: usize| {
+                        let buffer = &*first.add(i);
+                        std::slice::from_raw_parts_mut(buffer.mData.cast::<f32>(), frames as usize)
+                    };
+                    [channel(0), channel(1)]
+                };
+                mixer.lock().unwrap_or_else(PoisonError::into_inner).render(left, right);
+                0
+            },
+        );
+        // SAFETY: plain calls, and a block with the signature Apple asks for, which the node keeps.
+        unsafe {
+            let format = AVAudioFormat::initStandardFormatWithSampleRate_channels(
+                AVAudioFormat::alloc(),
+                RATE,
+                2,
+            )?;
+            let source = AVAudioSourceNode::initWithFormat_renderBlock(
+                AVAudioSourceNode::alloc(),
+                &format,
+                RcBlock::as_ptr(&fill),
+            );
+            let engine = AVAudioEngine::new();
+            engine.attachNode(&source);
+            engine.connect_to_format(&source, &engine.mainMixerNode(), Some(&format));
+            Some(Speaker(engine))
+        }
+    }
+
+    /// Other headphones stop it too, so this is called again and again. False when it can't run.
+    fn run(&self, on: bool) -> bool {
+        // SAFETY: plain calls on the main thread.
+        unsafe {
+            if self.0.isRunning() == on {
+                return true;
+            }
+            if !on {
+                self.0.pause();
+                return true;
+            }
+            match self.0.startAndReturnError() {
+                Ok(()) => {
+                    eprintln!("Looptone: karaoke plays");
+                    true
+                }
+                Err(e) => {
+                    eprintln!("Looptone: can't play karaoke: {e:?}");
+                    false
+                }
+            }
+        }
+    }
+}
+
 // The app's one player.
 
 struct Player {
     engine: Engine<AvDeck>,
+    /// From the first karaoke song on.
+    speaker: Option<Speaker>,
     tell: Box<dyn Fn(Event)>,
     /// Called when a song waits for its sound, which comes from the app's own server.
     wake_server: Box<dyn Fn()>,
@@ -261,6 +338,7 @@ pub fn start(tell: impl Fn(Event) + Send + 'static, wake_server: impl Fn() + Sen
         let engine = Engine::new([AvDeck::new(mtm), AvDeck::new(mtm)]);
         PLAYER.set(Some(Player {
             engine,
+            speaker: None,
             tell: Box::new(tell),
             wake_server: Box::new(wake_server),
             waiting: false,
@@ -283,6 +361,11 @@ pub fn handle(message: Message) {
     on_main(move |player| player.engine.handle(message, now_ms()));
 }
 
+/// The page made more of song `id` for karaoke.
+pub fn hear(id: String, made: Made) {
+    on_main(move |player| player.engine.hear(&id, made, now_ms()));
+}
+
 impl Player {
     /// Something may have changed: tell the page and the lock screen, and keep looking while a song
     /// plays.
@@ -292,6 +375,7 @@ impl Player {
         } else {
             self.session_on = false;
         }
+        self.play_karaoke();
         let state = self.engine.state();
         if state.waiting && !self.waiting {
             (self.wake_server)();
@@ -328,6 +412,19 @@ impl Player {
                     player.engine.tick(now_ms());
                 });
             });
+        }
+    }
+
+    fn play_karaoke(&mut self) {
+        let on = self.engine.karaoke_sounds();
+        if on && self.speaker.is_none() {
+            self.speaker = Speaker::new(self.engine.mixer());
+        }
+        let runs = self.speaker.as_ref().map_or(!on, |speaker| speaker.run(on));
+        if !runs {
+            // Nothing would be heard: back to the song as it is.
+            self.engine.karaoke_broke(now_ms());
+            self.speaker = None;
         }
     }
 

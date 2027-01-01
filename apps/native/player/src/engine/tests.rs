@@ -1,6 +1,7 @@
 use std::collections::HashMap;
 
 use super::*;
+use crate::mixer::tests::{music, song as tape};
 
 /// A player that plays as time passes. Songs last as long as `Player::lengths` says.
 #[derive(Default)]
@@ -51,6 +52,8 @@ struct Player {
     now: f64,
     seq: u64,
     events: Vec<Event>,
+    /// What the mixer plays.
+    sound: f32,
 }
 
 fn song(id: &str) -> Song {
@@ -72,7 +75,7 @@ impl Player {
             ..FakeDeck::default()
         };
         let engine = Engine::new([deck(), deck()]);
-        Player { engine, now: 1_000_000.0, seq: 0, events: vec![] }
+        Player { engine, now: 1_000_000.0, seq: 0, events: vec![], sound: 0.0 }
     }
 
     fn tell(&mut self, command: Command) {
@@ -99,6 +102,11 @@ impl Player {
                     deck.position = (deck.position + 0.1).min(length);
                     deck.on = deck.position < length;
                 }
+            }
+            if self.engine.karaoke_sounds() {
+                let (mut left, mut right) = ([0.0; 4_410], [0.0; 4_410]);
+                self.engine.mix().render(&mut left, &mut right);
+                self.sound = left[4_409];
             }
             if self.engine.busy() {
                 self.engine.tick(self.now);
@@ -321,4 +329,86 @@ fn the_page_and_the_player_speak_the_same_language() {
         write(Event::State(State::default())),
         r#"{"type":"state","seq":0,"id":null,"playing":false,"waiting":false,"position":0.0,"duration":0.0,"failed":false}"#
     );
+}
+
+/// A song that plays with karaoke on, none of it made yet.
+fn karaoke(crossfade_s: f64) -> Player {
+    let mut p = Player::with(&[("a", 60.0), ("b", 60.0)]);
+    p.settings(crossfade_s, Sleep::Off);
+    p.start(song("a"));
+    p.tell(Command::Next { song: Some(song("b")) });
+    p.tell(Command::Karaoke { id: Some("a".into()), on: true, singer: 0.0 });
+    p.engine.hear("a", Made::Tape(tape(60.0), 0), p.now);
+    p
+}
+
+#[test]
+fn karaoke_takes_over_once_the_singer_is_gone() {
+    let mut p = karaoke(0.0);
+    p.wait(1.0);
+    assert_eq!((p.volumes().0, p.engine.karaoke_sounds()), (1.0, false));
+    p.engine.hear("b", Made::Piece(music(0.0, 20.0)), p.now);
+    p.wait(0.2);
+    assert_eq!(p.volumes().0, 1.0, "another song's piece");
+    p.engine.hear("a", Made::Piece(music(0.0, 20.0)), p.now);
+    p.wait(0.5);
+    assert_eq!((p.volumes().0, p.sound), (0.0, 0.25));
+    // A jump to where nothing is made: the singer is back, and the mixer plays on.
+    p.tell(Command::Seek { seconds: 40.0 });
+    p.wait(0.5);
+    assert_eq!((p.volumes().0, p.sound), (0.0, 1.0));
+    p.tell(Command::Seek { seconds: 5.0 });
+    p.wait(0.5);
+    assert_eq!(p.sound, 0.25);
+    // Paused, nothing is heard. Played again, it goes on without the singer.
+    p.tell(Command::Pause);
+    p.wait(0.2);
+    assert!(!p.engine.karaoke_sounds() && !p.engine.busy());
+    p.tell(Command::Play);
+    p.wait(0.5);
+    assert_eq!((p.volumes().0, p.sound), (0.0, 0.25));
+    // Off: the singer is back.
+    p.tell(Command::Karaoke { id: Some("a".into()), on: false, singer: 0.0 });
+    p.wait(0.5);
+    assert_eq!(p.sound, 1.0);
+    p.tell(Command::Karaoke { id: None, on: false, singer: 0.0 });
+    p.wait(0.2);
+    assert_eq!((p.volumes().0, p.engine.karaoke_sounds()), (1.0, false));
+}
+
+#[test]
+fn karaoke_lasts_to_the_end_of_its_song_and_no_longer() {
+    for crossfade_s in [0.0, 6.0] {
+        let mut p = karaoke(crossfade_s);
+        p.engine.hear("a", Made::Piece(music(0.0, 60.0)), p.now);
+        p.wait(1.0);
+        p.tell(Command::Seek { seconds: 52.0 });
+        p.wait(1.0);
+        assert_eq!((p.volumes().0, p.sound), (0.0, 0.25));
+        while p.on().0 == Some("a".into()) {
+            p.wait(0.1);
+        }
+        // The page turns it off for the song that plays now.
+        p.tell(Command::Karaoke { id: None, on: false, singer: 0.0 });
+        if crossfade_s > 0.0 {
+            p.wait(3.0);
+            let middle = std::f64::consts::FRAC_1_SQRT_2;
+            assert!((p.volumes().0 - middle).abs() < 0.05);
+            assert!((f64::from(p.sound) / 0.25 - middle).abs() < 0.05, "it fades out as it was");
+            assert_eq!(p.volumes().1, 0.0);
+        }
+        p.wait(4.0);
+        assert_eq!((p.volumes().0, p.engine.karaoke_sounds()), (1.0, false));
+        assert!(p.engine.karaoke.is_none());
+    }
+}
+
+#[test]
+fn karaoke_follows_the_volume() {
+    let mut p = karaoke(0.0);
+    p.engine.hear("a", Made::Piece(music(0.0, 60.0)), p.now);
+    p.wait(0.5);
+    p.tell(Command::Gain { id: "a".into(), gain: 0.5 });
+    p.wait(0.5);
+    assert_eq!((p.volumes().0, p.sound), (0.0, 0.125));
 }

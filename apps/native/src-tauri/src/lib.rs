@@ -32,6 +32,10 @@ struct Server {
 pub fn run() {
     #[cfg(windows)]
     use_fast_graphics_card();
+    #[cfg(all(target_os = "ios", feature = "mock"))]
+    if let Some(log) = std::env::var_os("LOOPTONE_LOG") {
+        print_to(std::fs::File::create(log).expect("the log's folder is there"));
+    }
     let builder = tauri::Builder::default();
     #[cfg(desktop)]
     let builder = builder
@@ -246,8 +250,8 @@ fn print_to(log: File) {
     unsafe { SetStdHandle(STD_ERROR_HANDLE, log.into_raw_handle()) };
 }
 
-#[cfg(all(desktop, unix))]
-fn print_to(log: File) {
+#[cfg(all(unix, any(desktop, all(target_os = "ios", feature = "mock"))))]
+fn print_to(log: std::fs::File) {
     use std::os::fd::AsRawFd;
     // SAFETY: a plain system call on two open files.
     unsafe { libc::dup2(log.as_raw_fd(), libc::STDERR_FILENO) };

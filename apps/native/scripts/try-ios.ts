@@ -70,10 +70,10 @@ function launch(): void {
   const env = {
     ...process.env,
     SIMCTL_CHILD_LOOPTONE_TRY: SCRIPT,
+    SIMCTL_CHILD_LOOPTONE_LOG: log,
     ...(library === "mock" ? { SIMCTL_CHILD_LOOPTONE_MOCK: "1" } : {}),
   };
-  const to = [`--stdout=${log}`, `--stderr=${log}`];
-  execFileSync("xcrun", ["simctl", "launch", ...to, "booted", ID], { env, stdio: "inherit" });
+  execFileSync("xcrun", ["simctl", "launch", "booted", ID], { env, stdio: "inherit" });
 }
 
 /** Read what the app has printed since the last time. */
@@ -115,6 +115,21 @@ async function until(what: string, seconds: number, done: (look: Look) => boolea
   }
   picture("stuck");
   console.log(crashStack());
+  const from = 'process == "Looptone" AND messageType >= 16';
+  console.log(
+    simctl(
+      "spawn",
+      "booted",
+      "log",
+      "show",
+      "--last",
+      "2m",
+      "--style",
+      "compact",
+      "--predicate",
+      from,
+    ),
+  );
   throw new Error(`It took too long: ${what}. Last seen: ${JSON.stringify(looks.at(-1))}`);
 }
 

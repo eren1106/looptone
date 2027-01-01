@@ -12,7 +12,7 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 [features]
 # For trying the app on an iPhone simulator (../scripts/try-ios.ts), never in one that is installed:
 # LOOPTONE_MOCK opens a made-up library (../server/src/mock.rs) without YouTube, and LOOPTONE_TRY is a
-# script the page runs every second, whose answers are printed.
+# script the page runs every second, whose answers are printed. LOOPTONE_LOG is a file for all that.
 mock = ["looptone-server/mock"]
 
 [build-dependencies]

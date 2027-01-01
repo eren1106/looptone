@@ -71,7 +71,9 @@ pub fn try_out(window: WebviewWindow) {
     };
     std::thread::spawn(move || loop {
         std::thread::sleep(std::time::Duration::from_secs(1));
-        let _ = window.eval_with_callback(&script, |answer| eprintln!("TRY {answer}"));
+        if let Err(e) = window.eval_with_callback(&script, |answer| eprintln!("TRY {answer}")) {
+            eprintln!("Can't ask the page: {e}");
+        }
     });
 }
 

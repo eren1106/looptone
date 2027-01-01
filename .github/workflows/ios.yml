@@ -89,6 +89,13 @@ jobs:
             exit 1
           fi
           echo "::notice title=Simulator::$(grep -E "TRY|OK" "$RUNNER_TEMP/try.log" | tail -n 60 | escape)"
+      - name: Show the pictures
+        if: always()
+        run: |
+          for f in "$RUNNER_TEMP"/pictures/*.jpg; do
+            sips -Z 560 -s formatOptions 35 "$f" --out "$RUNNER_TEMP/small.jpg" > /dev/null
+            echo "::notice title=PICTURE $(basename "$f")::$(base64 -i "$RUNNER_TEMP/small.jpg" | tr -d '\n')"
+          done
       - uses: actions/upload-artifact@v4
         if: always()
         with:

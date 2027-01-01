@@ -147,10 +147,10 @@ async fn youtube(
         "browse" => browse(asked("browseId")),
         "player" => {
             let host = headers[header::HOST].to_str().unwrap_or_default();
-            // It names no size, so a download goes to yt-dlp, which saves it as the WAV file it is.
+            // The WAV file names no size, so its download goes to yt-dlp, which saves it as what it is.
             let formats = json!([
                 { "itag": 251, "url": format!("http://{host}/media"), "mimeType": "audio/wav" },
-                { "itag": 140, "url": format!("http://{host}/aac"), "mimeType": "audio/mp4" },
+                { "itag": 140, "url": format!("http://{host}/aac"), "mimeType": "audio/mp4", "contentLength": AAC.len().to_string() },
                 { "itag": 136, "url": format!("http://{host}/media"), "mimeType": "video/mp4", "height": 720 },
             ]);
             json!({ "playabilityStatus": { "status": "OK" }, "streamingData": { "adaptiveFormats": formats } })

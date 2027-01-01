@@ -157,7 +157,7 @@ export function PlayerBar({
           </button>
         </div>
         <SeekBar
-          active={track !== null}
+          song={track?.id ?? null}
           positionMs={now.currentMs}
           durationMs={now.durationMs || track?.durationMs || 0}
           onSeek={(ms) => {

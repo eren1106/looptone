@@ -51,7 +51,7 @@ export function MiniPlayer({ state, send }: Props) {
         </button>
       </div>
       <SeekBar
-        active={track !== null}
+        song={track?.id ?? null}
         positionMs={state.positionMs}
         durationMs={state.durationMs}
         onSeek={(positionMs) => send({ type: "seek", positionMs })}

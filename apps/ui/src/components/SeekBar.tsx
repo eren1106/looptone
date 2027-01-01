@@ -6,8 +6,8 @@ export const sliderFill = (part: number): CSSProperties =>
   ({ "--fill": `${Math.min(100, part * 100)}%` }) as CSSProperties;
 
 type Props = {
-  /** There is a song: without one the times are blank and the bar does nothing. */
-  active: boolean;
+  /** The song's id. Without a song the times are blank and the bar does nothing. */
+  song: string | null;
   positionMs: number;
   /** 0 when the length is not known yet. */
   durationMs: number;
@@ -17,9 +17,9 @@ type Props = {
 /**
  * Where the user put the bar. After release it stays until the song reports that spot, so the bar
  * never flashes the old time while the jump happens (longer in the mini window, which hears the
- * position from the main window).
+ * position from the main window). Another song starts with the bar free.
  */
-type Drag = { ms: number; released: boolean };
+type Drag = { song: string | null; ms: number; released: boolean };
 
 /** How close the song's position must come to the released spot to take over the bar again. */
 const ARRIVED_MS = 1000;
@@ -27,13 +27,15 @@ const ARRIVED_MS = 1000;
 const GIVE_UP_MS = 3000;
 
 /** The song's position, its length, and the bar between them. The seek happens on release. */
-export function SeekBar({ active, positionMs, durationMs, onSeek }: Props) {
-  const [drag, setDrag] = useState<Drag | null>(null);
+export function SeekBar({ song, positionMs, durationMs, onSeek }: Props) {
+  const active = song !== null;
+  const [held, setDrag] = useState<Drag | null>(null);
+  const drag = held?.song === song ? held : null;
   const shownMs = drag?.ms ?? positionMs;
   const seek = () => {
     if (!drag || drag.released) return;
     onSeek(drag.ms);
-    setDrag({ ms: drag.ms, released: true });
+    setDrag({ ...drag, released: true });
   };
   useEffect(() => {
     if (drag?.released && Math.abs(positionMs - drag.ms) < ARRIVED_MS) setDrag(null);
@@ -57,9 +59,14 @@ export function SeekBar({ active, positionMs, durationMs, onSeek }: Props) {
         value={Math.min(shownMs, durationMs)}
         disabled={!active || !durationMs}
         style={sliderFill(durationMs ? shownMs / durationMs : 0)}
-        onChange={(e) => setDrag({ ms: Number(e.target.value), released: false })}
+        // Not onChange: an iPhone also sends a change after the finger has left, moved or not, and the
+        // bar would be held again with nothing to release it.
+        onInput={(e) => setDrag({ song, ms: Number(e.currentTarget.value), released: false })}
         onPointerDown={(e) => e.currentTarget.setPointerCapture(e.pointerId)}
         onPointerUp={seek}
+        // A finger's pointerup doesn't always come.
+        onTouchEnd={seek}
+        onTouchCancel={seek}
         onKeyUp={seek}
         onBlur={seek}
       />

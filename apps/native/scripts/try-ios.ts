@@ -47,6 +47,7 @@ const SCRIPT = `(() => {
     songs: list.length,
     page: location.pathname,
     screen: [innerWidth, innerHeight],
+    short: screen.height - innerHeight,
     main: box(".main"),
     dock: box(".dock"),
   };
@@ -58,6 +59,8 @@ type Look = {
   now: string | null;
   button: string | null;
   open: boolean;
+  short: number;
+  main: number[] | null;
   hidden: boolean;
 };
 
@@ -72,10 +75,14 @@ const picture = (name: string) => {
 };
 
 const looks: Look[] = [];
-const log = join(mkdtempSync(join(tmpdir(), "looptone-")), "log.txt");
+let log = "";
 let read = 0;
 
+/** Start the app, with a log of its own. */
 function launch(): void {
+  log = join(mkdtempSync(join(tmpdir(), "looptone-")), "log.txt");
+  read = 0;
+  looks.length = 0;
   const env = {
     ...process.env,
     SIMCTL_CHILD_LOOPTONE_TRY: SCRIPT,
@@ -147,7 +154,33 @@ const seconds = (look: Look) => {
   return m * 60 + s;
 };
 
+/** End the app, if it runs. */
+function end(): void {
+  try {
+    simctl("terminate", "booted", ID);
+  } catch {
+    // It has ended by itself.
+  }
+}
+
+// A trial before this one may have left its songs.
+try {
+  simctl("uninstall", "booted", ID);
+} catch {
+  // It was not there.
+}
 simctl("install", "booted", app);
+// The page must fill the screen every time, and whether it did was once a matter of luck.
+for (let i = 1; i <= (library === "mock" ? 5 : 0); i++) {
+  launch();
+  const look = await until(`launch ${i}`, 60, (l) => l.t >= 2 && !!l.main);
+  console.log(`launch ${i}: ${look.short} too short`);
+  if (look.short > 0) {
+    picture("short");
+    throw new Error(`The page is ${look.short} shorter than the screen`);
+  }
+  end();
+}
 launch();
 try {
   const first = await until("a song plays", 60, (l) => l.button === "Pause" && seconds(l) >= 3);
@@ -163,9 +196,5 @@ try {
   picture("now-playing");
   console.log(`OK (${library}): "${first.song}", then "${next.song}", hidden: ${next.hidden}`);
 } finally {
-  try {
-    simctl("terminate", "booted", ID);
-  } catch {
-    // It has ended by itself.
-  }
+  end();
 }

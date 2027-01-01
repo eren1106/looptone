@@ -2,6 +2,7 @@ import { currentLine, type LyricLine, type Lyrics, type TrackId } from "@loopton
 import { useQuery } from "@tanstack/react-query";
 import { type ReactNode, useEffect, useRef } from "react";
 import { ChevronDownIcon, InfoIcon, NoteIcon } from "../components/Icons";
+import { touchScreen } from "../platform";
 import { queries } from "../queries";
 
 /** After the user scrolls the lyrics, they stay where the user put them for this long. */
@@ -191,7 +192,9 @@ function SyncedLyrics({
           </button>
         ))}
       </div>
-      <span className="np-credit">Lyrics from LRCLIB · Click a line to jump to it</span>
+      <span className="np-credit">
+        Lyrics from LRCLIB · {touchScreen ? "Tap" : "Click"} a line to jump to it
+      </span>
     </>
   );
 }

@@ -139,6 +139,8 @@ export const getArtistPlaylists = (id: string) =>
 export const getAlbum = (id: string) => get<Album>(`/api/album/${encodeURIComponent(id)}`);
 /** Songs to follow `id`, ranked by the owner's listening, each with why it is there. */
 export const getSuggestions = (id: VideoId) => get<Suggestion[]>(`/api/suggestions/${id}`);
+/** Home's "For you". Empty until the owner likes or finishes a song. */
+export const getForYou = () => get<Suggestion[]>("/api/for-you");
 export const getRadio = (from: RadioFrom, id: string) =>
   get<Suggestion[]>(`/api/radio/${from}/${encodeURIComponent(id)}`);
 export const getStats = (range: StatsRange) => get<Stats>(`/api/stats/${range}`);

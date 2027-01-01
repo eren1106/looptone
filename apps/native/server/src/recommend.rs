@@ -1,7 +1,7 @@
 //! Suggestions and radios. The owner's signals come from the plays and feedback tables, candidates
 //! from YouTube Music, and rank.rs puts them in order.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use futures_util::future::join_all;
@@ -13,7 +13,7 @@ use crate::error::Result;
 use crate::ladder::swap_query;
 use crate::library::{all, list_songs, playlist, track};
 use crate::rank::{
-    build_taste, play_signal, rank, Candidate, RankOptions, Signal, SignalKind, Taste,
+    artist_key, build_taste, play_signal, rank, Candidate, RankOptions, Signal, SignalKind, Taste,
 };
 use crate::song_order::SongList;
 use crate::taste::Taste as Picks;
@@ -149,6 +149,31 @@ impl Recommender {
         self.radio_from(self.db.read(|c| list_songs(c, list))?).await
     }
 
+    /// Home's "For you": what YouTube Music plays after the songs the owner likes best, one song an
+    /// artist. Empty until the owner likes or finishes a song.
+    pub async fn for_you(&self) -> Result<Vec<Suggestion>> {
+        let now = now_ms();
+        let taste = self.listening(now)?;
+        let mut liked: Vec<_> = taste.tracks.iter().filter(|(_, score)| **score > 0.0).collect();
+        liked.sort_by(|a, b| b.1.total_cmp(a.1).then_with(|| a.0.as_str().cmp(b.0.as_str())));
+        let seeds = self.db.read(|c| {
+            let mut artists = HashSet::new();
+            let mut seeds = Vec::new();
+            // The owner's own files stay out: their names are not sent to YouTube unasked.
+            for (id, _) in liked.iter().filter(|(id, _)| !id.is_local()) {
+                if seeds.len() == LIST_SEEDS {
+                    break;
+                }
+                let Some(song) = track(c, id)? else { continue };
+                if artists.insert(song.artists.first().map(|a| artist_key(&a.name))) {
+                    seeds.push(song);
+                }
+            }
+            Ok(seeds)
+        })?;
+        self.mix(&seeds, &taste, now).await
+    }
+
     /// Starts from the songs in a list that the owner likes best.
     async fn radio_from(&self, songs: Vec<SavedTrack>) -> Result<Vec<Suggestion>> {
         let now = now_ms();
@@ -159,6 +184,11 @@ impl Recommender {
         let score = |song: &Track| taste.tracks.get(&song.id).copied().unwrap_or(0.0);
         seeds.sort_by(|a, b| score(b).total_cmp(&score(a)));
         seeds.truncate(LIST_SEEDS);
+        self.mix(&seeds, &taste, now).await
+    }
+
+    /// What follows each of these songs, ranked together.
+    async fn mix(&self, seeds: &[Track], taste: &Taste, now: i64) -> Result<Vec<Suggestion>> {
         let answers = join_all(seeds.iter().map(|seed| self.up_next(seed))).await;
         // One song without an answer doesn't matter. When none has one, we are most likely offline.
         let (songs, failed): (Vec<_>, Vec<_>) = answers.into_iter().partition(Result::is_ok);
@@ -166,15 +196,16 @@ impl Recommender {
             return Err(e);
         }
         let songs = songs.into_iter().flatten().flatten().collect();
-        Ok(rank(&taste, songs, &RankOptions { now, limit: RADIO_SIZE, per_artist: 2 }))
+        Ok(rank(taste, songs, &RankOptions { now, limit: RADIO_SIZE, per_artist: 2 }))
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::library::{create_playlist, dislike, like};
+    use crate::library::{create_playlist, dislike, like, record_play};
     use crate::testing::{fake_youtube, fake_yt_dlp, id, page, song, FakeYoutube};
+    use crate::types::PlayReport;
 
     async fn setup() -> (Recommender, FakeYoutube) {
         let youtube = fake_youtube().await;
@@ -210,6 +241,40 @@ mod tests {
         assert_eq!(found[1].why, "Fans of A play this");
         youtube.page("next", "video_00005", serde_json::json!({}));
         assert_eq!(recommender.suggestions(&id(5).video().unwrap()).await.unwrap(), []);
+    }
+
+    #[tokio::test]
+    async fn for_you_follows_the_best_liked_songs_one_an_artist() {
+        let (recommender, youtube) = setup().await;
+        assert_eq!(recommender.for_you().await.unwrap(), []);
+        next(&youtube, &song(1, "A"), &[song(10, "X")]);
+        next(&youtube, &song(2, "A"), &[song(11, "Wrong")]);
+        next(&youtube, &song(3, "B"), &[song(12, "Y")]);
+        next(&youtube, &song(4, "C"), &[song(13, "Wrong")]);
+        let file = Track { id: TrackId::local("0123456789abcdef"), ..song(5, "D") };
+        recommender
+            .db
+            .write(|c| {
+                like(c, &file, None)?;
+                like(c, &song(1, "A"), None)?;
+                dislike(c, &song(4, "C"), now_ms())
+            })
+            .unwrap();
+        // Finished two days ago, so liked a little less than song 1.
+        for track in [song(2, "A"), song(3, "B")] {
+            let report = PlayReport {
+                played_at: now_ms() - 2 * 24 * 60 * 60 * 1000,
+                ms_listened: 200_000,
+                position_ms: 0,
+                ended: true,
+                track,
+            };
+            let id = report.track.id.to_string();
+            recommender.db.write(|c| record_play(c, &id, &report)).unwrap();
+        }
+        let found = recommender.for_you().await.unwrap();
+        assert_eq!(ids(&found), [id(10), id(12)]);
+        assert_eq!(found[0].why, "Fans of A play this");
     }
 
     #[tokio::test]

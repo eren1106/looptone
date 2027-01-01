@@ -19,8 +19,10 @@ import {
   putPlay,
   youtubeUnreachable,
 } from "../api";
+import { inIosApp } from "../platform";
 import { loadQueue, loadResume, loadVolume, saveQueue, saveResume, saveVolume } from "../storage";
 import { listenToAndroid, showOnAndroid } from "./androidMedia";
+import { IosOutput } from "./iosOutput";
 import { endKaraoke } from "./karaokeStore";
 import {
   finished,
@@ -32,7 +34,7 @@ import {
   startListen,
   toReport,
 } from "./listen";
-import { Output } from "./output";
+import { Output, type PlayerAudio } from "./output";
 import {
   type PlayerAction,
   type PlayerState,
@@ -59,7 +61,7 @@ export type Player = {
   state: PlayerState;
   dispatch: Dispatch<PlayerAction>;
   /** Play, pause, seek and volume live here. The reducer owns only the queue. */
-  audio: Output;
+  audio: PlayerAudio;
   togglePlay: () => void;
   /**
    * Play the list from `start`, or pause or resume that song when it is the one loaded already.
@@ -88,10 +90,22 @@ function restoredSecond(track: Track | null): number {
   return resumeFrom(resume.positionMs, track.durationMs) / 1000;
 }
 
+/** What plays the songs: the page itself, or the app around it on an iPhone. */
+function createAudio(startS: number): PlayerAudio {
+  if (!inIosApp) return new Output(loadVolume(), startS);
+  return new IosOutput(
+    loadVolume(),
+    startS,
+    (message) =>
+      window.__TAURI_INTERNALS__?.invoke("player", { message }) ??
+      Promise.reject(new Error("no app")),
+  );
+}
+
 export function usePlayer(notify: Notify): Player {
   const [state, dispatch] = useReducer(playerReducer, null, () => restorePlayer(loadQueue()));
   const track = current(state.queue);
-  const [audio] = useState(() => new Output(loadVolume(), restoredSecond(track)));
+  const [audio] = useState(() => createAudio(restoredSecond(track)));
   const restored = waiting(state);
 
   const { queue, suggested } = state;
@@ -156,7 +170,15 @@ export function usePlayer(notify: Notify): Player {
   const after = ended(state.queue);
   const nextTrack = after.play === "stop" ? null : current(after.queue);
   useEffect(() => audio.setNext(nextTrack), [audio, nextTrack]);
-  useEffect(() => audio.connect(), [audio]);
+  useEffect(
+    () =>
+      audio.connect((back) =>
+        dispatch(
+          back ? { type: "previous", positionMs: audio.currentTime * 1000 } : { type: "next" },
+        ),
+      ),
+    [audio],
+  );
 
   // Karaoke is on for one song: another song starting turns it off.
   const nowId = current(state.queue)?.id;
@@ -310,15 +332,15 @@ export function usePlayer(notify: Notify): Player {
   };
 }
 
-/** Media keys, lock screen and system media controls. */
+/** Media keys, lock screen and system media controls. The iPhone app's player has its own. */
 function useMediaSession(
-  audio: Output,
+  audio: PlayerAudio,
   track: Track | null,
   dispatch: Dispatch<PlayerAction>,
   resume: () => void,
 ) {
   useEffect(() => {
-    if (!("mediaSession" in navigator)) return;
+    if (inIosApp || !("mediaSession" in navigator)) return;
     navigator.mediaSession.metadata = track
       ? new MediaMetadata({
           title: track.title,
@@ -330,7 +352,7 @@ function useMediaSession(
   }, [track]);
 
   useEffect(() => {
-    if (!("mediaSession" in navigator)) return;
+    if (inIosApp || !("mediaSession" in navigator)) return;
     const session = navigator.mediaSession;
     const actions: [MediaSessionAction, MediaSessionActionHandler][] = [
       ["play", resume],

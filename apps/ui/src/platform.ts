@@ -1,25 +1,34 @@
-// Where the page runs: in a browser, in the desktop app, or in the Android app. Both apps are Tauri
-// apps, which put __TAURI_INTERNALS__ on the window; Android's webview says Android in its name.
+// Where the page runs: in a browser, in the desktop app, or in the Android or iPhone app. The apps are
+// Tauri apps, which put __TAURI_INTERNALS__ on the window; a phone's webview says which one it is.
 
 // Not in TypeScript's DOM types.
 declare global {
   interface Window {
-    /** Present inside the Looptone desktop and Android apps. */
+    /** Present inside the Looptone apps. */
     __TAURI_INTERNALS__?: { invoke: (command: string, args?: object) => Promise<unknown> };
   }
 }
 
 const inApp = "__TAURI_INTERNALS__" in window;
 
+const agent = navigator.userAgent;
+
 /**
- * Inside the Android app. A phone has no mini player window, no file manager to show a file in, no
+ * Inside the iPhone app. Apple's own player plays the songs there, since iOS stops a page's sound when
+ * the screen locks, and that player has no equalizer and no karaoke. An iPad calls itself a Mac.
+ */
+export const inIosApp =
+  inApp && (/iPhone|iPad/.test(agent) || (/Macintosh/.test(agent) && navigator.maxTouchPoints > 1));
+
+/**
+ * Inside the Android or iPhone app. A phone has no mini player window, no file manager to show a file in, no
  * folders of music the app can scan, and only the light model for karaoke: the others are slower
  * than the song there.
  */
-export const inAndroidApp = inApp && /Android/i.test(navigator.userAgent);
+export const inPhoneApp = inIosApp || (inApp && /Android/i.test(agent));
 
 /** Inside the desktop app, where the mini player is a window of its own that the app opens. */
-export const inDesktopApp = inApp && !inAndroidApp;
+export const inDesktopApp = inApp && !inPhoneApp;
 
 /** The newer Looptone the desktop app installs when it closes, or null when there is none. */
 export async function readyUpdate(): Promise<string | null> {

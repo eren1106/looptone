@@ -1,7 +1,7 @@
 import { KARAOKE_MODELS, type Track } from "@looptone/core";
 import { useEffect } from "react";
 import { formatTime } from "../format";
-import { inAndroidApp } from "../platform";
+import { inIosApp, inPhoneApp } from "../platform";
 import {
   downloadKaraokeModel,
   type KaraokeState,
@@ -28,6 +28,10 @@ import "./karaoke.css";
  * that says what karaoke is and sets it up: nothing is downloaded before the owner asks.
  */
 export function KaraokeButton({ track }: { track: Track | null }) {
+  return inIosApp ? null : <KaraokeControls track={track} />;
+}
+
+function KaraokeControls({ track }: { track: Track | null }) {
   const karaoke = useKaraoke();
   const { setup } = karaoke;
 
@@ -145,7 +149,7 @@ function Options({ state, on }: { state: KaraokeState; on: boolean }) {
         />
         {on && starting && <span className="hint">{leaving(state)}</span>}
       </label>
-      {!inAndroidApp && <BackingVocals state={state} />}
+      {!inPhoneApp && <BackingVocals state={state} />}
     </div>
   );
 }

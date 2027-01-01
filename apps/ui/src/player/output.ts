@@ -1,4 +1,4 @@
-import { type Track, videoIdOf } from "@looptone/core";
+import type { Track } from "@looptone/core";
 import { karaokeUrl, streamUrl } from "../api";
 import type { Live } from "../karaoke/live";
 import type { FromPage } from "../karaoke/player.worklet";
@@ -10,6 +10,7 @@ import {
   liveKaraoke,
   subscribeKaraoke,
 } from "./karaokeStore";
+import { loudnessOf } from "./loudness";
 import { BANDS, normalizationGain, SLEEP_FADE_S, type Sleep, transition } from "./sound";
 import { getSleep, getSound, setSleep, subscribe } from "./soundStore";
 
@@ -104,26 +105,6 @@ const FADE_OUT = FADE_IN.slice().reverse();
 function glide(param: AudioParam, value: number, ctx: AudioContext, seconds: number): void {
   if (ctx.state === "running") param.setTargetAtTime(value, ctx.currentTime, seconds);
   else param.value = value;
-}
-
-const loudness = new Map<string, Promise<number | null>>();
-
-/** YouTube's loudness for a song. Null for local files, and when the server can't tell. */
-function loudnessOf(track: Track): Promise<number | null> {
-  const id = videoIdOf(track.id);
-  if (!id) return Promise.resolve(null);
-  const known = loudness.get(id);
-  if (known) return known;
-  const job = fetch(`/api/loudness/${id}`)
-    .then((r) => (r.ok ? r.json() : null))
-    .then((body: { loudnessDb?: unknown } | null) =>
-      typeof body?.loudnessDb === "number" ? body.loudnessDb : null,
-    )
-    .catch(() => null);
-  loudness.set(id, job);
-  // Unknown may mean offline: ask again next time.
-  job.then((db) => db === null && loudness.delete(id));
-  return job;
 }
 
 /**
@@ -682,3 +663,26 @@ export class Output extends EventTarget {
     g.sleep.gain.setTargetAtTime(1, g.ctx.currentTime + 0.1, 0.05);
   }
 }
+
+/** What the rest of the app knows of Output, and of its stand-in on an iPhone (iosOutput.ts). */
+export type PlayerAudio = EventTarget &
+  Pick<
+    Output,
+    | "track"
+    | "paused"
+    | "readyState"
+    | "duration"
+    | "playbackRate"
+    | "currentTime"
+    | "volume"
+    | "muted"
+    | "play"
+    | "pause"
+    | "load"
+    | "stop"
+    | "setNext"
+  > & {
+    readonly error: object | null;
+    /** `onSkip` hears the lock screen's next and previous, where the page doesn't get them itself. */
+    connect: (onSkip: (back: boolean) => void) => () => void;
+  };

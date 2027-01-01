@@ -1,7 +1,7 @@
 import { songCount } from "../format";
 import { useDownloads } from "../library/useDownloads";
 import { useLibrary } from "../library/useLibrary";
-import { inAndroidApp } from "../platform";
+import { inPhoneApp } from "../platform";
 import type { Route } from "../route";
 import {
   FolderIcon,
@@ -50,7 +50,7 @@ export function Sidebar({ route, onNavigate }: Props) {
         <LibraryIcon />
         Library
       </button>
-      {!inAndroidApp && (
+      {!inPhoneApp && (
         <button
           type="button"
           className="nav"

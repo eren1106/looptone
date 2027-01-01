@@ -3,11 +3,17 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
 import { MiniWindow } from "./mini/channel";
+import { inIosApp } from "./platform";
 import { queryClient } from "./queries";
 import { followThemeChanges } from "./theme";
 import "./styles.css";
 
 followThemeChanges();
+// iOS would zoom in on every text field that is tapped, and stay there.
+if (inIosApp)
+  document
+    .querySelector('meta[name="viewport"]')
+    ?.setAttribute("content", "width=device-width, maximum-scale=1, viewport-fit=cover");
 
 const root = document.getElementById("root");
 if (!root) throw new Error("index.html has no #root element");

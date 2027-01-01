@@ -2,6 +2,7 @@ import { type ReactNode, useState } from "react";
 import { InfoIcon, KaraokeIcon, SettingsIcon, SoundIcon } from "../components/Icons";
 import { KaraokeSettings } from "../components/KaraokeSettings";
 import { SoundSettings } from "../components/SoundSettings";
+import { inIosApp } from "../platform";
 import type { Player } from "../player/usePlayer";
 import { type SettingsSection, useNavigation } from "../route";
 import { loadTheme, saveTheme, type Theme } from "../storage";
@@ -14,7 +15,7 @@ type Section = { id: SettingsSection; name: string; icon: ReactNode };
 const SECTIONS: Section[] = [
   { id: "general", name: "General", icon: <SettingsIcon /> },
   { id: "sound", name: "Sound", icon: <SoundIcon /> },
-  { id: "karaoke", name: "Karaoke", icon: <KaraokeIcon /> },
+  ...(inIosApp ? [] : [{ id: "karaoke", name: "Karaoke", icon: <KaraokeIcon /> } as const]),
   { id: "about", name: "About", icon: <InfoIcon /> },
 ];
 

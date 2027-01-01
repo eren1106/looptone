@@ -1,4 +1,5 @@
 import type { CSSProperties } from "react";
+import { inIosApp } from "../platform";
 import {
   BANDS,
   MAX_CROSSFADE_S,
@@ -77,48 +78,50 @@ export function SoundSettings() {
         <span className="switch" />
       </button>
 
-      <section className="sound-section" aria-labelledby="eq-title">
-        <div className="sound-row">
-          <h3 id="eq-title" className="sound-label">
-            Equalizer
-          </h3>
-          <span className="sound-value">{preset ?? "Custom"}</span>
-        </div>
-        <fieldset className="sound-chips" aria-label="Presets">
-          {(Object.keys(PRESETS) as Preset[]).map((name) => (
-            <button
-              key={name}
-              type="button"
-              aria-pressed={preset === name}
-              onClick={() => setSound({ eq: PRESETS[name] })}
-            >
-              {name}
-            </button>
-          ))}
-        </fieldset>
-        <div className="eq">
-          {BANDS.map((hz, i) => {
-            const db = sound.eq[i] ?? 0;
-            return (
-              <label key={hz} className="eq-band">
-                <span className="eq-db">{signed(db)}</span>
-                <input
-                  type="range"
-                  className="eq-slider"
-                  aria-label={`${bandLabel(hz)}Hz`}
-                  aria-valuetext={`${signed(db)} dB`}
-                  min={-MAX_EQ_DB}
-                  max={MAX_EQ_DB}
-                  step={1}
-                  value={db}
-                  onChange={(e) => setBand(i, Number(e.target.value))}
-                />
-                <span className="eq-hz">{bandLabel(hz)}</span>
-              </label>
-            );
-          })}
-        </div>
-      </section>
+      {!inIosApp && (
+        <section className="sound-section" aria-labelledby="eq-title">
+          <div className="sound-row">
+            <h3 id="eq-title" className="sound-label">
+              Equalizer
+            </h3>
+            <span className="sound-value">{preset ?? "Custom"}</span>
+          </div>
+          <fieldset className="sound-chips" aria-label="Presets">
+            {(Object.keys(PRESETS) as Preset[]).map((name) => (
+              <button
+                key={name}
+                type="button"
+                aria-pressed={preset === name}
+                onClick={() => setSound({ eq: PRESETS[name] })}
+              >
+                {name}
+              </button>
+            ))}
+          </fieldset>
+          <div className="eq">
+            {BANDS.map((hz, i) => {
+              const db = sound.eq[i] ?? 0;
+              return (
+                <label key={hz} className="eq-band">
+                  <span className="eq-db">{signed(db)}</span>
+                  <input
+                    type="range"
+                    className="eq-slider"
+                    aria-label={`${bandLabel(hz)}Hz`}
+                    aria-valuetext={`${signed(db)} dB`}
+                    min={-MAX_EQ_DB}
+                    max={MAX_EQ_DB}
+                    step={1}
+                    value={db}
+                    onChange={(e) => setBand(i, Number(e.target.value))}
+                  />
+                  <span className="eq-hz">{bandLabel(hz)}</span>
+                </label>
+              );
+            })}
+          </div>
+        </section>
+      )}
 
       <section className="sound-section" aria-labelledby="sleep-title">
         <h3 id="sleep-title" className="sound-label">

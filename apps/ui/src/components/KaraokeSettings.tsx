@@ -7,7 +7,7 @@ import {
 import { useEffect, useState } from "react";
 import { getKaraokeMade } from "../api";
 import { artistNames, formatBytes } from "../format";
-import { inAndroidApp } from "../platform";
+import { inPhoneApp } from "../platform";
 import {
   clearKaraokeSongs,
   downloadKaraokeModel,
@@ -36,8 +36,8 @@ export function KaraokeSettings() {
           Vocal remover
         </h3>
         {problem && <p className="hint">{problem}</p>}
-        {setup && inAndroidApp && <Model voices="light" />}
-        {setup && !inAndroidApp && (
+        {setup && inPhoneApp && <Model voices="light" />}
+        {setup && !inPhoneApp && (
           <fieldset aria-labelledby="karaoke-remover-title">
             {REMOVERS.map((r) => (
               <Model
@@ -49,7 +49,7 @@ export function KaraokeSettings() {
           </fieldset>
         )}
       </section>
-      {setup && !inAndroidApp && (
+      {setup && !inPhoneApp && (
         <div className="settings-row">
           <Model voices="lead" />
         </div>
@@ -73,7 +73,7 @@ const MODELS: Record<KaraokeVoices, { name: string; long: string; model: string;
     name: "Light",
     long: "light vocal remover",
     model: "Spleeter",
-    use: `${inAndroidApp ? "" : "For slower computers. "}You may still hear the singer faintly`,
+    use: `${inPhoneApp ? "" : "For slower computers. "}You may still hear the singer faintly`,
   },
   lead: {
     name: "Lead singer remover",
@@ -127,7 +127,7 @@ function Model({
   const canDownload = !unsupported && (model?.state === "missing" || model?.state === "failed");
   const text = (
     <span className="track-text">
-      {inAndroidApp ? (
+      {inPhoneApp ? (
         <span className="sound-label">{realName}</span>
       ) : (
         <span className="sound-label">
@@ -300,7 +300,7 @@ function MadeSongs() {
                 </span>
                 <span className="track-artist ellipsis">
                   {m.voices === "lead" && "With backing vocals · "}
-                  {m.voices === "light" && !inAndroidApp && "Light vocal remover · "}
+                  {m.voices === "light" && !inPhoneApp && "Light vocal remover · "}
                   {m.track ? artistNames(m.track) : m.id}
                 </span>
               </span>

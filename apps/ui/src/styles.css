@@ -1,5 +1,18 @@
 @import "@fontsource-variable/figtree";
 
+/* What a phone's clock and home bar cover, as lengths that Menu.tsx can read. */
+@property --safe-top {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --safe-bottom {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
 /* Each colour is light-dark(light, dark), and the color-scheme where it is declared picks one.
    Settings › General sets data-theme on <html> (index.html applies the saved choice before the
    first paint). Now Playing is dark in both themes, and on a phone so are the controls on it: they
@@ -31,6 +44,8 @@
 }
 
 :root {
+  --safe-top: env(safe-area-inset-top);
+  --safe-bottom: env(safe-area-inset-bottom);
   color-scheme: dark;
   font-family: "Figtree Variable", ui-sans-serif, system-ui, sans-serif;
   background: var(--bg);

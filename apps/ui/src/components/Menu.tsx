@@ -34,6 +34,14 @@ type Props = {
 
 const GAP = 6;
 const EDGE = 8;
+/** As much as that, or as what a phone's clock or home bar takes (styles.css). */
+const edge = (side: "top" | "bottom") =>
+  Math.max(
+    EDGE,
+    Number.parseFloat(
+      getComputedStyle(document.documentElement).getPropertyValue(`--safe-${side}`),
+    ) || 0,
+  );
 /** What the arrow keys move between. Left and Right move a slider. */
 const ITEMS = '[role="menuitem"], [role="menuitemcheckbox"], input[type="range"]';
 
@@ -66,8 +74,8 @@ export function Menu(props: Props) {
       Math.max(EDGE, align === "end" ? r.right - width : r.left),
       window.innerWidth - width - EDGE,
     );
-    const below = window.innerHeight - r.bottom - GAP - EDGE;
-    const above = r.top - GAP - EDGE;
+    const below = window.innerHeight - r.bottom - GAP - edge("bottom");
+    const above = r.top - GAP - edge("top");
     const wanted = menu.current?.scrollHeight ?? 0;
     setPlace(
       below >= Math.min(wanted, 320) || below >= above

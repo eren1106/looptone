@@ -36,6 +36,10 @@ const SONG_MS: i64 = 180_000;
 /// The yt-dlp that is installed, and the newest one.
 const YT_DLP: &str = "2026.01.01";
 
+/// The sound an iPhone picks: three silent minutes of AAC, laid out like YouTube's own files. They say
+/// their length twice, in the header and in the parts, and Apple's player can add the two up.
+const AAC: &[u8] = include_bytes!("mock/silence.m4a");
+
 /// From one letter to far too long, in scripts of different widths: what a layout must survive.
 const TITLES: [&str; 6] = [
     "Mock Song",
@@ -146,6 +150,7 @@ async fn youtube(
             // It names no size, so a download goes to yt-dlp, which saves it as the WAV file it is.
             let formats = json!([
                 { "itag": 251, "url": format!("http://{host}/media"), "mimeType": "audio/wav" },
+                { "itag": 140, "url": format!("http://{host}/aac"), "mimeType": "audio/mp4" },
                 { "itag": 136, "url": format!("http://{host}/media"), "mimeType": "video/mp4", "height": 720 },
             ]);
             json!({ "playabilityStatus": { "status": "OK" }, "streamingData": { "adaptiveFormats": formats } })
@@ -196,6 +201,7 @@ async fn outside(silence: PathBuf) -> Outside {
     let internet = Router::new()
         .route("/youtubei/v1/{what}", post(youtube))
         .route("/media", get(media))
+        .route("/aac", get(media).with_state(Arc::new(silence.with_extension("m4a"))))
         .route("/lrclib/{what}", get(lrclib))
         .route("/yt-dlp", get(|| async { Json(json!({ "tag_name": YT_DLP })) }))
         .with_state(Arc::new(silence.clone()));
@@ -275,6 +281,7 @@ pub async fn server(
     fs::create_dir_all(data_dir)?;
     let silence = data_dir.join("silence.wav");
     fs::write(&silence, wav(SONG_MS as usize, &[]))?;
+    fs::write(silence.with_extension("m4a"), AAC)?;
     let app = App::new(data_dir, "0.0.0".into(), outside(silence.clone()).await)?;
     fill(&app, long_list, &data_dir.join("music"), &silence)?;
     Ok(Server { listener, router: router(app, ui_dir, None), toolbox: None, wake: Wake::default() })

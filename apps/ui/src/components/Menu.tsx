@@ -9,6 +9,8 @@ import {
   useState,
 } from "react";
 import { createPortal } from "react-dom";
+import { useLayer } from "../back";
+import { onAndroid } from "../platform";
 
 type Place = { left: number; top?: number; bottom?: number; maxHeight: number };
 
@@ -54,6 +56,7 @@ export function Menu(props: Props) {
     setPlace(null);
     if (refocus) button.current?.focus();
   };
+  useLayer("menu", open && onAndroid, () => close(false));
 
   useLayoutEffect(() => {
     if (!open || !button.current) return;

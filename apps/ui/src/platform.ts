@@ -22,12 +22,15 @@ const agent = navigator.userAgent;
 export const inIosApp =
   inApp && (/iPhone|iPad/.test(agent) || (/Macintosh/.test(agent) && navigator.maxTouchPoints > 1));
 
+/** Android, in the app or its browser: its Back button closes what is open before it leaves a screen. */
+export const onAndroid = /Android/i.test(agent);
+
 /**
  * Inside the Android or iPhone app. A phone has no mini player window, no file manager to show a file in, no
  * folders of music the app can scan, and only the light model for karaoke: the others are slower
  * than the song there.
  */
-export const inPhoneApp = inIosApp || (inApp && /Android/i.test(agent));
+export const inPhoneApp = inIosApp || (inApp && onAndroid);
 
 /**
  * Whether songs made for karaoke are kept. They are saved as Ogg files, which an iPhone's player can't

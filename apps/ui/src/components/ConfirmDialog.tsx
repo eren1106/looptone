@@ -1,4 +1,6 @@
 import { useEffect, useRef } from "react";
+import { useLayer } from "../back";
+import { onAndroid } from "../platform";
 
 type Props = {
   open: boolean;
@@ -13,6 +15,7 @@ type Props = {
 export function ConfirmDialog({ open, title, body, confirmLabel, onConfirm, onCancel }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const cancel = useRef<HTMLButtonElement>(null);
+  useLayer("dialog", open && onAndroid, onCancel);
 
   useEffect(() => {
     const el = dialog.current;

@@ -10,6 +10,7 @@ import {
 } from "@looptone/core";
 import { useQuery } from "@tanstack/react-query";
 import { type CSSProperties, useEffect, useRef, useState } from "react";
+import { useLayer } from "../back";
 import { Cover } from "../components/Cover";
 import { DownloadButton } from "../components/DownloadButton";
 import { CheckIcon, ChevronDownIcon } from "../components/Icons";
@@ -17,6 +18,7 @@ import { KaraokeButton } from "../components/Karaoke";
 import { LikeButton } from "../components/LikeButton";
 import { artistNames, formatDuration } from "../format";
 import { useAudioState } from "../player/useAudioState";
+import { onAndroid } from "../platform";
 import type { Player } from "../player/usePlayer";
 import { queries } from "../queries";
 import { LyricsPanel, LyricsStrip } from "./LyricsPanel";
@@ -38,6 +40,12 @@ export function NowPlaying({ player, onClose }: Props) {
   /** On a phone, the lyrics fill the screen in place of the song. Wider screens show both. */
   const [lyricsFull, setLyricsFull] = useState(false);
 
+  useLayer(
+    "lyrics",
+    lyricsFull,
+    () => setLyricsFull(false),
+    () => setLyricsFull(true),
+  );
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape" && !e.defaultPrevented) onClose();
@@ -170,6 +178,8 @@ function UploadPicker({ track, onPick }: { track: Track; onPick: (upload: Track)
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
 
+  const close = () => setOpen(false);
+  useLayer("menu", open && onAndroid, close);
   useEffect(() => {
     if (!open) return;
     const onDown = (e: PointerEvent) => {

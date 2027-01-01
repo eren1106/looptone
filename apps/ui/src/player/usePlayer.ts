@@ -31,6 +31,7 @@ import {
   seeked,
   startListen,
   toReport,
+  withLength,
 } from "./listen";
 import { Output } from "./output";
 import {
@@ -164,6 +165,7 @@ export function usePlayer(notify: Notify): Player {
 
   useEffect(() => {
     const positionMs = () => audio.currentTime * 1000;
+    const lengthMs = () => (Number.isFinite(audio.duration) ? audio.duration * 1000 : 0);
     const update = (change: (l: Listen) => Listen) => {
       if (listen.current) listen.current = change(listen.current);
     };
@@ -171,7 +173,7 @@ export function usePlayer(notify: Notify): Player {
       [
         "ended",
         () => {
-          update((l) => finished(l, Number.isFinite(audio.duration) ? audio.duration * 1000 : 0));
+          update((l) => finished(l, lengthMs()));
           report();
           // The next song may already play: its time must not count toward this listen.
           listen.current = null;
@@ -198,7 +200,7 @@ export function usePlayer(notify: Notify): Player {
         () => {
           if (audio.paused || !listen.current) return;
           const before = listen.current.msListened;
-          update((l) => heard(l, positionMs()));
+          update((l) => heard(withLength(l, lengthMs()), positionMs()));
           // Past 30 s the listen counts as a play: tell the server now, in case nothing follows.
           if (before < SKIP_MS && listen.current.msListened >= SKIP_MS) report();
           else if (Date.now() - savedAt.current >= SAVE_RESUME_EVERY_MS) keep();

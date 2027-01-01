@@ -291,6 +291,12 @@ pub fn artist(page: &Value, id: &str) -> Artist {
     }
 }
 
+/// The page id of the full list behind an artist's top songs, whose rows do have their length.
+pub fn all_top_songs(page: &Value) -> Option<&str> {
+    let link = "/title/runs/0/navigationEndpoint/browseEndpoint/browseId";
+    Some(text_at(shelf(page, "Top songs"), link)).filter(|id| id.starts_with("VL"))
+}
+
 /// The box at the top of an album's or a playlist's page.
 fn header(page: &Value) -> Option<&Value> {
     ["musicResponsiveHeaderRenderer", "musicDetailHeaderRenderer"]

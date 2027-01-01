@@ -135,7 +135,28 @@ impl Catalog {
     }
 
     pub async fn artist(&self, id: &str) -> Result<Artist> {
-        Ok(pages::artist(&self.youtube.browse(page_id(id, "UC")?).await?, id))
+        let page = self.youtube.browse(page_id(id, "UC")?).await?;
+        let mut artist = pages::artist(&page, id);
+        if let Some(list) = pages::all_top_songs(&page) {
+            self.fill_lengths(&mut artist.top_songs, list).await;
+        }
+        Ok(artist)
+    }
+
+    /// Artist pages give no lengths, so take them from the list. A failure here only costs those.
+    async fn fill_lengths(&self, songs: &mut [Track], list: &str) {
+        let page = match self.youtube.browse(json!({ "browseId": list })).await {
+            Ok(page) => page,
+            Err(e) => return eprintln!("No lengths for an artist's top songs: {}", e.message()),
+        };
+        let mut reader = PlaylistReader::default();
+        reader.read(&page);
+        let listed = reader.done().tracks;
+        for song in songs.iter_mut().filter(|song| song.duration_ms == 0) {
+            if let Some(same) = listed.iter().find(|one| one.id == song.id) {
+                song.duration_ms = same.duration_ms;
+            }
+        }
     }
 
     /// Every playlist of a channel. YouTube Music's page stops at ten.
@@ -340,6 +361,27 @@ mod tests {
         let (answer, ()) = tokio::join!(catalog.artist_playlists("UC1"), fails);
         assert!(answer.is_err());
         assert!(catalog.artist_playlists("UC/../x").await.is_err());
+    }
+
+    #[tokio::test]
+    async fn an_artists_top_songs_take_their_length_from_the_full_list() {
+        let (catalog, youtube, _runs) = setup().await;
+        let unknown = |n| Track { duration_ms: 0, ..song(n, "a") };
+        let top = vec![page::song_row(&unknown(1)), page::song_row(&unknown(2))];
+        let mut answer = page::artist("Mock Artist", top, vec![]);
+        answer["contents"][0]["musicShelfRenderer"]["title"] =
+            json!({ "runs": [page::link("Top songs", "VLmock")] });
+        youtube.page("browse", "\"UC1\"", answer);
+        // Without the list the page still opens.
+        let lengths = |artist: Artist| -> Vec<i64> {
+            artist.top_songs.iter().map(|song| song.duration_ms).collect()
+        };
+        assert_eq!(lengths(catalog.artist("UC1").await.unwrap()), [0, 0]);
+
+        let rows = vec![page::song_row(&song(2, "a")), page::song_row(&song(3, "a"))];
+        youtube.page("browse", "VLmock", page::playlist("Top songs", "", rows, None));
+        let known = song(2, "a").duration_ms;
+        assert_eq!(lengths(catalog.artist("UC1").await.unwrap()), [0, known]);
     }
 
     #[tokio::test]

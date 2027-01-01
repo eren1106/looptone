@@ -21,12 +21,13 @@ const SCRIPT = `(() => {
   const list = document.querySelectorAll('.main button[aria-label^="Play "]');
   if (!window.tryPlayed && t >= 3 && list.length) { window.tryPlayed = t; list[0].click(); }
   const bar = find('input[aria-label="Song position"]');
-  // A finger on the bar's dot, which goes to the second "to" or only touches it. Safari moves the bar.
+  // A finger that only touches the bar's handle, or comes down half a minute past it and goes to the
+  // second "to". Safari moves the bar.
   const touch = (to) => {
     const { left, top, width, height } = bar.getBoundingClientRect();
     const DOT = 12;
     const x = (second) => left + DOT / 2 + (width - DOT) * (second * 1000 / Number(bar.max));
-    const from = Number(bar.value) / 1000;
+    const from = Number(bar.value) / 1000 + (to === undefined ? 0 : 30);
     const send = (type, second) => {
       const at = { pageX: x(second), pageY: top + height / 2, clientX: x(second), clientY: top + height / 2 };
       const finger = new Touch({ identifier: 7, target: bar, ...at });

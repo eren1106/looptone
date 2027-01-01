@@ -1,4 +1,4 @@
-import { type CSSProperties, useEffect, useState } from "react";
+import { type CSSProperties, type TouchEvent, useEffect, useState } from "react";
 import { formatDuration, formatTime } from "../format";
 
 /** A slider's white part, from 0 to 1. */
@@ -26,6 +26,10 @@ const ARRIVED_MS = 1000;
 /** A jump that never shows up (a failed seek) stops holding the bar after this long. */
 const GIVE_UP_MS = 3000;
 
+/** The bar's handle (styles.css), and how near its middle a finger has hold of it. */
+const HANDLE_PX = 12;
+const HOLD_PX = 16;
+
 /** The song's position, its length, and the bar between them. The seek happens on release. */
 export function SeekBar({ song, positionMs, durationMs, onSeek }: Props) {
   const active = song !== null;
@@ -36,6 +40,21 @@ export function SeekBar({ song, positionMs, durationMs, onSeek }: Props) {
     if (!drag || drag.released) return;
     onSeek(drag.ms);
     setDrag({ ...drag, released: true });
+  };
+  // An iPhone moves a slider only by its handle, which is small to hit. So wherever the finger comes
+  // down, the handle is there before iOS looks for it.
+  const bringHandle = (e: TouchEvent<HTMLInputElement>) => {
+    const bar = e.currentTarget;
+    const finger = e.touches[0];
+    if (!finger || bar.disabled) return;
+    const { left, width } = bar.getBoundingClientRect();
+    const room = width - HANDLE_PX;
+    const at = finger.clientX - left - HANDLE_PX / 2;
+    const max = Number(bar.max);
+    if (Math.abs(at - (Number(bar.value) / max) * room) <= HOLD_PX) return;
+    bar.value = String(Math.min(1, Math.max(0, at / room)) * max);
+    bar.getBoundingClientRect(); // Moves the handle now, and not with the next frame.
+    setDrag({ song, ms: Number(bar.value), released: false });
   };
   useEffect(() => {
     if (drag?.released && Math.abs(positionMs - drag.ms) < ARRIVED_MS) setDrag(null);
@@ -64,6 +83,7 @@ export function SeekBar({ song, positionMs, durationMs, onSeek }: Props) {
         onInput={(e) => setDrag({ song, ms: Number(e.currentTarget.value), released: false })}
         onPointerDown={(e) => e.currentTarget.setPointerCapture(e.pointerId)}
         onPointerUp={seek}
+        onTouchStart={bringHandle}
         // A finger's pointerup doesn't always come.
         onTouchEnd={seek}
         onTouchCancel={seek}

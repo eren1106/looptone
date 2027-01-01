@@ -227,9 +227,11 @@ p {
 }
 
 .main {
+  /* The space under the last block. */
+  --end: 48px;
   flex: 999 1 560px;
   min-width: 0;
-  padding: 20px 32px 48px;
+  padding: 20px 32px var(--end);
   display: flex;
   flex-direction: column;
   gap: 36px;
@@ -2587,8 +2589,9 @@ p {
   }
 
   .main {
+    --end: 32px;
     border-radius: 0;
-    padding: 16px 16px 32px;
+    padding: 16px 16px var(--end);
     gap: 28px;
   }
 

@@ -221,6 +221,9 @@ legend.taste-legend {
   background: linear-gradient(transparent, var(--bg) 30%);
 }
 
+/* Down to the edge of the screen, where the page ends with a space that would show what scrolls by. */
 .main .taste-foot {
+  bottom: calc(-1 * var(--end));
+  margin-bottom: calc(-1 * var(--end));
   background: linear-gradient(transparent, var(--panel) 30%);
 }

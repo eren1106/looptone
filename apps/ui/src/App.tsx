@@ -12,7 +12,7 @@ import { DownloadsProvider } from "./library/useDownloads";
 import { LibraryProvider } from "./library/useLibrary";
 import { MiniBroadcast } from "./mini/channel";
 import { MiniPip, useMiniPlayer } from "./mini/useMiniPlayer";
-import { inDesktopApp } from "./platform";
+import { inDesktopApp, inIosApp } from "./platform";
 import { endAndroidSplash } from "./player/androidMedia";
 import { type CurrentSong, usePaused } from "./player/nowPlaying";
 import { RadioContext } from "./player/radio";
@@ -31,6 +31,7 @@ import { PlaylistScreen } from "./screens/Playlist";
 import { type FocusRequest, SearchScreen } from "./screens/Search";
 import { SettingsScreen } from "./screens/Settings";
 import { StatsScreen } from "./screens/Stats";
+import { slides } from "./screens/sheet";
 import { FirstTaste, TasteScreen } from "./screens/Taste";
 
 const HOME: Route = { name: "home" };
@@ -78,14 +79,23 @@ export function App() {
     [playingId, paused],
   );
   const [queueOpen, setQueueOpen] = useState(true);
-  /** Now Playing covers the screens until it is closed or the user goes to another screen. */
-  const [lyricsOpen, setLyricsOpen] = useState(false);
-  const showNowPlaying = lyricsOpen && playingId !== null;
-  const closeNowPlaying = useCallback(() => setLyricsOpen(false), []);
-  useLayer("now-playing", showNowPlaying, closeNowPlaying, () => setLyricsOpen(playingId !== null));
+  /**
+   * Now Playing covers the screens until it is closed or the user goes to another screen. On a phone it
+   * slides up when it opens, unless it is "there" at once, and shows for a moment more as it closes.
+   */
+  const [sheet, setSheet] = useState<"open" | "there" | "closing" | null>(null);
+  const showNowPlaying = sheet !== null && playingId !== null;
+  const closeNowPlaying = useCallback(() => setSheet(slides() ? "closing" : null), []);
+  useLayer(
+    "now-playing",
+    showNowPlaying && sheet !== "closing",
+    // An iPhone slides it away itself, along with the swipe, and back again on a swipe forward.
+    () => (inIosApp ? setSheet(null) : closeNowPlaying()),
+    () => setSheet(playingId === null ? null : inIosApp ? "there" : "open"),
+  );
   // The last song left the queue. The next one must not open Now Playing by itself.
   useEffect(() => {
-    if (playingId === null) setLyricsOpen(false);
+    if (playingId === null) setSheet(null);
   }, [playingId]);
 
   /**
@@ -116,7 +126,7 @@ export function App() {
       setShownKey(key);
       setRoute(to);
       setDepth(depth);
-      setLyricsOpen(false);
+      setSheet(null);
       setSearchFocus(null);
     },
     [leftAt],
@@ -134,7 +144,7 @@ export function App() {
     [show],
   );
   const toTop = useCallback(() => {
-    setLyricsOpen(false);
+    setSheet(null);
     main.current?.scrollTo({ top: 0, behavior: "smooth" });
   }, []);
   /**
@@ -310,7 +320,15 @@ export function App() {
       <DownloadsProvider notify={notify}>
         <NavigationContext.Provider value={navigation}>
           <RadioContext.Provider value={player.startRadio}>
-            <div className={showNowPlaying ? "shell np-open" : "shell"}>
+            <div
+              className={showNowPlaying ? "shell np-open" : "shell"}
+              data-sheet={sheet ?? undefined}
+              onAnimationEnd={(e) => {
+                if (e.animationName !== "np-down") return;
+                e.currentTarget.style.removeProperty("--np-down");
+                setSheet(null);
+              }}
+            >
               <div className="np-stage">
                 <div className="shell-body" inert={showNowPlaying}>
                   <Sidebar route={route} onNavigate={startOver} />
@@ -327,20 +345,19 @@ export function App() {
                 </div>
                 {showNowPlaying && <NowPlaying player={player} onClose={closeNowPlaying} />}
               </div>
-              {!showNowPlaying && (
-                <PhoneDock
-                  player={player}
-                  route={route}
-                  onNavigate={startOver}
-                  onOpenNowPlaying={() => setLyricsOpen(true)}
-                />
-              )}
+              <PhoneDock
+                player={player}
+                route={route}
+                covered={showNowPlaying}
+                onNavigate={startOver}
+                onOpenNowPlaying={() => setSheet("open")}
+              />
               <PlayerBar
                 player={player}
                 queueOpen={queueOpen}
                 onToggleQueue={() => setQueueOpen((open) => !open)}
                 lyricsOpen={showNowPlaying}
-                onToggleLyrics={() => setLyricsOpen((open) => !open)}
+                onToggleLyrics={() => (showNowPlaying ? closeNowPlaying() : setSheet("open"))}
                 mini={mini.control}
               />
               <Toast message={toast} onDismiss={dismissToast} />

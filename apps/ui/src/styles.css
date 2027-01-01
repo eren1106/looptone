@@ -2,10 +2,12 @@
 
 /* Each colour is light-dark(light, dark), and the color-scheme where it is declared picks one.
    Settings › General sets data-theme on <html> (index.html applies the saved choice before the
-   first paint). Now Playing is dark in both themes: it declares the colours again, under its own
-   color-scheme, since a child inherits them already picked. */
+   first paint). Now Playing is dark in both themes, and on a phone so are the controls on it: they
+   declare the colours again, under their own color-scheme, since a child inherits them already
+   picked. */
 :root,
-.np {
+.np,
+.player {
   --pink: light-dark(#d6284f, #ff4e6b);
   /* Liked songs only: the liked heart and the Liked songs tile. */
   --red: light-dark(#e0002c, #ff0436);
@@ -2561,6 +2563,8 @@ p {
   /* Edge to edge: a phone has no room for gaps between panels. The small viewport height keeps
      the dock above the browser's own toolbar. */
   .shell {
+    /* Now Playing's controls, and the phone's home bar under them. */
+    --np-bar: calc(88px + env(safe-area-inset-bottom));
     height: 100dvh;
     min-height: 0;
     padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
@@ -2573,7 +2577,7 @@ p {
     gap: 28px;
   }
 
-  /* Now Playing has no controls of its own yet: it keeps the player bar. */
+  /* Now Playing has no controls of its own: it keeps the player bar. */
   .shell:not(.np-open) .player {
     display: none;
   }
@@ -2606,11 +2610,18 @@ p {
     font-size: 40px;
   }
 
-  /* Now Playing shows the song itself: its bar keeps only the controls and the seek bar. */
+  /* Now Playing shows the song itself: its bar keeps only the controls and the seek bar. They lie on
+     Now Playing, which covers the screen from edge to edge (nowPlaying.css). */
   .shell.np-open .player {
-    height: auto;
+    color-scheme: dark;
+    color: var(--text);
+    position: absolute;
+    inset: auto 0 0;
+    z-index: 2;
+    height: var(--np-bar);
     grid-template-columns: minmax(0, 1fr);
-    padding: 8px 16px calc(8px + env(safe-area-inset-bottom));
+    padding: 0 calc(16px + env(safe-area-inset-right)) env(safe-area-inset-bottom)
+      calc(16px + env(safe-area-inset-left));
   }
 
   .shell.np-open :is(.player-track, .player-side) {

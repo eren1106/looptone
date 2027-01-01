@@ -21,6 +21,8 @@ const IN_LIBRARY = new Set<Route["name"]>(["library", "liked", "downloaded", "lo
 type Props = {
   player: Player;
   route: Route;
+  /** Now Playing lies over it. */
+  covered: boolean;
   onNavigate: (route: Route) => void;
   onOpenNowPlaying: () => void;
 };
@@ -29,11 +31,11 @@ type Props = {
  * At phone width, in place of the sidebar and the player bar: the song playing, docked above five
  * tabs at the bottom, inside thumb reach. Hidden on wider screens by CSS.
  */
-export function PhoneDock({ player, route, onNavigate, onOpenNowPlaying }: Props) {
+export function PhoneDock({ player, route, covered, onNavigate, onOpenNowPlaying }: Props) {
   const tab = (name: "home" | "search" | "library" | "stats" | "settings") =>
     (name === "library" ? IN_LIBRARY.has(route.name) : route.name === name) ? "page" : undefined;
   return (
-    <div className="dock">
+    <div className="dock" inert={covered}>
       <MiniBar player={player} onOpen={onOpenNowPlaying} />
       <nav className="dock-tabs" aria-label="Main">
         <button

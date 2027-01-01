@@ -24,6 +24,7 @@ import type { Player } from "../player/usePlayer";
 import { queries } from "../queries";
 import { LyricsPanel, LyricsStrip } from "./LyricsPanel";
 import { SongVideo } from "./SongVideo";
+import { useSheetDrag } from "./sheet";
 import "./nowPlaying.css";
 
 type Props = { player: Player; onClose: () => void };
@@ -46,6 +47,8 @@ export function NowPlaying({ player, onClose }: Props) {
     () => setLyricsFull(false),
     () => setLyricsFull(true),
   );
+
+  const drag = useSheetDrag(onClose);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -71,6 +74,8 @@ export function NowPlaying({ player, onClose }: Props) {
       className={lyricsFull ? "np np-lyrics-full" : "np"}
       aria-label="Now playing"
       style={tint ? ({ "--np-tint": tint } as CSSProperties) : undefined}
+      // The lyrics scroll under the finger instead.
+      {...(lyricsFull ? {} : drag)}
     >
       <button type="button" className="icon-btn np-close" aria-label="Close" onClick={onClose}>
         <ChevronDownIcon size={24} />

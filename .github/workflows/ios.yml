@@ -85,7 +85,7 @@ jobs:
           }
           escape() { sed -e 's/%/%25/g' -e 's/\r//g' | cut -c1-600 | awk '{printf "%s%%0A", $0}'; }
           if ! try 2>&1 | tee "$RUNNER_TEMP/try.log"; then
-            echo "::error title=Simulator::$( (grep -nE "error" "$RUNNER_TEMP/try.log" | tail -n 25; tail -n 45 "$RUNNER_TEMP/try.log") | escape)"
+            echo "::error title=Simulator::$( (grep "too long" "$RUNNER_TEMP/try.log" | head -n 1; grep "^TRY" "$RUNNER_TEMP/try.log" | tail -n 4; grep -nE "error" "$RUNNER_TEMP/try.log" | tail -n 25; tail -n 45 "$RUNNER_TEMP/try.log") | escape)"
             exit 1
           fi
           echo "::notice title=Simulator::$(grep -E "^(TRY|OK|launch)|too long" "$RUNNER_TEMP/try.log" | awk '!/^TRY/ || NR % 8 == 0' | tail -n 40 | escape)"

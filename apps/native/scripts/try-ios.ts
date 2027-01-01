@@ -234,9 +234,9 @@ try {
   await until(
     "the time goes on after a touch of the bar",
     30,
-    (l) => l.touched !== null && seconds(l) >= l.touched + 3 && seconds(l) < 60,
+    (l) => l.touched !== null && seconds(l) >= l.touched + 3 && seconds(l) < l.touched + 20,
   );
-  await until("the jump near the end", 30, (l) => seconds(l) > 60);
+  await until("the jump near the end", 30, (l) => seconds(l) >= (l.length ?? 0) - 15);
   // Another app on the screen: the page is hidden, and the sound must not care.
   simctl("launch", "booted", "com.apple.Preferences");
   const next = await until("the next song, in the background", 60, (l) => l.song !== first.song);

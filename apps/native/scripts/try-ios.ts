@@ -1,0 +1,125 @@
+// Try the iPhone app on a simulator: start a song, open another app, and see that the song plays on
+// and the next one follows. `node scripts/try-ios.ts <app> <folder for pictures> [mock|youtube]`. Needs
+// a Mac, and the app built with `tauri.ts ios --target aarch64-sim --debug --features mock`.
+import { execFileSync, spawn } from "node:child_process";
+import { mkdirSync } from "node:fs";
+import { join } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
+
+const [app, pictures, library = "mock"] = process.argv.slice(2);
+if (!app || !pictures)
+  throw new Error("usage: node scripts/try-ios.ts <app> <folder> [mock|youtube]");
+const ID = "app.looptone.ios";
+
+/** What the page is asked every second: it presses play on a song, later jumps near its end. */
+const SCRIPT = `(() => {
+  const t = (window.tryTime = (window.tryTime ?? 0) + 1);
+  const find = (css) => document.querySelector(css);
+  const list = document.querySelectorAll('.main button[aria-label^="Play "]');
+  if (!window.tryPlayed && t >= 3 && list.length) { window.tryPlayed = t; list[0].click(); }
+  const bar = find('input[aria-label="Song position"]');
+  if (window.tryPlayed && !window.tryJumped && t >= window.tryPlayed + 8 && bar && !bar.disabled) {
+    window.tryJumped = t;
+    const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set;
+    set.call(bar, String(Number(bar.max) - 14000));
+    bar.dispatchEvent(new Event("input", { bubbles: true }));
+    setTimeout(() => bar.dispatchEvent(new FocusEvent("focusout", { bubbles: true })), 50);
+  }
+  const box = (css) => { const r = find(css)?.getBoundingClientRect(); return r && [r.top, r.bottom].map(Math.round); };
+  return {
+    t,
+    song: find(".dock-song .track-title")?.textContent ?? null,
+    now: find(".time-now")?.textContent ?? null,
+    length: bar ? Math.round(Number(bar.max) / 1000) : null,
+    button: find(".dock-player .dock-btn")?.getAttribute("aria-label") ?? null,
+    loading: find(".dock-player .dock-btn")?.getAttribute("aria-busy") ?? null,
+    toast: find(".toast-region")?.textContent || null,
+    hidden: document.hidden,
+    songs: list.length,
+    page: location.pathname,
+    screen: [innerWidth, innerHeight],
+    main: box(".main"),
+    dock: box(".dock"),
+  };
+})()`;
+
+type Look = {
+  t: number;
+  song: string | null;
+  now: string | null;
+  button: string | null;
+  hidden: boolean;
+};
+
+const simctl = (...args: string[]) =>
+  execFileSync("xcrun", ["simctl", ...args], {
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "inherit"],
+  });
+const picture = (name: string) => {
+  mkdirSync(pictures, { recursive: true });
+  simctl("io", "booted", "screenshot", "--type=jpeg", join(pictures, `${library}-${name}.jpg`));
+};
+
+const looks: Look[] = [];
+function launch() {
+  const child = spawn("xcrun", ["simctl", "launch", "--console-pty", "booted", ID], {
+    env: {
+      ...process.env,
+      SIMCTL_CHILD_LOOPTONE_TRY: SCRIPT,
+      ...(library === "mock" ? { SIMCTL_CHILD_LOOPTONE_MOCK: "1" } : {}),
+    },
+  });
+  let rest = "";
+  const hear = (data: Buffer) => {
+    const lines = (rest + data).split(/\r?\n/);
+    rest = lines.pop() ?? "";
+    for (const line of lines) {
+      console.log(line);
+      const look = line.match(/TRY (\{.*\})/)?.[1];
+      if (look) looks.push(JSON.parse(look));
+    }
+  };
+  child.stdout.on("data", hear);
+  child.stderr.on("data", hear);
+  return child;
+}
+
+async function until(what: string, seconds: number, done: (look: Look) => boolean): Promise<Look> {
+  for (let i = 0; i < seconds * 4; i++) {
+    const last = looks.at(-1);
+    if (last && done(last)) return last;
+    await sleep(250);
+  }
+  picture("stuck");
+  throw new Error(`It took too long: ${what}. Last seen: ${JSON.stringify(looks.at(-1))}`);
+}
+
+const seconds = (look: Look) => {
+  const [m = 0, s = 0] = (look.now ?? "0:00").split(":").map(Number);
+  return m * 60 + s;
+};
+
+simctl("install", "booted", app);
+const child = launch();
+try {
+  const first = await until("a song plays", 60, (l) => l.button === "Pause" && seconds(l) >= 3);
+  picture("playing");
+  await until("the jump near the end", 30, (l) => seconds(l) > 60);
+  // Another app on the screen: the page is hidden, and the sound must not care.
+  simctl("launch", "booted", "com.apple.Preferences");
+  const next = await until("the next song, in the background", 60, (l) => l.song !== first.song);
+  await until("the next song plays", 30, (l) => l.button === "Pause" && seconds(l) >= 5);
+  simctl("launch", "booted", ID);
+  await sleep(3000);
+  picture("back");
+  console.log(`OK (${library}): "${first.song}", then "${next.song}", hidden: ${next.hidden}`);
+} finally {
+  child.kill();
+  try {
+    simctl("terminate", "booted", ID);
+  } catch {
+    // It has ended by itself.
+  }
+}
+process.exit(0);

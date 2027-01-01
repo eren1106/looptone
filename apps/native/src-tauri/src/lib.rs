@@ -1,15 +1,20 @@
 // The Looptone app: a window that shows the UI of a Looptone server, which is a part of the app
-// (apps/native/server). What only Android needs is in the plugin in apps/native/plugin.
+// (apps/native/server). What only Android needs is in the plugin in apps/native/plugin; what only an
+// iPhone needs is in ios.rs.
 
+#[cfg(target_os = "ios")]
+mod ios;
 #[cfg(desktop)]
 mod updates;
 
+#[cfg(target_os = "ios")]
+use ios::config;
 #[cfg(desktop)]
 use looptone_server::{Config, Program, Source};
 use tauri::{
     async_runtime, AppHandle, Manager, Url, WebviewUrl, WebviewWindowBuilder, WindowEvent,
 };
-#[cfg(mobile)]
+#[cfg(target_os = "android")]
 use tauri_plugin_looptone::{config, plugin};
 #[cfg(desktop)]
 use {
@@ -37,8 +42,15 @@ pub fn run() {
             updates::ready_update,
             updates::restart_to_update
         ]);
-    #[cfg(mobile)]
+    #[cfg(target_os = "android")]
     let builder = builder.plugin(plugin());
+    #[cfg(target_os = "ios")]
+    let builder = builder
+        .invoke_handler(tauri::generate_handler![ios::player])
+        // iOS may end the page to free memory while another app is on the screen.
+        .on_web_content_process_terminate(|page| {
+            let _ = page.reload();
+        });
     builder
         .setup(|app| {
             let port = std::env::var("LOOPTONE_PORT")
@@ -66,6 +78,10 @@ pub fn run() {
             // The main window plays the music, so closing it quits the app, mini player included.
             if window.label() == "main" && matches!(event, WindowEvent::Destroyed) {
                 window.app_handle().exit(0);
+            }
+            #[cfg(target_os = "ios")]
+            if matches!(event, WindowEvent::Resumed) {
+                ios::shown_again(window.app_handle());
             }
         })
         .build(tauri::generate_context!())
@@ -105,13 +121,22 @@ fn show(app: &AppHandle, page: Url) -> tauri::Result<()> {
     }
 }
 
-/// A phone's main window opens on `page` itself (tauri.android.conf.json makes none before it).
+/// A phone's main window opens on `page` itself (tauri.android.conf.json and tauri.ios.conf.json
+/// make none before it).
 /// Android loads a window's first page late, so one shown until the server is ready could replace
 /// the server's page and stay. The Back button could return to it too. The phone
 /// keeps its splash screen until `page` says that it shows (Splash.kt).
 #[cfg(mobile)]
 fn show(app: &AppHandle, page: Url) -> tauri::Result<()> {
-    WebviewWindowBuilder::new(app, "main", WebviewUrl::External(page)).build()?;
+    let window = WebviewWindowBuilder::new(app, "main", WebviewUrl::External(page));
+    // The page's own color, as on the launch screen, so that nothing flashes before it shows.
+    #[cfg(target_os = "ios")]
+    let window = window.background_color(tauri::window::Color(0x0F, 0x0C, 0x0C, 0xFF));
+    let _window = window.build()?;
+    #[cfg(target_os = "ios")]
+    ios::set_up(&_window)?;
+    #[cfg(all(target_os = "ios", feature = "mock"))]
+    ios::try_out(_window);
     Ok(())
 }
 
@@ -156,8 +181,23 @@ fn start_server(app: &AppHandle, port: u16) -> Result<Url, String> {
     if let Some(token) = &config.token {
         page.query_pairs_mut().append_pair("token", token);
     }
-    let server = async_runtime::block_on(looptone_server::Server::open(listener, config))
-        .map_err(|e| format!("The Looptone server can't start: {}", e.message()))?;
+    #[cfg(target_os = "ios")]
+    let songs = ios::Songs {
+        server: page.join("/").expect("a path"),
+        token: config.token.clone(),
+    };
+    let server = async_runtime::block_on(async {
+        #[cfg(feature = "mock")]
+        if std::env::var_os("LOOPTONE_MOCK").is_some() {
+            let data = config.data_dir.join("mock");
+            let _ = std::fs::remove_dir_all(&data);
+            return looptone_server::mock::server(listener, &data, config.ui_dir, 200).await;
+        }
+        looptone_server::Server::open(listener, config).await
+    })
+    .map_err(|e| format!("The Looptone server can't start: {}", e.message()))?;
+    #[cfg(target_os = "ios")]
+    ios::start_player(app, songs, server.wake());
     async_runtime::spawn(async {
         if let Err(e) = server.run().await {
             eprintln!("The Looptone server stopped: {}", e.message());

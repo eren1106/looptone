@@ -1,6 +1,6 @@
 # Looptone apps
 
-One Tauri 2 project builds the Windows, Mac and Android apps. The server is a part of the app:
+One Tauri 2 project builds the Windows, Mac, Android and iPhone apps. The server is a part of the app:
 `server/`, a Rust library that the app runs in its own process on `127.0.0.1:4517`, then loads the
 UI from. The page and `/stream` share one origin, so Web Audio works (Phase 0, spike 2). Quitting
 the app stops the server. On Windows a job object also stops any yt-dlp it started, even if the app
@@ -105,6 +105,27 @@ build). It needs the Android SDK, the NDK (`NDK_HOME`) and a JDK. The APK is
 - Signing: Gradle's `android.injected.signing.*` properties name the key, as
   `.github/workflows/android.yml` does. Without them the APK is unsigned (release) or signed with
   a debug key.
+
+## iPhone
+
+For one's own iPhone, without the App Store or a Mac. `.github/workflows/ios.yml` builds an unsigned
+IPA on GitHub's Mac on every push to the `ios-app` branch, or from "Run workflow" on the Actions tab.
+
+1. Download `looptone-ios` from the run's page and unzip it.
+2. Install it with [Sideloadly](https://sideloadly.io) over USB, which signs it with an Apple ID.
+3. On the iPhone, turn on Settings → Privacy & Security → Developer Mode, and trust the Apple ID
+   under Settings → General → VPN & Device Management.
+
+With a free Apple ID the app stops opening after 7 days, until Sideloadly signs it again. Installing
+over the old one, with the same Apple ID, keeps the library.
+
+- `player/`: plays the songs with Apple's player, because iOS stops a page's sound when the screen
+  locks. `engine.rs` holds the rules and runs on any computer (`cargo test`); `ios.rs` is the
+  player, the lock screen and calls. `cargo clippy --target aarch64-apple-ios` checks it without
+  a Mac. The page's side is `apps/ui/src/player/iosOutput.ts`.
+- Not there: karaoke and the equalizer, which need the page's own sound, and yt-dlp, which iOS
+  doesn't let an app run. A song that YouTube gives no direct link to doesn't play.
+- On a Mac: `pnpm ios:build`. `scripts/try-ios.ts` tries the app on a simulator, as the workflow does.
 
 ## Details
 

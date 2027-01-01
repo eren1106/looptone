@@ -1,7 +1,7 @@
 # Looptone
 
 Self-hosted music player. pnpm workspace: `packages/core` (pure logic), `apps/ui` (React, Vite),
-`apps/native` (Tauri around the server: the Windows, Mac and Android apps).
+`apps/native` (Tauri around the server: the Windows, Mac, Android and iPhone apps).
 
 The server is `apps/native/server` (Rust): inside the apps, and on its own for the browser and
 `pnpm dev`.

@@ -53,7 +53,7 @@ struct Player {
     events: Vec<Event>,
 }
 
-fn song(id: &str, seconds: f64) -> Song {
+fn song(id: &str) -> Song {
     Song {
         id: id.into(),
         url: format!("/{id}"),
@@ -61,7 +61,6 @@ fn song(id: &str, seconds: f64) -> Song {
         artist: "Mock Artist".into(),
         album: String::new(),
         artwork_url: String::new(),
-        duration_ms: seconds * 1000.0,
         gain: 1.0,
     }
 }
@@ -134,8 +133,8 @@ fn ended(next: Option<&str>) -> Event {
 #[test]
 fn the_next_song_follows_by_itself() {
     let mut p = Player::with(&[("a", 60.0), ("b", 60.0)]);
-    p.start(song("a", 60.0));
-    p.tell(Command::Next { song: Some(song("b", 60.0)) });
+    p.start(song("a"));
+    p.tell(Command::Next { song: Some(song("b")) });
     p.wait(59.5);
     assert_eq!(p.on(), (Some("a".into()), true));
     assert!(p.engine.songs[1].is_some(), "loaded ahead");
@@ -155,8 +154,8 @@ fn the_next_song_follows_by_itself() {
 #[test]
 fn a_song_on_repeat_follows_itself() {
     let mut p = Player::with(&[("a", 30.0)]);
-    p.start(song("a", 30.0));
-    p.tell(Command::Next { song: Some(song("a", 30.0)) });
+    p.start(song("a"));
+    p.tell(Command::Next { song: Some(song("a")) });
     p.wait(31.0);
     assert_eq!(p.on(), (Some("a".into()), true));
     assert!(p.state().position < 2.0);
@@ -164,25 +163,11 @@ fn a_song_on_repeat_follows_itself() {
 }
 
 #[test]
-fn a_length_counted_twice_is_halved() {
-    assert_eq!(true_length(510.4, 255_000.0), 255.2);
-    assert_eq!(true_length(255.2, 255_000.0), 255.2);
-    assert_eq!(true_length(510.4, 0.0), 510.4);
-    assert_eq!(true_length(2.0, 1_000.0), 2.0);
-    let mut p = Player::with(&[("a", 120.0), ("b", 60.0)]);
-    p.start(song("a", 60.0));
-    p.tell(Command::Next { song: Some(song("b", 60.0)) });
-    assert_eq!(p.state().duration, 60.0);
-    p.wait(60.5);
-    assert_eq!(p.on(), (Some("b".into()), true));
-}
-
-#[test]
 fn songs_fade_into_each_other() {
     let mut p = Player::with(&[("a", 60.0), ("b", 60.0)]);
     p.settings(6.0, Sleep::Off);
-    p.start(song("a", 60.0));
-    p.tell(Command::Next { song: Some(song("b", 60.0)) });
+    p.start(song("a"));
+    p.tell(Command::Next { song: Some(song("b")) });
     p.wait(57.0);
     assert_eq!(p.on(), (Some("b".into()), true));
     let (new, old) = p.volumes();
@@ -196,10 +181,10 @@ fn songs_fade_into_each_other() {
 #[test]
 fn skipping_to_a_loaded_song_uses_it() {
     let mut p = Player::with(&[("a", 60.0), ("b", 60.0)]);
-    p.start(song("a", 60.0));
-    p.tell(Command::Next { song: Some(song("b", 60.0)) });
+    p.start(song("a"));
+    p.tell(Command::Next { song: Some(song("b")) });
     p.wait(45.0);
-    p.start(song("b", 60.0));
+    p.start(song("b"));
     assert_eq!((p.engine.now, p.engine.decks[1].loads), (1, 1));
     assert!(!p.engine.decks[0].on);
     p.wait(1.0);
@@ -210,13 +195,13 @@ fn skipping_to_a_loaded_song_uses_it() {
 #[test]
 fn a_song_that_fails_gets_one_more_try() {
     let mut p = Player::with(&[("a", 60.0)]);
-    p.start(song("a", 60.0));
+    p.start(song("a"));
     p.wait(20.0);
     p.engine.decks[0].broken = true;
     p.wait(1.0);
     assert!(p.state().playing && p.state().position >= 19.0, "{:?}", p.state());
     // A song that never loads is given up.
-    p.start(song("gone", 60.0));
+    p.start(song("gone"));
     p.wait(2.0);
     let state = p.state();
     assert_eq!((state.failed, state.playing), (true, false));
@@ -226,7 +211,7 @@ fn a_song_that_fails_gets_one_more_try() {
 #[test]
 fn a_call_pauses_and_the_song_goes_on_after_it() {
     let mut p = Player::with(&[("a", 60.0)]);
-    p.start(song("a", 60.0));
+    p.start(song("a"));
     p.wait(5.0);
     // iOS may stop the player first and say why after.
     p.engine.decks[0].on = false;
@@ -248,7 +233,7 @@ fn a_call_pauses_and_the_song_goes_on_after_it() {
 #[test]
 fn unplugged_headphones_pause_for_good() {
     let mut p = Player::with(&[("a", 60.0)]);
-    p.start(song("a", 60.0));
+    p.start(song("a"));
     p.wait(5.0);
     p.engine.decks[0].on = false;
     p.wait(10.0);
@@ -261,7 +246,7 @@ fn unplugged_headphones_pause_for_good() {
 #[test]
 fn the_sleep_timer_fades_out_and_pauses() {
     let mut p = Player::with(&[("a", 600.0), ("b", 60.0)]);
-    p.start(song("a", 600.0));
+    p.start(song("a"));
     p.settings(0.0, Sleep::At { at: p.now + 60_000.0 });
     p.wait(55.0);
     assert!((p.volumes().0 - 0.5).abs() < 0.02, "{:?}", p.volumes());
@@ -275,8 +260,8 @@ fn the_sleep_timer_fades_out_and_pauses() {
 #[test]
 fn sleep_at_the_end_of_the_song_starts_no_other() {
     let mut p = Player::with(&[("a", 30.0), ("b", 60.0)]);
-    p.start(song("a", 30.0));
-    p.tell(Command::Next { song: Some(song("b", 60.0)) });
+    p.start(song("a"));
+    p.tell(Command::Next { song: Some(song("b")) });
     p.settings(5.0, Sleep::EndOfSong);
     p.wait(40.0);
     assert_eq!(p.on(), (Some("a".into()), false));
@@ -286,7 +271,7 @@ fn sleep_at_the_end_of_the_song_starts_no_other() {
 #[test]
 fn volume_follows_the_song_and_the_settings() {
     let mut p = Player::with(&[("a", 60.0)]);
-    p.start(Song { gain: 1.4, ..song("a", 60.0) });
+    p.start(Song { gain: 1.4, ..song("a") });
     assert_eq!(p.volumes().0, 1.0);
     p.tell(Command::Gain { id: "a".into(), gain: 0.5 });
     p.tell(Command::Settings { volume: 0.5, crossfade_s: 0.0, sleep: Sleep::Off });
@@ -296,7 +281,7 @@ fn volume_follows_the_song_and_the_settings() {
 #[test]
 fn the_page_hears_of_every_command_and_of_the_time() {
     let mut p = Player::with(&[("a", 60.0)]);
-    p.start(song("a", 60.0));
+    p.start(song("a"));
     let Some(Event::State(state)) = p.events.last() else { panic!("{:?}", p.events) };
     assert_eq!((state.seq, state.playing), (2, true));
     p.events.clear();
@@ -314,10 +299,10 @@ fn the_page_and_the_player_speak_the_same_language() {
         let message = format!(r#"{{"seq":7,"command":{command}}}"#);
         serde_json::from_str::<Message>(&message).unwrap().command
     };
-    let json = r#"{"id":"a","url":"/a","title":"Mock a","artist":"Mock Artist","album":"","artworkUrl":"","durationMs":60000,"gain":1}"#;
+    let json = r#"{"id":"a","url":"/a","title":"Mock a","artist":"Mock Artist","album":"","artworkUrl":"","gain":1}"#;
     assert_eq!(
         read(&format!(r#"{{"type":"load","song":{json},"fromS":1.5}}"#)),
-        Command::Load { song: song("a", 60.0), from_s: 1.5 }
+        Command::Load { song: song("a"), from_s: 1.5 }
     );
     assert_eq!(read(r#"{"type":"next","song":null}"#), Command::Next { song: None });
     assert_eq!(read(r#"{"type":"play"}"#), Command::Play);

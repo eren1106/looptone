@@ -12,7 +12,6 @@ type IosSong = {
   artist: string;
   album: string;
   artworkUrl: string;
-  durationMs: number;
   gain: number;
 };
 
@@ -259,7 +258,6 @@ export class IosOutput extends EventTarget {
       artist: track.artists.map((a) => a.name).join(", "),
       album: track.album?.name ?? "",
       artworkUrl: track.artworkUrl,
-      durationMs: track.durationMs,
       gain: this.gainOf(track),
     };
   }

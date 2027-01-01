@@ -31,8 +31,6 @@ pub struct Song {
     pub artist: String,
     pub album: String,
     pub artwork_url: String,
-    /// As YouTube gives it, to the second. 0 when it is not known.
-    pub duration_ms: f64,
     /// Evens out the volume between songs. At most 1: Apple's player can't play louder than the file.
     pub gain: f64,
 }
@@ -180,17 +178,6 @@ pub struct Engine<D> {
     told_at: f64,
 }
 
-/// A song's true length. Apple's player counts the length of YouTube's AAC files twice: once from
-/// the file's header and once from its pieces.
-fn true_length(measured: f64, known_ms: f64) -> f64 {
-    let known = known_ms / 1000.0;
-    if known > 0.0 && (measured - 2.0 * known).abs() <= 3.0 && measured > known + 3.0 {
-        measured / 2.0
-    } else {
-        measured
-    }
-}
-
 impl<D: Deck> Engine<D> {
     pub fn new(decks: [D; 2]) -> Engine<D> {
         Engine {
@@ -243,7 +230,7 @@ impl<D: Deck> Engine<D> {
 
     pub fn state(&mut self) -> State {
         let status = self.decks[self.now].status();
-        let duration = self.length(&status);
+        let duration = status.duration;
         State {
             seq: self.seq,
             id: self.song().map(|song| song.id.clone()),
@@ -253,11 +240,6 @@ impl<D: Deck> Engine<D> {
             duration: duration.unwrap_or(0.0),
             failed: self.failed,
         }
-    }
-
-    fn length(&self, status: &Status) -> Option<f64> {
-        let known = self.song().map_or(0.0, |song| song.duration_ms);
-        status.duration.map(|measured| true_length(measured, known))
     }
 
     pub fn handle(&mut self, message: Message, now: f64) {
@@ -382,7 +364,7 @@ impl<D: Deck> Engine<D> {
             return;
         }
         let status = self.decks[self.now].status();
-        let length = self.length(&status);
+        let length = status.duration;
         let left = length.map(|length| length - status.position);
         match status.phase {
             Phase::Failed if self.steady_from.is_none() => {
@@ -517,7 +499,7 @@ impl<D: Deck> Engine<D> {
             Sleep::At { at } => (at - now) / 1000.0,
             Sleep::EndOfSong => {
                 let status = self.decks[self.now].status();
-                match self.length(&status) {
+                match status.duration {
                     Some(length) => length - status.position - SLEEP_LEAD_S,
                     None => return 1.0,
                 }

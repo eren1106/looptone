@@ -38,7 +38,10 @@ const YT_DLP: &str = "2026.01.01";
 
 /// The sound an iPhone picks: three silent minutes of AAC, laid out like YouTube's own files. They say
 /// their length twice, in the header and in the parts, and Apple's player can add the two up.
-const AAC: &[u8] = include_bytes!("mock/silence.m4a");
+pub(crate) const AAC: &[u8] = include_bytes!("mock/silence.m4a");
+
+/// Songs from Home and some others come without a length, so an iPhone must find it out by itself.
+const KNOWN_MS: i64 = if cfg!(target_os = "ios") { 0 } else { SONG_MS };
 
 /// From one letter to far too long, in scripts of different widths: what a layout must survive.
 const TITLES: [&str; 6] = [
@@ -72,7 +75,7 @@ fn song(n: usize) -> Track {
         title: if n < TITLES.len() { title(n).into() } else { format!("{} {n}", title(n)) },
         artists: singers.into_iter().map(artist).collect(),
         album: Some(album(n % 9)),
-        duration_ms: SONG_MS,
+        duration_ms: KNOWN_MS,
         artwork_url: String::new(),
         kind: TrackKind::OfficialAudio,
     }

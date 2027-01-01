@@ -21,6 +21,7 @@ mod lrc;
 mod lyrics;
 #[cfg(any(test, feature = "mock"))]
 pub mod mock;
+mod one_length;
 mod pages;
 mod rank;
 mod recommend;

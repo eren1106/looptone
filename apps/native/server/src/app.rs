@@ -26,6 +26,7 @@ use crate::link::{playlist_in, LinkProblem};
 use crate::local::LocalFiles;
 use crate::lrc::Lyrics;
 use crate::lyrics::{LyricsStore, LRCLIB};
+use crate::one_length::one_length;
 use crate::recommend::Recommender;
 use crate::reveal::reveal;
 use crate::song_order::SongList;
@@ -294,20 +295,25 @@ async fn loudness(State(app): AppState, Path(id): Path<String>) -> Answer<Value>
     Ok(Json(serde_json::json!({ "loudnessDb": loudness })))
 }
 
-/// A song's sound: its file when it is on this computer, else from YouTube.
+/// A song's sound.
 async fn stream(
     State(app): AppState,
     Path(id): Path<String>,
     headers: HeaderMap,
 ) -> Result<Response> {
-    let id = track_id(&id)?;
-    if let Some(file) = app.file_of(&id)? {
-        if let Some(served) = serve_song(&file, &headers).await {
+    let song = sound_of(&app, &track_id(&id)?, &headers).await?;
+    Ok(if cfg!(target_os = "ios") { one_length(&headers, song).await } else { song })
+}
+
+/// A song's file when it is on this computer, else its sound from YouTube.
+async fn sound_of(app: &App, id: &TrackId, headers: &HeaderMap) -> Result<Response> {
+    if let Some(file) = app.file_of(id)? {
+        if let Some(served) = serve_song(&file, headers).await {
             return Ok(served);
         }
     }
     let video = id.video().ok_or_else(|| Error::missing("This song's file is gone"))?;
-    from_youtube(&app, &video, StreamKind::Audio, &headers).await
+    from_youtube(app, &video, StreamKind::Audio, headers).await
 }
 
 /// A song's picture with no sound, for Now Playing's video. Always from YouTube.

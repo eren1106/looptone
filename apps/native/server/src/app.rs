@@ -544,6 +544,7 @@ mod tests {
             found["artists"],
             json!([{ "id": "UC1", "name": "Mock Artist", "artworkUrl": "" }])
         );
+        assert_eq!(found["artistsFailed"], false);
         // The search for the top result failed, which costs nothing else.
         assert_eq!(found["topArtist"], Value::Null);
         assert_eq!(s.youtube.tube().asked[0].1["query"], "mock song");

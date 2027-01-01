@@ -48,7 +48,7 @@ import {
 
 /**
  * The server answered, and refused. `status` tells a playlist that changed (409) from one that is
- * gone (404), and YouTube out of reach (502) from the rest.
+ * gone (404), YouTube out of reach (502) and YouTube refusing searches (429) from the rest.
  */
 export class HttpError extends Error {
   constructor(

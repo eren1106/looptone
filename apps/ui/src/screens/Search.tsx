@@ -50,7 +50,7 @@ export function SearchScreen(props: Props) {
   const input = useRef<HTMLInputElement>(null);
   const trimmed = query.trim();
   const link = parseYoutubeLink(trimmed);
-  const { data: results, fresh, error } = useSearchResults(link ? "" : trimmed);
+  const { data: results, fresh, error, retry, retrying } = useSearchResults(link ? "" : trimmed);
   const songs = results?.songs.slice(0, SONGS_SHOWN) ?? [];
   const artists = results?.artists.slice(0, ARTISTS_SHOWN) ?? [];
   const topArtist = results?.topArtist ?? null;
@@ -85,6 +85,7 @@ export function SearchScreen(props: Props) {
           ? {
               songs: [await client.fetchQuery(queries.song(link.videoId))],
               artists: [],
+              artistsFailed: false,
               topArtist: null,
             }
           : await client.fetchQuery(queries.search(trimmed));
@@ -227,6 +228,21 @@ export function SearchScreen(props: Props) {
           )}
           {artists.length > 0 && (
             <Artists artists={artists} onOpen={(id) => onNavigate({ name: "artist", id })} />
+          )}
+          {results.artistsFailed && (
+            <section className="section" aria-labelledby="artists-heading">
+              <h2 id="artists-heading" className="section-title">
+                Artists
+              </h2>
+              <div>
+                <p className="muted" role="status">
+                  Couldn't load artists.
+                </p>
+                <button type="button" className="ghost-btn" disabled={retrying} onClick={retry}>
+                  {retrying ? "Trying again…" : "Try again"}
+                </button>
+              </div>
+            </section>
           )}
         </div>
       )}

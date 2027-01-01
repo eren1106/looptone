@@ -15,6 +15,7 @@ const track = (title: string): Track => ({
 const results: SearchResults = {
   songs: ["one", "two", "three", "four", "five", "six"].map(track),
   artists: [],
+  artistsFailed: false,
   topArtist: null,
 };
 
@@ -63,7 +64,7 @@ describe("Enter in search", () => {
   });
 
   test("does nothing when no song matched", () => {
-    expect(enterAction({ songs: [], artists: [], topArtist: null }, false, false)).toBeNull();
+    expect(enterAction({ ...results, songs: [] }, false, false)).toBeNull();
   });
 
   test("with an artist on top plays the artist's top songs, like the card's Play button", () => {

@@ -200,12 +200,13 @@ button.heat[aria-pressed="true"] {
 .hours-bars {
   display: flex;
   gap: 3px;
-  height: 96px;
 }
 
-/* The whole column is the button, so a short bar is still easy to hit. */
+/* The whole column is the button, so a short bar is still easy to hit. The height is set here
+   because a fieldset doesn't stretch its children to its own: they would be 0 px tall. */
 .hours-bar {
   flex: 1;
+  height: 96px;
   display: flex;
   align-items: flex-end;
   padding: 0;

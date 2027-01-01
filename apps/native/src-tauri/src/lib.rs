@@ -130,18 +130,31 @@ fn show(app: &AppHandle, page: Url) -> tauri::Result<()> {
 /// Android loads a window's first page late, so one shown until the server is ready could replace
 /// the server's page and stay. The Back button could return to it too. The phone
 /// keeps its splash screen until `page` says that it shows (Splash.kt).
-#[cfg(mobile)]
+#[cfg(target_os = "android")]
 fn show(app: &AppHandle, page: Url) -> tauri::Result<()> {
-    let window = WebviewWindowBuilder::new(app, "main", WebviewUrl::External(page));
-    // The page's own color, as on the launch screen, so that nothing flashes before it shows.
-    #[cfg(target_os = "ios")]
-    let window = window.background_color(tauri::window::Color(0x0F, 0x0C, 0x0C, 0xFF));
-    let _window = window.build()?;
-    #[cfg(target_os = "ios")]
-    ios::set_up(&_window)?;
-    #[cfg(all(target_os = "ios", feature = "mock"))]
-    ios::try_out(_window);
+    WebviewWindowBuilder::new(app, "main", WebviewUrl::External(page)).build()?;
     Ok(())
+}
+
+/// The window is made and set up in one go on the main thread. In between, iOS could lay the page out
+/// without the space behind the clock and the home bar, and the page would stay that much too short.
+#[cfg(target_os = "ios")]
+fn show(app: &AppHandle, page: Url) -> tauri::Result<()> {
+    let handle = app.clone();
+    app.run_on_main_thread(move || {
+        let window = WebviewWindowBuilder::new(&handle, "main", WebviewUrl::External(page))
+            // The page's own color, as on the launch screen, so that nothing flashes before it shows.
+            .background_color(tauri::window::Color(0x0F, 0x0C, 0x0C, 0xFF))
+            .build()
+            .and_then(|window| ios::set_up(&window).map(|()| window));
+        match window {
+            Ok(_window) => {
+                #[cfg(feature = "mock")]
+                ios::try_out(_window);
+            }
+            Err(e) => eprintln!("Looptone: can't show the main window: {e}"),
+        }
+    })
 }
 
 /// Open the mini player, or bring it forward if it is already open. The UI calls this through

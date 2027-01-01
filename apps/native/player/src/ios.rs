@@ -60,6 +60,8 @@ struct AvDeck {
     /// Counts the jumps that are done, and the jumps asked for.
     landed: Arc<AtomicUsize>,
     jumps: usize,
+    /// Why this song failed is in the log.
+    explained: bool,
 }
 
 impl AvDeck {
@@ -78,6 +80,7 @@ impl AvDeck {
             jump: None,
             landed: Arc::default(),
             jumps: 0,
+            explained: false,
         }
     }
 
@@ -124,6 +127,7 @@ impl Deck for AvDeck {
             self.item = Some(item);
         }
         self.start = Some(from_s);
+        self.explained = false;
     }
 
     fn unload(&mut self) {
@@ -194,6 +198,9 @@ impl Deck for AvDeck {
             } else {
                 Phase::Waiting
             };
+            if phase == Phase::Failed && !std::mem::replace(&mut self.explained, true) {
+                eprintln!("Looptone: can't play the song: {:?}", item.error());
+            }
             Status {
                 phase,
                 position: self.start.or(self.jump).unwrap_or(time),

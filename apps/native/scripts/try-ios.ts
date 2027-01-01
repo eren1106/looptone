@@ -12,7 +12,7 @@ if (!app || !pictures)
   throw new Error("usage: node scripts/try-ios.ts <app> <folder> [mock|youtube]");
 const ID = "app.looptone.ios";
 
-/** What the page is asked every second: it presses play on a song, later jumps near its end. */
+/** What the page is asked every second: it presses play on a song, later drags the bar near its end. */
 const SCRIPT = `(() => {
   const t = (window.tryTime = (window.tryTime ?? 0) + 1);
   const find = (css) => document.querySelector(css);
@@ -21,18 +21,40 @@ const SCRIPT = `(() => {
   const list = document.querySelectorAll('.main button[aria-label^="Play "]');
   if (!window.tryPlayed && t >= 3 && list.length) { window.tryPlayed = t; list[0].click(); }
   const bar = find('input[aria-label="Song position"]');
-  if (window.tryPlayed && !window.tryJumped && t >= window.tryPlayed + 8 && bar && !bar.disabled) {
+  // A finger on the bar's dot, which goes to the second "to" or only touches it. Safari moves the bar.
+  const touch = (to) => {
+    const { left, top, width, height } = bar.getBoundingClientRect();
+    const DOT = 12;
+    const x = (second) => left + DOT / 2 + (width - DOT) * (second * 1000 / Number(bar.max));
+    const from = Number(bar.value) / 1000;
+    const send = (type, second) => {
+      const at = { pageX: x(second), pageY: top + height / 2, clientX: x(second), clientY: top + height / 2 };
+      const finger = new Touch({ identifier: 7, target: bar, ...at });
+      const on = type === "touchend" ? [] : [finger];
+      bar.dispatchEvent(new TouchEvent(type, { bubbles: true, cancelable: true, touches: on, targetTouches: on, changedTouches: [finger] }));
+    };
+    const steps = [["touchstart", from], ...(to === undefined ? [] : [["touchmove", (from + to) / 2], ["touchmove", to]]), ["touchend", to ?? from]];
+    steps.forEach((step, i) => setTimeout(() => send(...step), i * 50));
+  };
+  if (!window.tryBar && bar) {
+    window.tryBar = [];
+    for (const type of ["input", "change"]) bar.addEventListener(type, () => window.tryBar.push(type));
+  }
+  // On a phone the bar is on Now Playing.
+  if (window.tryPlayed && t === window.tryPlayed + 6) find(".dock-song")?.click();
+  if (window.tryPlayed && window.tryTouched === undefined && t >= window.tryPlayed + 8 && bar && !bar.disabled) {
+    window.tryTouched = Number(bar.value) / 1000;
+    window.tryTouchedAt = t;
+    touch();
+  }
+  if (window.tryTouchedAt && !window.tryJumped && t >= window.tryTouchedAt + 7) {
     window.tryJumped = t;
-    const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set;
-    set.call(bar, String(Number(bar.max) - 14000));
-    bar.dispatchEvent(new Event("input", { bubbles: true }));
-    setTimeout(() => bar.dispatchEvent(new FocusEvent("focusout", { bubbles: true })), 50);
+    touch(Number(bar.max) / 1000 - 14);
   }
   const box = (css) => { const r = find(css)?.getBoundingClientRect(); return r && [r.top, r.bottom].map(Math.round); };
-  // Long after the jump the app is back on the screen: open Now Playing.
+  // Long after the jump the app is back on the screen, with Now Playing open.
   if (window.tryJumped && !window.tryOpened && t >= window.tryJumped + 32) {
     window.tryOpened = t;
-    find(".dock-song")?.click();
   }
   // There, set up karaoke, which then starts.
   const setUp = find(".karaoke-primary");
@@ -43,11 +65,13 @@ const SCRIPT = `(() => {
   }
   return {
     t,
-    song: find(".dock-song .track-title")?.textContent ?? null,
+    song: find(".player-song .track-title")?.textContent ?? null,
     now: find(".time-now")?.textContent ?? null,
     length: bar ? Math.round(Number(bar.max) / 1000) : null,
-    button: find(".dock-player .dock-btn")?.getAttribute("aria-label") ?? null,
-    loading: find(".dock-player .dock-btn")?.getAttribute("aria-busy") ?? null,
+    button: find(".play-btn")?.getAttribute("aria-label") ?? null,
+    loading: find(".play-btn")?.getAttribute("aria-busy") ?? null,
+    touched: window.tryTouched ?? null,
+    bar: window.tryBar?.join(" ") ?? null,
     open: !!find(".np-head"),
     karaoke: find(".np-tools .karaoke-btn")?.getAttribute("aria-label") ?? null,
     sings: find(".np-tools .karaoke-btn")?.getAttribute("aria-pressed") ?? null,
@@ -69,6 +93,8 @@ type Look = {
   now: string | null;
   length: number | null;
   button: string | null;
+  /** Where the song was when a finger only touched the bar. */
+  touched: number | null;
   open: boolean;
   short: number;
   main: number[] | null;
@@ -205,6 +231,11 @@ try {
   const first = await until("a song plays", 60, (l) => l.button === "Pause" && seconds(l) >= 3);
   picture("playing");
   checkLength(first);
+  await until(
+    "the time goes on after a touch of the bar",
+    30,
+    (l) => l.touched !== null && seconds(l) >= l.touched + 3 && seconds(l) < 60,
+  );
   await until("the jump near the end", 30, (l) => seconds(l) > 60);
   // Another app on the screen: the page is hidden, and the sound must not care.
   simctl("launch", "booted", "com.apple.Preferences");

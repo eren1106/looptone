@@ -48,6 +48,9 @@ pub enum Source {
     /// The owner's, or the one a phone unpacks first: what needs yt-dlp waits for this, and the rest
     /// of the server doesn't.
     Given(BoxFuture<'static, Result<Program>>),
+    /// There is none: an iPhone lets no app run another program. What YouTube itself doesn't give
+    /// fails.
+    None,
 }
 
 type Run = dyn Fn(Vec<String>, OnLine) -> BoxFuture<'static, Result<Output>> + Send + Sync;
@@ -68,6 +71,13 @@ impl YtDlp {
             let toolbox = toolbox.clone();
             async move { toolbox.program().await }
         })
+    }
+
+    pub fn none() -> YtDlp {
+        YtDlp(Arc::new(|_, _| {
+            let words = "YouTube didn't answer. Check your internet connection, then try again.";
+            Box::pin(async move { Err(Error::failed(words)) })
+        }))
     }
 
     fn found_by<F>(find: impl Fn() -> F + Send + Sync + 'static) -> YtDlp

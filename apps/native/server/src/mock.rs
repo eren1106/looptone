@@ -23,6 +23,7 @@ use crate::db::now_ms;
 use crate::error::{Error, Result};
 use crate::files::serve_song;
 use crate::karaoke;
+use crate::lasting::Wake;
 use crate::library::{create_playlist, like, record_play};
 use crate::types::{ArtistSummary, Named, PlayReport, TastePicks, Track, TrackId, TrackKind};
 use crate::ytdlp::{Output, YtDlp};
@@ -276,7 +277,7 @@ pub async fn server(
     fs::write(&silence, wav(SONG_MS as usize, &[]))?;
     let app = App::new(data_dir, "0.0.0".into(), outside(silence.clone()).await)?;
     fill(&app, long_list, &data_dir.join("music"), &silence)?;
-    Ok(Server { listener, router: router(app, ui_dir, None), toolbox: None })
+    Ok(Server { listener, router: router(app, ui_dir, None), toolbox: None, wake: Wake::default() })
 }
 
 #[cfg(test)]

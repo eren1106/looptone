@@ -66,6 +66,26 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: cargo test
         working-directory: apps/native/player
+      # For now: whether Apple counts a header's length and the pieces' together.
+      - name: Measure a file in pieces
+        run: |
+          cp apps/native/server/src/mock/silence.m4a "$RUNNER_TEMP/said-twice.m4a"
+          python3 - "$RUNNER_TEMP" <<'PY'
+          import sys
+          song = bytearray(open(sys.argv[1] + "/said-twice.m4a", "rb").read())
+          for name, skip in ((b"mvhd", 16), (b"tkhd", 20), (b"mdhd", 16)):
+              at = song.index(name) + 4 + skip
+              song[at:at + 4] = bytes(4)
+          open(sys.argv[1] + "/said-once.m4a", "wb").write(song)
+          PY
+          cat > "$RUNNER_TEMP/measure.swift" <<'SWIFT'
+          import AVFoundation
+          for path in CommandLine.arguments.dropFirst() {
+            let asset = AVURLAsset(url: URL(fileURLWithPath: path))
+            print((path as NSString).lastPathComponent, CMTimeGetSeconds(asset.duration))
+          }
+          SWIFT
+          echo "::notice title=Lengths::$(swift "$RUNNER_TEMP/measure.swift" "$RUNNER_TEMP/said-twice.m4a" "$RUNNER_TEMP/said-once.m4a" 2>/dev/null | tr '\n' ' ')"
       - name: Start a simulator
         run: |
           id=$(xcrun simctl list devices available -j | node -e '

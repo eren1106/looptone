@@ -57,6 +57,7 @@ type Look = {
   t: number;
   song: string | null;
   now: string | null;
+  length: number | null;
   button: string | null;
   open: boolean;
   short: number;
@@ -170,6 +171,11 @@ try {
   // It was not there.
 }
 simctl("install", "booted", app);
+/** The made-up songs last three minutes, and nothing but their file says so. */
+function checkLength({ song, length }: Look): void {
+  if (library === "mock" && Math.abs((length ?? 0) - 180) > 1)
+    throw new Error(`"${song}" lasts 180 s, and the app shows ${length}`);
+}
 // The page must fill the screen every time, and whether it did was once a matter of luck.
 for (let i = 1; i <= (library === "mock" ? 5 : 0); i++) {
   launch();
@@ -185,11 +191,14 @@ launch();
 try {
   const first = await until("a song plays", 60, (l) => l.button === "Pause" && seconds(l) >= 3);
   picture("playing");
+  checkLength(first);
   await until("the jump near the end", 30, (l) => seconds(l) > 60);
   // Another app on the screen: the page is hidden, and the sound must not care.
   simctl("launch", "booted", "com.apple.Preferences");
   const next = await until("the next song, in the background", 60, (l) => l.song !== first.song);
-  await until("the next song plays", 30, (l) => l.button === "Pause" && seconds(l) >= 5);
+  checkLength(
+    await until("the next song plays", 30, (l) => l.button === "Pause" && seconds(l) >= 5),
+  );
   simctl("launch", "booted", ID);
   await until("Now Playing", 60, (l) => l.open);
   await sleep(3000);

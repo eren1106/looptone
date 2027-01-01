@@ -31,8 +31,9 @@ import { PlaylistScreen } from "./screens/Playlist";
 import { type FocusRequest, SearchScreen } from "./screens/Search";
 import { SettingsScreen } from "./screens/Settings";
 import { StatsScreen } from "./screens/Stats";
-import { slides } from "./screens/sheet";
+import { isSheet, slides } from "./screens/sheet";
 import { FirstTaste, TasteScreen } from "./screens/Taste";
+import { setCovered } from "./theme";
 
 const HOME: Route = { name: "home" };
 
@@ -86,13 +87,15 @@ export function App() {
   const [sheet, setSheet] = useState<"open" | "there" | "closing" | null>(null);
   const showNowPlaying = sheet !== null && playingId !== null;
   const closeNowPlaying = useCallback(() => setSheet(slides() ? "closing" : null), []);
+  const covers = showNowPlaying && sheet !== "closing";
   useLayer(
     "now-playing",
-    showNowPlaying && sheet !== "closing",
+    covers,
     // An iPhone slides it away itself, along with the swipe, and back again on a swipe forward.
     () => (inIosApp ? setSheet(null) : closeNowPlaying()),
     () => setSheet(playingId === null ? null : inIosApp ? "there" : "open"),
   );
+  useEffect(() => setCovered(covers && isSheet()), [covers]);
   // The last song left the queue. The next one must not open Now Playing by itself.
   useEffect(() => {
     if (playingId === null) setSheet(null);

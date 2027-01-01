@@ -3,8 +3,9 @@
 
 use looptone_player::{Command, Event, Made, Message, Piece, Sound, Tape};
 use looptone_server::{new_token, Config, Source, Wake};
-use objc2::msg_send;
-use objc2::runtime::AnyObject;
+use objc2::runtime::{AnyClass, AnyObject, Imp, Sel};
+use objc2::{ffi, msg_send, sel};
+use std::sync::atomic::{AtomicIsize, Ordering};
 use tauri::ipc::{InvokeBody, Request};
 use tauri::{AppHandle, Manager, Url, WebviewWindow};
 
@@ -60,8 +61,64 @@ pub fn set_up(window: &WebviewWindow) -> tauri::Result<()> {
             let _: () = msg_send![view, setAllowsBackForwardNavigationGestures: true];
             let scroll_view: *mut AnyObject = msg_send![view, scrollView];
             let _: () = msg_send![scroll_view, setContentInsetAdjustmentBehavior: NEVER];
+            dress(view, "dark", true);
         }
     })
+}
+
+/// UIStatusBarStyle: what `clock_style` answers.
+static CLOCK: AtomicIsize = AtomicIsize::new(WHITE_CLOCK);
+const WHITE_CLOCK: isize = 1;
+const BLACK_CLOCK: isize = 3;
+
+/// Match the phone to the page (apps/ui/src/theme.ts): its keyboard takes the page's `theme`, and its
+/// clock is white when what is behind it is `dark`.
+#[tauri::command]
+pub fn match_page(page: WebviewWindow, theme: String, dark: bool) -> Result<(), String> {
+    page.with_webview(move |view| {
+        // SAFETY: the window's WKWebView, on the main thread.
+        unsafe { dress(view.inner().cast(), &theme, dark) };
+    })
+    .map_err(|e| e.to_string())
+}
+
+/// SAFETY: `view` must be a UIView, and this the main thread.
+unsafe fn dress(view: *mut AnyObject, theme: &str, dark: bool) {
+    CLOCK.store(
+        if dark { WHITE_CLOCK } else { BLACK_CLOCK },
+        Ordering::Relaxed,
+    );
+    // UIUserInterfaceStyle, where 0 is the phone's own.
+    let style: isize = match theme {
+        "light" => 1,
+        "dark" => 2,
+        _ => 0,
+    };
+    let window: *mut AnyObject = msg_send![view, window];
+    if window.is_null() {
+        return;
+    }
+    let _: () = msg_send![window, setOverrideUserInterfaceStyle: style];
+    let controller: *mut AnyObject = msg_send![window, rootViewController];
+    let Some(shown) = controller.as_ref() else {
+        return;
+    };
+    // iOS asks the window's controller for the clock's style. Tao's has no answer of its own, and no way
+    // to give it one. Adding it again does nothing.
+    let class = std::ptr::from_ref::<AnyClass>(shown.class()).cast_mut();
+    let answer: Imp =
+        std::mem::transmute(clock_style as extern "C-unwind" fn(*mut AnyObject, Sel) -> isize);
+    ffi::class_addMethod(
+        class,
+        sel!(preferredStatusBarStyle),
+        answer,
+        c"q@:".as_ptr(),
+    );
+    let _: () = msg_send![controller, setNeedsStatusBarAppearanceUpdate];
+}
+
+extern "C-unwind" fn clock_style(_controller: *mut AnyObject, _method: Sel) -> isize {
+    CLOCK.load(Ordering::Relaxed)
 }
 
 /// Run LOOPTONE_TRY in the page every second, and print what it answers.

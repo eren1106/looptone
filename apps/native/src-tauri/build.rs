@@ -5,6 +5,7 @@ fn main() {
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(
         tauri_build::AppManifest::new().commands(&[
             "karaoke_sound",
+            "match_page",
             "open_mini_player",
             "player",
             "ready_update",

@@ -1,14 +1,16 @@
 // Between the page's player and Android's media controls. The page tells Android what plays
 // (window.LooptoneAndroid.update); the notification and lock screen buttons, and unplugged
 // headphones, reach the page's player through window.looptoneMedia (apps/ui/src/player/androidMedia.ts).
-// The page also says when it shows, which ends the splash screen (Splash.kt).
+// The page also says when it shows, which ends the splash screen (Splash.kt), and how dark it is.
 package app.looptone
 
+import android.app.Activity
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
+import androidx.core.view.WindowCompat
 import org.json.JSONObject
 
 object MediaBridge {
@@ -35,6 +37,18 @@ object MediaBridge {
         @JavascriptInterface
         fun shown() {
             main.post { Splash.end() }
+        }
+
+        /** The clock and the buttons at the bottom are white on dark, and dark on light. */
+        @JavascriptInterface
+        fun darkBehindClock(dark: Boolean) {
+            main.post {
+                val view = webView ?: return@post
+                val window = (view.context as? Activity)?.window ?: return@post
+                val bars = WindowCompat.getInsetsController(window, view)
+                bars.isAppearanceLightStatusBars = !dark
+                bars.isAppearanceLightNavigationBars = !dark
+            }
         }
 
         @JavascriptInterface

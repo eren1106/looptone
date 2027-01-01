@@ -34,6 +34,13 @@ const SCRIPT = `(() => {
     window.tryOpened = t;
     find(".dock-song")?.click();
   }
+  // There, set up karaoke, which then starts.
+  const setUp = find(".karaoke-primary");
+  if (setUp) setUp.click();
+  else if (window.tryOpened && t >= window.tryOpened + 4 && !window.trySang) {
+    window.trySang = t;
+    find('.np-tools [aria-label="Karaoke, not set up"]')?.click();
+  }
   return {
     t,
     song: find(".dock-song .track-title")?.textContent ?? null,
@@ -42,6 +49,9 @@ const SCRIPT = `(() => {
     button: find(".dock-player .dock-btn")?.getAttribute("aria-label") ?? null,
     loading: find(".dock-player .dock-btn")?.getAttribute("aria-busy") ?? null,
     open: !!find(".np-head"),
+    karaoke: find(".np-tools .karaoke-btn")?.getAttribute("aria-label") ?? null,
+    sings: find(".np-tools .karaoke-btn")?.getAttribute("aria-pressed") ?? null,
+    removing: !!find(".np-tools .karaoke-btn .spinner"),
     toast: find(".toast-region")?.textContent || null,
     hidden: document.hidden,
     songs: list.length,
@@ -76,6 +86,8 @@ const picture = (name: string) => {
 };
 
 const looks: Look[] = [];
+/** What the app itself has printed. */
+let said = "";
 let log = "";
 let read = 0;
 
@@ -102,6 +114,7 @@ function hear(): void {
   for (const line of lines.filter(Boolean)) {
     const look = line.match(/TRY (\{.*\})/)?.[1];
     console.log(look ? line : `APP ${line}`);
+    if (!look) said += `${line}\n`;
     if (look) looks.push(JSON.parse(look));
   }
 }
@@ -203,6 +216,16 @@ try {
   await until("Now Playing", 60, (l) => l.open);
   await sleep(3000);
   picture("now-playing");
+  if (library === "mock") {
+    await until("karaoke takes the singer out", 150, () => said.includes("karaoke plays"));
+    const then = looks.at(-1);
+    await until(
+      "karaoke goes on",
+      30,
+      (l) => then !== undefined && seconds(l) >= seconds(then) + 5,
+    );
+    picture("karaoke");
+  }
   console.log(`OK (${library}): "${first.song}", then "${next.song}", hidden: ${next.hidden}`);
 } finally {
   end();

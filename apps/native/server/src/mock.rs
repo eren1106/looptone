@@ -220,10 +220,12 @@ async fn outside(silence: PathBuf) -> Outside {
         .boxed()
     });
     let model = karaoke::Model { url: format!("{internet}/model"), sha256: String::new() };
+    // The iPhone app is tried on a simulator with the real one: nothing else shows that it runs there.
+    let light = if cfg!(target_os = "ios") { karaoke::models().light } else { model.clone() };
     Outside {
         lrclib: format!("{internet}/lrclib"),
         latest_yt_dlp: format!("{internet}/yt-dlp"),
-        karaoke_models: karaoke::Each { all: model.clone(), lead: model.clone(), light: model },
+        karaoke_models: karaoke::Each { all: model.clone(), lead: model, light },
         youtube: internet,
         yt_dlp,
         toolbox: None,

@@ -197,9 +197,11 @@ p {
     color 0.15s;
 }
 
-.nav:hover {
-  background: var(--surface);
-  color: var(--text);
+@media (hover: hover) {
+  .nav:hover {
+    background: var(--surface);
+    color: var(--text);
+  }
 }
 
 .nav[aria-current="page"] {
@@ -305,8 +307,10 @@ p {
   cursor: default;
 }
 
-.play-btn:hover:not(:disabled) {
-  transform: scale(1.04);
+@media (hover: hover) {
+  .play-btn:hover:not(:disabled) {
+    transform: scale(1.04);
+  }
 }
 
 .play-btn:active:not(:disabled) {
@@ -391,12 +395,14 @@ p {
   opacity: 1;
 }
 
-.slider:hover:not(:disabled)::-webkit-slider-thumb {
-  opacity: 1;
-}
+@media (hover: hover) {
+  .slider:hover:not(:disabled)::-webkit-slider-thumb {
+    opacity: 1;
+  }
 
-.slider:hover:not(:disabled)::-moz-range-thumb {
-  opacity: 1;
+  .slider:hover:not(:disabled)::-moz-range-thumb {
+    opacity: 1;
+  }
 }
 
 /* Player bar */
@@ -439,8 +445,10 @@ p {
   transition: background 0.15s;
 }
 
-.player-song:hover {
-  background: var(--hover);
+@media (hover: hover) {
+  .player-song:hover {
+    background: var(--hover);
+  }
 }
 
 .player-cover {
@@ -460,8 +468,14 @@ p {
   transition: opacity 0.15s;
 }
 
-.player-song:is(:hover, :focus-visible) .player-expand {
+.player-song:focus-visible .player-expand {
   opacity: 1;
+}
+
+@media (hover: hover) {
+  .player-song:hover .player-expand {
+    opacity: 1;
+  }
 }
 
 /* Up to open; down, like Now Playing's own close, once it is open. */
@@ -593,9 +607,14 @@ p {
   transition: background 0.15s;
 }
 
-.qrow:hover,
-.qrow:focus-within {
+.qrow:has(:focus-visible) {
   background: var(--surface);
+}
+
+@media (hover: hover) {
+  .qrow:hover {
+    background: var(--surface);
+  }
 }
 
 /* One height for every row: a long queue draws only those near the screen (drawnRows.tsx). */
@@ -629,9 +648,14 @@ p {
   transition: opacity 0.15s;
 }
 
-.qrow:hover .row-action,
 .qrow:focus-within .row-action {
   opacity: 1;
+}
+
+@media (hover: hover) {
+  .qrow:hover .row-action {
+    opacity: 1;
+  }
 }
 
 .queue-empty {
@@ -766,9 +790,11 @@ p {
   font-size: 14px;
 }
 
-.back-btn:hover {
-  color: var(--text);
-  background: var(--surface);
+@media (hover: hover) {
+  .back-btn:hover {
+    color: var(--text);
+    background: var(--surface);
+  }
 }
 
 .section {
@@ -807,8 +833,10 @@ p {
   transition: border-color 0.15s;
 }
 
-.ghost-btn:hover {
-  border-color: var(--text);
+@media (hover: hover) {
+  .ghost-btn:hover {
+    border-color: var(--text);
+  }
 }
 
 .pink-play {
@@ -828,8 +856,10 @@ p {
   cursor: default;
 }
 
-.pink-play:hover:not(:disabled) {
-  transform: scale(1.04);
+@media (hover: hover) {
+  .pink-play:hover:not(:disabled) {
+    transform: scale(1.04);
+  }
 }
 
 .pink-play:active:not(:disabled) {
@@ -900,8 +930,10 @@ p {
   background: var(--surface);
 }
 
-.track-item:hover {
-  background: var(--hover);
+@media (hover: hover) {
+  .track-item:hover {
+    background: var(--hover);
+  }
 }
 
 .track-row {
@@ -928,8 +960,14 @@ p {
   transition: opacity 0.15s;
 }
 
-:is(.track-item, .song-row):is(:hover, :focus-within) .row-tools > * {
+:is(.track-item, .song-row):focus-within .row-tools > * {
   opacity: 1;
+}
+
+@media (hover: hover) {
+  :is(.track-item, .song-row):hover .row-tools > * {
+    opacity: 1;
+  }
 }
 
 /*
@@ -1027,8 +1065,10 @@ p {
   transition: background 0.15s;
 }
 
-.card:hover {
-  background: var(--surface);
+@media (hover: hover) {
+  .card:hover {
+    background: var(--surface);
+  }
 }
 
 .cover-fill {
@@ -1137,8 +1177,10 @@ p {
   transition: background 0.15s;
 }
 
-.top-card:hover {
-  background: var(--hover);
+@media (hover: hover) {
+  .top-card:hover {
+    background: var(--hover);
+  }
 }
 
 /* An artist card opens the artist: its name's button stretches over the whole card. */
@@ -1200,8 +1242,10 @@ p {
   transition: background 0.15s;
 }
 
-.artist-tile:hover {
-  background: var(--surface);
+@media (hover: hover) {
+  .artist-tile:hover {
+    background: var(--surface);
+  }
 }
 
 .key-hints {
@@ -1262,8 +1306,10 @@ p {
   transition: background 0.15s;
 }
 
-.tile:hover {
-  background: var(--hover);
+@media (hover: hover) {
+  .tile:hover {
+    background: var(--hover);
+  }
 }
 
 .tile-placeholder {
@@ -1295,11 +1341,17 @@ p {
     transform 0.15s;
 }
 
-.tile:hover .tile-play,
 .tile:focus-visible .tile-play,
 .tile[data-playing] .tile-play {
   opacity: 1;
   transform: none;
+}
+
+@media (hover: hover) {
+  .tile:hover .tile-play {
+    opacity: 1;
+    transform: none;
+  }
 }
 
 /* Home */
@@ -1570,8 +1622,14 @@ p {
   transition: opacity 0.15s;
 }
 
-.title-btn:is(:hover, :focus-visible) {
+.title-btn:focus-visible {
   --pen: 1;
+}
+
+@media (hover: hover) {
+  .title-btn:hover {
+    --pen: 1;
+  }
 }
 
 .rename {
@@ -1624,8 +1682,10 @@ p {
   opacity: 0.55;
 }
 
-.fresh-name:hover {
-  border-bottom-color: var(--outline-soft);
+@media (hover: hover) {
+  .fresh-name:hover {
+    border-bottom-color: var(--outline-soft);
+  }
 }
 
 .fresh-name:focus {
@@ -1741,8 +1801,10 @@ p {
   transition: transform 0.1s;
 }
 
-.white-pill:hover {
-  transform: scale(1.03);
+@media (hover: hover) {
+  .white-pill:hover {
+    transform: scale(1.03);
+  }
 }
 
 .library-tools {
@@ -1765,8 +1827,10 @@ p {
   transition: background 0.15s;
 }
 
-.chip-btn:hover {
-  background: var(--surface);
+@media (hover: hover) {
+  .chip-btn:hover {
+    background: var(--surface);
+  }
 }
 
 .view-toggle {
@@ -1811,9 +1875,11 @@ p {
     color 0.15s;
 }
 
-.lib-new:hover {
-  border-color: var(--text-2);
-  color: var(--text);
+@media (hover: hover) {
+  .lib-new:hover {
+    border-color: var(--text-2);
+    color: var(--text);
+  }
 }
 
 /* The play button sits on the cover's lower right corner. The cover is the card's width less its
@@ -1847,10 +1913,17 @@ p {
     transform 0.15s;
 }
 
-.lib-card:is(:hover, :focus-within) .lib-play,
+.lib-card:focus-within .lib-play,
 .lib-play[data-playing] {
   opacity: 1;
   transform: none;
+}
+
+@media (hover: hover) {
+  .lib-card:hover .lib-play {
+    opacity: 1;
+    transform: none;
+  }
 }
 
 .pl-cover-fill {
@@ -1888,8 +1961,10 @@ p {
   transition: background 0.12s;
 }
 
-.lib-row:hover {
-  background: var(--surface);
+@media (hover: hover) {
+  .lib-row:hover {
+    background: var(--surface);
+  }
 }
 
 .lib-meta {
@@ -1955,9 +2030,14 @@ p {
   transition: background 0.12s;
 }
 
-.song-row:hover,
-.song-row:focus-within {
+.song-row:has(:focus-visible) {
   background: var(--surface);
+}
+
+@media (hover: hover) {
+  .song-row:hover {
+    background: var(--surface);
+  }
 }
 
 .song-row[draggable="true"] {
@@ -2007,13 +2087,20 @@ p {
   opacity: 1;
 }
 
-.song-row:hover .grip {
-  opacity: 1;
+@media (hover: hover) {
+  .song-row:hover .grip {
+    opacity: 1;
+  }
 }
 
-.song-row:hover .num:has(+ .grip),
 .song-num:has(.grip:focus-visible) .num {
   visibility: hidden;
+}
+
+@media (hover: hover) {
+  .song-row:hover .num:has(+ .grip) {
+    visibility: hidden;
+  }
 }
 
 .song-title {
@@ -2166,8 +2253,10 @@ p {
   transition: background 0.12s;
 }
 
-.add-row:hover {
-  background: var(--surface);
+@media (hover: hover) {
+  .add-row:hover {
+    background: var(--surface);
+  }
 }
 
 .add-why {
@@ -2192,8 +2281,10 @@ p {
   cursor: default;
 }
 
-.pill-btn:hover:not(:disabled) {
-  border-color: var(--text);
+@media (hover: hover) {
+  .pill-btn:hover:not(:disabled) {
+    border-color: var(--text);
+  }
 }
 
 /* Narrow lists: the title keeps its room, and the reason goes, then the length. */
@@ -2245,9 +2336,14 @@ p {
   transition: background 0.12s;
 }
 
-.menu-item:hover,
 .menu-item:focus-visible {
   background: var(--line);
+}
+
+@media (hover: hover) {
+  .menu-item:hover {
+    background: var(--line);
+  }
 }
 
 .menu-title {
@@ -2648,8 +2744,10 @@ p {
   transition: border-color 0.15s;
 }
 
-.import-name:hover {
-  border-bottom-color: var(--outline-soft);
+@media (hover: hover) {
+  .import-name:hover {
+    border-bottom-color: var(--outline-soft);
+  }
 }
 
 .import-name:focus {

@@ -124,8 +124,10 @@
   transition: background 0.15s;
 }
 
-.np-chip:hover {
-  background: rgb(255 255 255 / 14%);
+@media (hover: hover) {
+  .np-chip:hover {
+    background: rgb(255 255 255 / 14%);
+  }
 }
 
 .np-chip[aria-pressed="true"] {
@@ -161,8 +163,10 @@
   transition: background 0.15s;
 }
 
-.np-option:hover {
-  background: var(--hover);
+@media (hover: hover) {
+  .np-option:hover {
+    background: var(--hover);
+  }
 }
 
 .np-option > svg {
@@ -249,8 +253,10 @@
   color: var(--text);
 }
 
-.np-line:hover {
-  color: var(--text);
+@media (hover: hover) {
+  .np-line:hover {
+    color: var(--text);
+  }
 }
 
 .np-note {

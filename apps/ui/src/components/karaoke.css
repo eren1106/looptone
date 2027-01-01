@@ -65,9 +65,14 @@
   font-weight: 600;
 }
 
-.karaoke-backing:hover,
 .karaoke-backing:focus-visible {
   background: var(--hover);
+}
+
+@media (hover: hover) {
+  .karaoke-backing:hover {
+    background: var(--hover);
+  }
 }
 
 .karaoke-singer .hint,
@@ -108,10 +113,16 @@ body:has(.karaoke-more[aria-expanded="true"]) .tooltip {
   color: #000000;
 }
 
-.menu-item.karaoke-primary:hover,
 .menu-item.karaoke-primary:focus-visible {
   background: var(--pink);
   filter: brightness(1.1);
+}
+
+@media (hover: hover) {
+  .menu-item.karaoke-primary:hover {
+    background: var(--pink);
+    filter: brightness(1.1);
+  }
 }
 
 .karaoke-status {
@@ -159,8 +170,10 @@ body:has(.karaoke-more[aria-expanded="true"]) .tooltip {
   border-radius: 8px;
 }
 
-.karaoke-removers .karaoke-model:hover {
-  background: var(--surface);
+@media (hover: hover) {
+  .karaoke-removers .karaoke-model:hover {
+    background: var(--surface);
+  }
 }
 
 .karaoke-model > .track-text,
@@ -250,8 +263,10 @@ body:has(.karaoke-more[aria-expanded="true"]) .tooltip {
   text-align: left;
 }
 
-.karaoke-song:hover {
-  background: var(--hover);
+@media (hover: hover) {
+  .karaoke-song:hover {
+    background: var(--hover);
+  }
 }
 
 .karaoke-song:has(input:checked) {

@@ -62,8 +62,10 @@
   cursor: default;
 }
 
-.stats-artists .card:disabled:hover {
-  background: none;
+@media (hover: hover) {
+  .stats-artists .card:disabled:hover {
+    background: none;
+  }
 }
 
 /* The heatmap: squares fill the width, down to 10px, then the map scrolls sideways. */
@@ -134,10 +136,16 @@ button.heat {
   cursor: pointer;
 }
 
-button.heat:hover,
 button.heat[aria-pressed="true"] {
   outline: 2px solid var(--text);
   outline-offset: -1px;
+}
+
+@media (hover: hover) {
+  button.heat:hover {
+    outline: 2px solid var(--text);
+    outline-offset: -1px;
+  }
 }
 
 .heat[data-level="0"] {
@@ -226,10 +234,16 @@ button.heat[aria-pressed="true"] {
   background: var(--pink);
 }
 
-.hours-bar:hover::before,
 .hours-bar[aria-pressed="true"]::before {
   outline: 2px solid var(--text);
   outline-offset: -1px;
+}
+
+@media (hover: hover) {
+  .hours-bar:hover::before {
+    outline: 2px solid var(--text);
+    outline-offset: -1px;
+  }
 }
 
 .hours-axis {
@@ -294,7 +308,9 @@ button.heat[aria-pressed="true"] {
   cursor: pointer;
 }
 
-.stats-more:hover {
-  color: var(--text);
-  text-decoration: underline;
+@media (hover: hover) {
+  .stats-more:hover {
+    color: var(--text);
+    text-decoration: underline;
+  }
 }

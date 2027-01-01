@@ -70,8 +70,10 @@ legend.taste-legend {
     border-color 0.15s;
 }
 
-.taste-chip:hover {
-  background: var(--hover);
+@media (hover: hover) {
+  .taste-chip:hover {
+    background: var(--hover);
+  }
 }
 
 .taste-chip[aria-pressed="true"] {
@@ -140,8 +142,10 @@ legend.taste-legend {
   font-weight: 600;
 }
 
-.taste-pick:hover {
-  background: var(--hover);
+@media (hover: hover) {
+  .taste-pick:hover {
+    background: var(--hover);
+  }
 }
 
 .taste-pick > .ic {
@@ -168,8 +172,10 @@ legend.taste-legend {
   transition: background 0.15s;
 }
 
-.taste-artist:hover {
-  background: var(--surface);
+@media (hover: hover) {
+  .taste-artist:hover {
+    background: var(--surface);
+  }
 }
 
 .taste-photo {

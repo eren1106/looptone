@@ -57,6 +57,7 @@ export function AddSongs({ playlist }: { playlist: PlaylistSummary }) {
           id={inputId}
           type="search"
           className="add-input"
+          enterKeyHint="search"
           placeholder="Search for songs or artists"
           autoComplete="off"
           spellCheck={false}

@@ -19,6 +19,7 @@ import { PlayButton } from "../components/PlayButton";
 import { searchFailure } from "../components/Status";
 import { TrackList } from "../components/TrackList";
 import { artistNames } from "../format";
+import { touchScreen } from "../platform";
 import { useGuess } from "../player/guess";
 import { type CurrentSong, isPlaying } from "../player/nowPlaying";
 import type { Notify, Player } from "../player/usePlayer";
@@ -36,7 +37,8 @@ export type FocusRequest = { selectAll: boolean };
 type Props = {
   query: string;
   onQuery: (query: string) => void;
-  focus: FocusRequest;
+  /** Null when the screen was opened without asking for its box, as by Back. */
+  focus: FocusRequest | null;
   nowPlaying: CurrentSong | null;
   player: Player;
   /** Play a list from a song, or pause or resume it when it is the song loaded. */
@@ -60,9 +62,10 @@ export function SearchScreen(props: Props) {
 
   useEffect(() => {
     const el = input.current;
-    if (!el) return;
+    // On a phone the keyboard would cover the results that are there already.
+    if (!el || (touchScreen && !focus && el.value)) return;
     el.focus();
-    if (focus.selectAll) el.select();
+    if (focus?.selectAll) el.select();
     else el.setSelectionRange(el.value.length, el.value.length);
   }, [focus]);
 
@@ -103,7 +106,8 @@ export function SearchScreen(props: Props) {
     if (e.nativeEvent.isComposing) return;
     if (e.key === "Enter") {
       e.preventDefault();
-      void act(e.shiftKey);
+      // On a phone this key only puts the keyboard away (keyboard.ts): the results are what to tap.
+      if (!touchScreen) void act(e.shiftKey);
     } else if (e.key === "Escape") {
       e.preventDefault();
       onQuery("");
@@ -124,8 +128,12 @@ export function SearchScreen(props: Props) {
           className="search-input"
           autoComplete="off"
           spellCheck={false}
-          enterKeyHint="go"
-          placeholder="What do you want to play? Or paste a YouTube link"
+          enterKeyHint="search"
+          placeholder={
+            touchScreen
+              ? "Song, artist or YouTube link"
+              : "What do you want to play? Or paste a YouTube link"
+          }
           aria-keyshortcuts="Control+K"
           value={query}
           onChange={(e) => onQuery(e.target.value)}

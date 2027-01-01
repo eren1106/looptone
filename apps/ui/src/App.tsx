@@ -117,6 +117,7 @@ export function App() {
       setRoute(to);
       setDepth(depth);
       setLyricsOpen(false);
+      setSearchFocus(null);
     },
     [leftAt],
   );
@@ -126,6 +127,7 @@ export function App() {
     [shownKey, leftAt],
   );
 
+  const [searchFocus, setSearchFocus] = useState<FocusRequest | null>(null);
   const go = useCallback(
     (to: Route, depth: number) =>
       openScreen(depth, routeUrl(to, queryNow.current), (entry) => show(to, entry)),
@@ -141,8 +143,11 @@ export function App() {
    */
   const startOver = useCallback(
     (to: Route) => {
-      if (routeUrl(to, queryNow.current) === location.pathname + location.search) toTop();
-      else go(to, 0);
+      if (routeUrl(to, queryNow.current) !== location.pathname + location.search) go(to, 0);
+      else {
+        toTop();
+        if (to.name === "search") setSearchFocus({ selectAll: false });
+      }
     },
     [go, toTop],
   );
@@ -185,7 +190,6 @@ export function App() {
       window.history.replaceState(window.history.state, "", url);
   }, [route, query]);
 
-  const [searchFocus, setSearchFocus] = useState<FocusRequest>({ selectAll: false });
   const openSearch = useCallback(
     (selectAll: boolean) => {
       if (location.pathname !== "/search")

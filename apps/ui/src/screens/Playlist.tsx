@@ -283,6 +283,7 @@ function RenameField({ name, onDone }: RenameProps) {
         autoComplete="off"
         maxLength={MAX_NAME}
         value={draft}
+        enterKeyHint="done"
         onChange={(e) => setDraft(e.target.value)}
         onKeyDown={onKeyDown}
         onBlur={() => finish(true, false)}
@@ -334,10 +335,11 @@ function FreshName({ playlist, meta }: { playlist: Playlist; meta: string }) {
         autoComplete="off"
         maxLength={MAX_NAME}
         placeholder={given}
+        enterKeyHint="done"
         value={draft}
         onChange={(e) => setDraft(e.target.value)}
         onKeyDown={(e) => {
-          if (e.key === "Enter" && wanted !== sent) save();
+          if (e.key === "Enter" && !e.nativeEvent.isComposing) e.currentTarget.blur();
         }}
         // Leaving the field saves at once, so Done right after typing keeps the name.
         onBlur={() => {

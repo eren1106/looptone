@@ -124,6 +124,23 @@
     display: none;
   }
 
+  /* With the keyboard up, the app is what the keyboard leaves of the screen (keyboard.ts). */
+  [data-keyboard] .shell {
+    position: fixed;
+    top: var(--view-top);
+    left: 0;
+    right: 0;
+    height: var(--view-height);
+  }
+
+  [data-keyboard] .dock {
+    display: none;
+  }
+
+  [data-keyboard] .toast-region {
+    bottom: calc(100dvh - var(--view-top) - var(--view-height) + 16px);
+  }
+
   /* Marks what the Enter key plays. */
   .track-item.target:not(:has(.track-row:active)) {
     background: none;

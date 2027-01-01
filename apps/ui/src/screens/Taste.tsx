@@ -123,6 +123,7 @@ function TastePicker({ initial, saveLabel, leaveLabel, onLeave, onSaved, notify 
               id={searchId}
               type="search"
               className="taste-input"
+              enterKeyHint="search"
               autoComplete="off"
               spellCheck={false}
               placeholder="Search any artist"

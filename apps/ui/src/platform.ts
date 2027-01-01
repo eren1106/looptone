@@ -15,6 +15,9 @@ const inApp = "__TAURI_INTERNALS__" in window;
 
 const agent = navigator.userAgent;
 
+/** Used with a finger, so the keyboard is on the screen too: a phone or a tablet. */
+export const touchScreen = window.matchMedia?.("(pointer: coarse)").matches ?? false;
+
 /**
  * Inside the iPhone app. Apple's own player plays the songs there, since iOS stops a page's sound when
  * the screen locks, and that player has no equalizer. An iPad calls itself a Mac.

@@ -88,7 +88,9 @@ jobs:
             echo "::error title=Simulator::$( (grep -nE "error" "$RUNNER_TEMP/try.log" | tail -n 25; tail -n 45 "$RUNNER_TEMP/try.log") | escape)"
             exit 1
           fi
-          echo "::notice title=Simulator::$(grep -E "TRY|OK|long|rror" "$RUNNER_TEMP/try.log" | awk '/OK|long|rror/ || NR % 6 == 0' | tail -n 60 | escape)"
+          echo "::notice title=Simulator::$(grep -E "^(TRY|OK|launch)|too long" "$RUNNER_TEMP/try.log" | awk '!/^TRY/ || NR % 8 == 0' | tail -n 40 | escape)"
+          # A song YouTube or the player refuses says why here.
+          echo "::notice title=What the app said::$(grep "^APP" "$RUNNER_TEMP/try.log" | sort | uniq -c | tail -n 40 | escape)"
       - name: Show the pictures
         if: always()
         run: |

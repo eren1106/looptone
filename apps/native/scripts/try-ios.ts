@@ -99,8 +99,8 @@ function hear(): void {
   const lines = all.slice(read, all.lastIndexOf("\n") + 1).split("\n");
   read = all.lastIndexOf("\n") + 1;
   for (const line of lines.filter(Boolean)) {
-    console.log(line);
     const look = line.match(/TRY (\{.*\})/)?.[1];
+    console.log(look ? line : `APP ${line}`);
     if (look) looks.push(JSON.parse(look));
   }
 }

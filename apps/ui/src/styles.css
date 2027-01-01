@@ -1218,7 +1218,8 @@ p {
 
 .welcome {
   min-height: 100vh;
-  padding: 32px;
+  /* Clear of a phone's status bar and home bar. */
+  padding: calc(32px + env(safe-area-inset-top)) 32px calc(32px + env(safe-area-inset-bottom));
   display: flex;
   flex-direction: column;
 }
@@ -2446,7 +2447,7 @@ p {
   .shell {
     height: 100dvh;
     min-height: 0;
-    padding: env(safe-area-inset-top) 0 0;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
     gap: 0;
   }
 

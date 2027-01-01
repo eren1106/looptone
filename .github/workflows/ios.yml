@@ -88,13 +88,20 @@ jobs:
             echo "::error title=Simulator::$( (grep -nE "error" "$RUNNER_TEMP/try.log" | tail -n 25; tail -n 45 "$RUNNER_TEMP/try.log") | escape)"
             exit 1
           fi
-          echo "::notice title=Simulator::$(grep -E "TRY|OK" "$RUNNER_TEMP/try.log" | tail -n 60 | escape)"
+          echo "::notice title=Simulator::$(grep -E "TRY|OK|long|rror" "$RUNNER_TEMP/try.log" | awk '/OK|long|rror/ || NR % 6 == 0' | tail -n 60 | escape)"
       - name: Show the pictures
         if: always()
         run: |
+          kind=notice
           for f in "$RUNNER_TEMP"/pictures/*.jpg; do
-            sips -Z 560 -s formatOptions 35 "$f" --out "$RUNNER_TEMP/small.jpg" > /dev/null
-            echo "::notice title=PICTURE $(basename "$f")::$(base64 -i "$RUNNER_TEMP/small.jpg" | tr -d '\n')"
+            sips -Z 560 -s formatOptions 25 "$f" --out "$RUNNER_TEMP/small.jpg" > /dev/null
+            # A note holds 4096 letters.
+            n=0
+            for part in $(base64 -i "$RUNNER_TEMP/small.jpg" | tr -d '\n' | fold -w 4000); do
+              echo "::$kind title=PICTURE $n $(basename "$f")::$part"
+              n=$((n + 1))
+              if [ $kind = notice ]; then kind=warning; else kind=notice; fi
+            done
           done
       - uses: actions/upload-artifact@v4
         if: always()

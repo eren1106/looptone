@@ -16,6 +16,8 @@ const ID = "app.looptone.ios";
 const SCRIPT = `(() => {
   const t = (window.tryTime = (window.tryTime ?? 0) + 1);
   const find = (css) => document.querySelector(css);
+  // The first start asks for languages and artists.
+  for (const b of document.querySelectorAll(".welcome button")) if (b.textContent === "Skip") b.click();
   const list = document.querySelectorAll('.main button[aria-label^="Play "]');
   if (!window.tryPlayed && t >= 3 && list.length) { window.tryPlayed = t; list[0].click(); }
   const bar = find('input[aria-label="Song position"]');
@@ -27,6 +29,11 @@ const SCRIPT = `(() => {
     setTimeout(() => bar.dispatchEvent(new FocusEvent("focusout", { bubbles: true })), 50);
   }
   const box = (css) => { const r = find(css)?.getBoundingClientRect(); return r && [r.top, r.bottom].map(Math.round); };
+  // Long after the jump the app is back on the screen: open Now Playing.
+  if (window.tryJumped && !window.tryOpened && t >= window.tryJumped + 32) {
+    window.tryOpened = t;
+    find(".dock-song")?.click();
+  }
   return {
     t,
     song: find(".dock-song .track-title")?.textContent ?? null,
@@ -34,6 +41,7 @@ const SCRIPT = `(() => {
     length: bar ? Math.round(Number(bar.max) / 1000) : null,
     button: find(".dock-player .dock-btn")?.getAttribute("aria-label") ?? null,
     loading: find(".dock-player .dock-btn")?.getAttribute("aria-busy") ?? null,
+    open: !!find(".np-head"),
     toast: find(".toast-region")?.textContent || null,
     hidden: document.hidden,
     songs: list.length,
@@ -49,6 +57,7 @@ type Look = {
   song: string | null;
   now: string | null;
   button: string | null;
+  open: boolean;
   hidden: boolean;
 };
 
@@ -149,8 +158,9 @@ try {
   const next = await until("the next song, in the background", 60, (l) => l.song !== first.song);
   await until("the next song plays", 30, (l) => l.button === "Pause" && seconds(l) >= 5);
   simctl("launch", "booted", ID);
+  await until("Now Playing", 60, (l) => l.open);
   await sleep(3000);
-  picture("back");
+  picture("now-playing");
   console.log(`OK (${library}): "${first.song}", then "${next.song}", hidden: ${next.hidden}`);
 } finally {
   try {

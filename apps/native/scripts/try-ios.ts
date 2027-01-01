@@ -1,8 +1,9 @@
 // Try the iPhone app on a simulator: start a song, open another app, and see that the song plays on
 // and the next one follows. `node scripts/try-ios.ts <app> <folder for pictures> [mock|youtube]`. Needs
 // a Mac, and the app built with `tauri.ts ios --target aarch64-sim --debug --features mock`.
-import { execFileSync, spawn } from "node:child_process";
-import { mkdirSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 
@@ -62,36 +63,58 @@ const picture = (name: string) => {
 };
 
 const looks: Look[] = [];
-function launch() {
-  const child = spawn("xcrun", ["simctl", "launch", "--console-pty", "booted", ID], {
-    env: {
-      ...process.env,
-      SIMCTL_CHILD_LOOPTONE_TRY: SCRIPT,
-      ...(library === "mock" ? { SIMCTL_CHILD_LOOPTONE_MOCK: "1" } : {}),
-    },
-  });
-  let rest = "";
-  const hear = (data: Buffer) => {
-    const lines = (rest + data).split(/\r?\n/);
-    rest = lines.pop() ?? "";
-    for (const line of lines) {
-      console.log(line);
-      const look = line.match(/TRY (\{.*\})/)?.[1];
-      if (look) looks.push(JSON.parse(look));
-    }
+const log = join(mkdtempSync(join(tmpdir(), "looptone-")), "log.txt");
+let read = 0;
+
+function launch(): void {
+  const env = {
+    ...process.env,
+    SIMCTL_CHILD_LOOPTONE_TRY: SCRIPT,
+    ...(library === "mock" ? { SIMCTL_CHILD_LOOPTONE_MOCK: "1" } : {}),
   };
-  child.stdout.on("data", hear);
-  child.stderr.on("data", hear);
-  return child;
+  const to = [`--stdout=${log}`, `--stderr=${log}`];
+  execFileSync("xcrun", ["simctl", "launch", ...to, "booted", ID], { env, stdio: "inherit" });
+}
+
+/** Read what the app has printed since the last time. */
+function hear(): void {
+  if (!existsSync(log)) return;
+  const all = readFileSync(log, "utf8");
+  const lines = all.slice(read, all.lastIndexOf("\n") + 1).split("\n");
+  read = all.lastIndexOf("\n") + 1;
+  for (const line of lines.filter(Boolean)) {
+    console.log(line);
+    const look = line.match(/TRY (\{.*\})/)?.[1];
+    if (look) looks.push(JSON.parse(look));
+  }
+}
+
+/** Where the app crashed, from the report macOS wrote, or that there is none. */
+function crashStack(): string {
+  const folder = join(homedir(), "Library/Logs/DiagnosticReports");
+  const reports = existsSync(folder) ? readdirSync(folder).filter((f) => /looptone/i.test(f)) : [];
+  const last = reports.at(-1);
+  if (!last) return "error: no crash report";
+  // The first line names the app; the rest is the report.
+  const text = readFileSync(join(folder, last), "utf8");
+  const report = JSON.parse(text.slice(text.indexOf("\n")));
+  const thread = report.threads?.find((t: { triggered?: boolean }) => t.triggered);
+  const frames = (thread?.frames ?? [])
+    .slice(0, 30)
+    .map((f: { symbol?: string }) => f.symbol ?? "?");
+  const why = { exception: report.exception, termination: report.termination, asi: report.asi };
+  return `error: crashed ${JSON.stringify(why)}\n${frames.join("\n")}`;
 }
 
 async function until(what: string, seconds: number, done: (look: Look) => boolean): Promise<Look> {
   for (let i = 0; i < seconds * 4; i++) {
+    hear();
     const last = looks.at(-1);
     if (last && done(last)) return last;
     await sleep(250);
   }
   picture("stuck");
+  console.log(crashStack());
   throw new Error(`It took too long: ${what}. Last seen: ${JSON.stringify(looks.at(-1))}`);
 }
 
@@ -101,7 +124,7 @@ const seconds = (look: Look) => {
 };
 
 simctl("install", "booted", app);
-const child = launch();
+launch();
 try {
   const first = await until("a song plays", 60, (l) => l.button === "Pause" && seconds(l) >= 3);
   picture("playing");
@@ -115,11 +138,9 @@ try {
   picture("back");
   console.log(`OK (${library}): "${first.song}", then "${next.song}", hidden: ${next.hidden}`);
 } finally {
-  child.kill();
   try {
     simctl("terminate", "booted", ID);
   } catch {
     // It has ended by itself.
   }
 }
-process.exit(0);

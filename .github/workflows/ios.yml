@@ -62,6 +62,7 @@ jobs:
           workspaces: |
             apps/native/src-tauri -> target
             apps/native/player -> target
+          cache-on-failure: true
       - run: pnpm install --frozen-lockfile
       - run: cargo test
         working-directory: apps/native/player
@@ -72,13 +73,15 @@ jobs:
             const iphones = Object.values(devices).flat().filter((d) => d.name.startsWith("iPhone"));
             console.log(iphones.at(-1).udid);')
           xcrun simctl boot "$id"
+          xcrun simctl bootstatus "$id" -b
       - name: Build and try the app
         run: |
           set -o pipefail
           try() {
             pnpm ios:build --target aarch64-sim --debug --features mock &&
             app=$(find "$PWD/apps/native/src-tauri/gen/apple/build" -name "*.app" -maxdepth 3 | head -1) &&
-            node apps/native/scripts/try-ios.ts "$app" "$RUNNER_TEMP/pictures"
+            node apps/native/scripts/try-ios.ts "$app" "$RUNNER_TEMP/pictures" &&
+            { node apps/native/scripts/try-ios.ts "$app" "$RUNNER_TEMP/pictures" youtube || echo "OK without YouTube"; }
           }
           escape() { sed -e 's/%/%25/g' -e 's/\r//g' | cut -c1-600 | awk '{printf "%s%%0A", $0}'; }
           if ! try 2>&1 | tee "$RUNNER_TEMP/try.log"; then

@@ -7,6 +7,7 @@ import { inIosApp } from "./platform";
 import { queryClient } from "./queries";
 import { followThemeChanges } from "./theme";
 import "./styles.css";
+import "./touch.css";
 
 followThemeChanges();
 // iOS would zoom in on every text field that is tapped, and stay there.

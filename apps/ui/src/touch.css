@@ -1,0 +1,145 @@
+/* What makes the screens feel like an app under a finger, and not like a web page. Loaded after
+   every other stylesheet, whose rules these change. With a mouse nothing here applies. */
+
+@media (pointer: coarse) {
+  html {
+    /* No zoom on a double tap, and the app itself never bounces: only its lists do. */
+    touch-action: manipulation;
+    overscroll-behavior: none;
+    /* A tap shows on what was tapped, below, and not as the browser's own box over it. */
+    -webkit-tap-highlight-color: transparent;
+    /* A long press picks up a song. It selects no words, and offers no cover to save. */
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+    /* iOS would make some text bigger when the phone turns. */
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+
+  input,
+  .settings-path {
+    -webkit-user-select: text;
+    user-select: text;
+  }
+
+  .scroll {
+    overscroll-behavior: contain;
+  }
+
+  /* iOS zooms in on a field with smaller text. */
+  .find-input,
+  .add-input,
+  .taste-input,
+  .folder-input {
+    font-size: 16px;
+  }
+
+  /* Pressed: what opens or plays lights up while the finger is down. */
+  .track-item:has(.track-row:active),
+  .song-row:active:not(:has(button:active)),
+  .qrow:has(.qrow-main:active),
+  .top-card:has(.top-card-open:active),
+  :is(
+    .tile,
+    .card,
+    .lib-row,
+    .artist-tile,
+    .chip-btn,
+    .back-btn,
+    .taste-artist,
+    .np-option,
+    .autoplay-toggle
+  ):active:not(:disabled),
+  .library-more > .chip-btn:active,
+  .settings .settings-nav:active {
+    background: var(--hover);
+  }
+
+  .menu-item:active {
+    background: var(--line);
+  }
+
+  .np-chip:active:not([aria-pressed="true"]) {
+    background: rgb(255 255 255 / 14%);
+  }
+
+  :is(.ghost-btn, .pill-btn):active:not(:disabled) {
+    border-color: var(--text);
+  }
+
+  .white-pill:active:not(:disabled) {
+    transform: scale(0.97);
+  }
+
+  .dock-tab:active > .ic {
+    transform: scale(0.94);
+  }
+
+  :is(
+    .dock-song,
+    .np-strip,
+    .np-back,
+    .list-dl,
+    .link-btn,
+    .stats-more,
+    .search-link,
+    .lib-new,
+    .danger-btn,
+    .toast-action,
+    .sound-chips > button,
+    .taste-chip,
+    .taste-pick
+  ):active:not(:disabled) {
+    opacity: 0.7;
+  }
+
+  /* A mouse finds these by hovering. */
+  .title-btn {
+    --pen: 1;
+  }
+
+  .slider:not(:disabled)::-webkit-slider-thumb {
+    opacity: 1;
+  }
+
+  .slider:not(:disabled)::-moz-range-thumb {
+    opacity: 1;
+  }
+
+  .row-action {
+    opacity: 1;
+  }
+
+  /* A card opens its playlist, whose first button plays it. Unseen, this one took taps on the cover. */
+  .lib-play:not([data-playing]),
+  .tile:not([data-playing]) > .tile-play {
+    display: none;
+  }
+
+  /* Marks what the Enter key plays. */
+  .track-item.target:not(:has(.track-row:active)) {
+    background: none;
+  }
+
+  /* Room for a finger. The slider looks as it did and takes no more space. */
+  .slider {
+    height: 36px;
+    margin-block: -6px;
+  }
+
+  .sound-chips > button,
+  .pill-btn,
+  .toast-action {
+    height: 40px;
+  }
+
+  .icon-btn.karaoke-more {
+    width: 36px;
+  }
+
+  .link-btn {
+    margin: -12px;
+    padding: 12px;
+  }
+}

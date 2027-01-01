@@ -981,8 +981,8 @@ p {
   opacity: 1;
 }
 
-@media (hover: none) {
-  .row-tools > * {
+@media (pointer: coarse) {
+  .row-tools > *:not([aria-pressed="true"]) {
     opacity: 1;
   }
 }

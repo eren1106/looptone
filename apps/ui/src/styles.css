@@ -2619,6 +2619,23 @@ p {
     display: flex;
   }
 
+  /* The box gets a line of its own, and the two buttons the ends of the next. */
+  .library-tools > .find-box {
+    flex: 1 1 100%;
+  }
+
+  .library-tools > .grow {
+    display: none;
+  }
+
+  .library-tools > .chip-btn {
+    margin-left: -12px;
+  }
+
+  .library-tools > .view-toggle {
+    margin-left: auto;
+  }
+
   .lib-grid {
     grid-template-columns: minmax(0, 1fr);
   }

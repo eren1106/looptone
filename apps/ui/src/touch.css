@@ -158,8 +158,17 @@
     height: 40px;
   }
 
+  .karaoke-split {
+    --half: 44px;
+  }
+
+  .icon-btn.karaoke-btn {
+    padding-inline: 16px;
+    font-size: 14px;
+  }
+
   .icon-btn.karaoke-more {
-    width: 36px;
+    width: 44px;
   }
 
   .link-btn {

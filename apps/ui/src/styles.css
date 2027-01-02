@@ -430,17 +430,11 @@ p {
   height: 80px;
   flex: none;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr) minmax(0, 1fr);
+  /* The last column never gets narrower than its buttons. */
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) minmax(min-content, 1fr);
   align-items: center;
   gap: 16px;
   padding: 0 8px;
-}
-
-/* A small window: the song takes some of the controls' share, so its title stays readable. */
-@media (max-width: 1100px) {
-  .player {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) minmax(0, 1fr);
-  }
 }
 
 .player-track {
@@ -564,12 +558,24 @@ p {
   gap: 4px;
 }
 
-/* A small window: its slider gives way, so that the buttons never reach the seek bar. */
+/* A small window: its slider gives way, so that the buttons never reach the seek bar. Contained, or the
+   column above would count the slider at its full length. */
 .volume {
+  contain: inline-size;
   display: flex;
   align-items: center;
   flex: 0 1 140px;
   min-width: 72px;
+}
+
+.player-side > .karaoke-split {
+  margin-inline: 4px;
+}
+
+@media (max-width: 1300px) {
+  .player-side {
+    gap: 0;
+  }
 }
 
 /* Tracks */

@@ -45,25 +45,26 @@
   min-width: 260px;
   display: flex;
   flex-direction: column;
-  gap: 24px;
+  gap: 16px;
 }
 
 .np-song > .cover {
   box-shadow: 0 24px 64px rgb(0 0 0 / 45%);
 }
 
+/* The buttons have a line of their own, which leaves the title the full width. */
 .np-head {
   display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 16px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
 }
 
 .np-titles {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  min-width: 0;
+  max-width: 100%;
 }
 
 .np-titles h1 {
@@ -79,10 +80,13 @@
   color: var(--text-2);
 }
 
+/* The heart itself, and not the space around it, is in line with the title. */
 .np-tools {
   display: flex;
+  align-items: center;
   flex: none;
-  gap: 4px;
+  gap: 8px;
+  margin-left: -12px;
 }
 
 .np-chips {
@@ -380,16 +384,8 @@
   }
 
   .np-song {
-    flex: 0 0 220px;
+    flex: 0 0 250px;
     min-width: 0;
-    gap: 16px;
-  }
-
-  /* No room for the buttons beside the title. */
-  .np-head {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 8px;
   }
 
   .np-titles h1 {
@@ -549,10 +545,6 @@
 
 /* A small phone: less space around everything, so it all fits without scrolling. */
 @media (max-width: 900px) and (orientation: portrait) and (max-height: 700px) {
-  .np-song {
-    gap: 16px;
-  }
-
   .np-titles h1 {
     font-size: 24px;
   }

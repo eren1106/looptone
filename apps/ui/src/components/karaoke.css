@@ -1,15 +1,49 @@
+/* One background holds both halves, so that the arrow is seen to be karaoke's. */
 .karaoke-split {
+  --half: 36px;
   display: inline-flex;
+  flex: none;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--text) 8%, transparent);
+  transition: background 0.15s;
 }
 
-/* The options' arrow belongs to the microphone, so it is narrow and close to it. */
+.karaoke-split:has(.karaoke-btn[aria-pressed="true"]) {
+  background: color-mix(in srgb, var(--pink) 20%, transparent);
+}
+
+.icon-btn.karaoke-btn {
+  width: auto;
+  height: var(--half);
+  padding: 0 12px;
+  border-radius: 999px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* Pink words on a pink ground are too pale to read in the light theme. */
+.karaoke-split:has(.karaoke-btn[aria-pressed="true"]) > .tooltip-anchor > .icon-btn {
+  color: light-dark(#a81b3c, var(--pink));
+}
+
 .icon-btn.karaoke-more {
-  width: 24px;
-  border-radius: 8px;
+  width: 30px;
+  height: var(--half);
+  border-radius: 0 999px 999px 0;
 }
 
+.karaoke-split > .tooltip-anchor:not(:last-child) > .karaoke-btn {
+  padding-right: 10px;
+  border-radius: 999px 0 0 999px;
+}
+
+/* The line between the halves. */
 .karaoke-split > .tooltip-anchor + .tooltip-anchor {
-  margin-left: -12px;
+  --line: color-mix(in srgb, var(--text) 25%, transparent);
+  background: linear-gradient(var(--line), var(--line)) left / 1px 45% no-repeat;
 }
 
 /* In the player bar the options open upwards. */
@@ -19,18 +53,32 @@
 
 /* Around the microphone: a spinner until the singer first fades out, a ring that fills while the
    model downloads. */
-.karaoke-btn .spinner {
+.karaoke-mic {
+  position: relative;
+  display: grid;
+}
+
+.karaoke-mic .spinner {
   position: absolute;
-  inset: 8px;
+  inset: -4px;
   pointer-events: none;
 }
 
-.karaoke-btn .dl-ring {
+.karaoke-mic .dl-ring {
   position: absolute;
-  inset: 4px;
-  width: 36px;
-  height: 36px;
+  inset: -5px;
+  width: 30px;
+  height: 30px;
   pointer-events: none;
+}
+
+.karaoke-mic .badge {
+  top: -5px;
+  right: -6px;
+}
+
+.karaoke-mic:has(.badge) {
+  margin-right: 4px;
 }
 
 .karaoke-setup {

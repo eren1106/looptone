@@ -108,12 +108,17 @@ build). It needs the Android SDK, the NDK (`NDK_HOME`) and a JDK. The APK is
 
 ## iPhone
 
-For one's own iPhone, without the App Store or a Mac. `.github/workflows/ios.yml` builds an unsigned
-IPA on GitHub's Mac on every push to the `ios-app` branch, or from "Run workflow" on the Actions tab.
+For one's own iPhone, without the App Store, from Windows or a Mac. `.github/workflows/ios.yml`
+builds an unsigned IPA on GitHub's Mac on every push to the `ios-app` branch, or from "Run workflow"
+on the Actions tab.
 
 1. Download `looptone-ios` from the run's page and unzip it.
-2. Install it with [Sideloadly](https://sideloadly.io) over USB, which signs it with an Apple ID.
-3. On the iPhone, turn on Settings → Privacy & Security → Developer Mode, and trust the Apple ID
+2. Install [Sideloadly](https://sideloadly.io).
+   - Windows: it also needs iTunes and iCloud, from the links on Sideloadly's page. The Microsoft
+     Store versions don't work with it.
+   - Mac: it may ask to control the Mail app. Allow it, or keep Mail open yourself.
+3. Connect the iPhone over USB, drag the IPA into Sideloadly, enter an Apple ID and press Start.
+4. On the iPhone, turn on Settings → Privacy & Security → Developer Mode, and trust the Apple ID
    under Settings → General → VPN & Device Management.
 
 With a free Apple ID the app stops opening after 7 days, until Sideloadly signs it again. Installing
@@ -128,7 +133,10 @@ over the old one, with the same Apple ID, keeps the library.
   nothing is made yet. Finished songs are not kept.
 - Not there: the equalizer, which needs the page's own sound, and yt-dlp, which iOS doesn't let an
   app run. A song that YouTube gives no direct link to doesn't play.
-- On a Mac: `pnpm ios:build`. `scripts/try-ios.ts` tries the app on a simulator, as the workflow does.
+- A Mac can also build the IPA itself, with Xcode, CocoaPods (`brew install cocoapods`) and
+  `rustup target add aarch64-apple-ios`: `pnpm ios:build` puts it in `src-tauri/gen/apple/build/`,
+  unsigned, to install as above. `scripts/try-ios.ts` tries the app on a simulator, as the workflow
+  does.
 
 ## Details
 

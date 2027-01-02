@@ -1,6 +1,6 @@
-# Push a tag like v0.2.0 to build the Windows installer, the Mac app and the Android APK and attach
-# them to a draft GitHub Release. Publish the draft by hand once it looks right. "Run workflow" on
-# the Actions tab builds them without a release: download them from the run's page.
+# Push a tag like v0.2.0 to build the Windows installer, the Mac app, the Android APK and the iPhone
+# IPA and attach them to a draft GitHub Release. Publish the draft by hand once it looks right. "Run
+# workflow" on the Actions tab builds them without a release: download them from the run's page.
 name: release
 on:
   push:
@@ -52,8 +52,12 @@ jobs:
     uses: ./.github/workflows/android.yml
     secrets: inherit
 
+  # Looptone.ipa, unsigned: people sign it with their own Apple ID (apps/native/README.md).
+  ios:
+    uses: ./.github/workflows/ios.yml
+
   release:
-    needs: [build, android]
+    needs: [build, android, ios]
     if: startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-latest
     permissions:

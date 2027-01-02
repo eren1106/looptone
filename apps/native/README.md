@@ -32,8 +32,8 @@ arguments go to the CLI, for example `pnpm desktop:build --no-bundle` or
   build downloads NSIS into Tauri's cache.
 
 A Mac build needs a Mac. Pushing a tag like `v0.2.0` makes GitHub Actions
-(`.github/workflows/release.yml`) build the Windows installer and an Apple
-Silicon `.dmg`, and attach them to a draft release. "Run workflow" on the Actions tab builds the same files without a
+(`.github/workflows/release.yml`) build the Windows installer, an Apple
+Silicon `.dmg`, the APK and the IPA, and attach them to a draft release. "Run workflow" on the Actions tab builds the same files without a
 release, as downloads on the run's page. The Mac app is ad-hoc signed, not notarized, so macOS asks once
 before it opens (System Settings → Privacy & Security → Open Anyway).
 
@@ -114,10 +114,7 @@ it from the code, on a Mac.
 
 ### With Sideloadly (Windows or Mac)
 
-`.github/workflows/ios.yml` builds an unsigned IPA on GitHub's Mac on every push to the `ios-app`
-branch, or from "Run workflow" on the Actions tab.
-
-1. Download `looptone-ios` from the run's page and unzip it.
+1. Download `Looptone.ipa` from the [newest release](https://github.com/eren1106/looptone/releases/latest).
 2. Install [Sideloadly](https://sideloadly.io).
    - Windows: it also needs iTunes and iCloud, from the links on Sideloadly's page. The Microsoft
      Store versions don't work with it.
@@ -158,8 +155,10 @@ the old one, the same way and with the same Apple ID, keeps the library.
   nothing is made yet. Finished songs are not kept.
 - Not there: the equalizer, which needs the page's own sound, and yt-dlp, which iOS doesn't let an
   app run. A song that YouTube gives no direct link to doesn't play.
-- `pnpm ios:build` on a Mac makes the unsigned IPA, in `src-tauri/gen/apple/build/`.
-  `scripts/try-ios.ts` tries the app on a simulator, as the workflow does.
+- `.github/workflows/ios.yml` builds the unsigned IPA on GitHub's Mac for each release, on every push
+  to the `ios-app` branch, and from "Run workflow" on the Actions tab. `pnpm ios:build` does it on
+  one's own Mac, into `src-tauri/gen/apple/build/`.
+- `scripts/try-ios.ts` tries the app on a simulator, as that workflow does, except for a release.
 
 ## Details
 

@@ -55,5 +55,5 @@ test("describeRelease gives the version without its v, and nothing for a half an
 
 test("the release workflow builds the APK the Android button looks for", () => {
   expect(workflow).toContain("uses: ./.github/workflows/android.yml");
-  expect(workflow).toMatch(/needs: \[build, android\]/);
+  expect(workflow).toMatch(/needs: \[build, android, ios\]/);
 });

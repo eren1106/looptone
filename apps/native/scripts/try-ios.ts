@@ -1,5 +1,5 @@
 // Try the iPhone app on a simulator: start a song, open another app, and see that the song plays on
-// and the next one follows. `node scripts/try-ios.ts <app> <folder for pictures> [mock|youtube]`. Needs
+// and the next one follows. `node scripts/try-ios.ts <app> <folder for pictures> [karaoke]`. Needs
 // a Mac, and the app built with `tauri.ts ios --target aarch64-sim --debug --features mock`.
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync } from "node:fs";
@@ -7,9 +7,8 @@ import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 
-const [app, pictures, library = "mock"] = process.argv.slice(2);
-if (!app || !pictures)
-  throw new Error("usage: node scripts/try-ios.ts <app> <folder> [mock|youtube]");
+const [app, pictures, karaoke] = process.argv.slice(2);
+if (!app || !pictures) throw new Error("usage: node scripts/try-ios.ts <app> <folder> [karaoke]");
 const ID = "app.looptone.ios";
 
 /** What the page is asked every second: it presses play on a song, later drags the bar near its end. */
@@ -57,10 +56,10 @@ const SCRIPT = `(() => {
   if (window.tryJumped && !window.tryOpened && t >= window.tryJumped + 32) {
     window.tryOpened = t;
   }
-  // There, set up karaoke, which then starts.
+  // There, set up karaoke if that is asked for, and it starts.
   const setUp = find(".karaoke-primary");
   if (setUp) setUp.click();
-  else if (window.tryOpened && t >= window.tryOpened + 4 && !window.trySang) {
+  else if (${Boolean(karaoke)} && window.tryOpened && t >= window.tryOpened + 4 && !window.trySang) {
     window.trySang = t;
     find('.np-tools [aria-label="Karaoke, not set up"]')?.click();
   }
@@ -111,7 +110,7 @@ const simctl = (...args: string[]) =>
   });
 const picture = (name: string) => {
   mkdirSync(pictures, { recursive: true });
-  simctl("io", "booted", "screenshot", "--type=jpeg", join(pictures, `${library}-${name}.jpg`));
+  simctl("io", "booted", "screenshot", "--type=jpeg", join(pictures, `${name}.jpg`));
 };
 
 const looks: Look[] = [];
@@ -129,7 +128,7 @@ function launch(): void {
     ...process.env,
     SIMCTL_CHILD_LOOPTONE_TRY: SCRIPT,
     SIMCTL_CHILD_LOOPTONE_LOG: log,
-    ...(library === "mock" ? { SIMCTL_CHILD_LOOPTONE_MOCK: "1" } : {}),
+    SIMCTL_CHILD_LOOPTONE_MOCK: "1",
   };
   execFileSync("xcrun", ["simctl", "launch", "booted", ID], {
     env,
@@ -169,8 +168,8 @@ function crashStack(): string {
   return `error: crashed ${JSON.stringify(why)}\n${frames.join("\n")}`;
 }
 
-/** GitHub's machines can be slow. YouTube turns them away, so waiting longer for it is no use. */
-const PATIENCE = library === "mock" ? 3 : 1;
+/** GitHub's machines can be slow. */
+const PATIENCE = 3;
 
 async function until(what: string, seconds: number, done: (look: Look) => boolean): Promise<Look> {
   const start = Date.now();
@@ -226,11 +225,11 @@ try {
 simctl("install", "booted", app);
 /** The made-up songs last three minutes, and nothing but their file says so. */
 function checkLength({ song, length }: Look): void {
-  if (library === "mock" && Math.abs((length ?? 0) - 180) > 1)
+  if (Math.abs((length ?? 0) - 180) > 1)
     throw new Error(`"${song}" lasts 180 s, and the app shows ${length}`);
 }
 // The page must fill the screen every time, and whether it did was once a matter of luck.
-for (let i = 1; i <= (library === "mock" ? 5 : 0); i++) {
+for (let i = 1; i <= 5; i++) {
   launch();
   const look = await until(`launch ${i}`, 60, (l) => l.t >= 2 && !!l.main);
   console.log(`launch ${i}: ${look.short} too short`);
@@ -259,7 +258,7 @@ try {
   await until("Now Playing", 60, (l) => l.open);
   await sleep(3000);
   picture("now-playing");
-  if (library === "mock") {
+  if (karaoke) {
     // 20 s on a quick Mac, and up to 17 minutes on GitHub's slower ones.
     await until("karaoke takes the singer out", 400, () => said.includes("karaoke plays"));
     const then = looks.at(-1);
@@ -270,7 +269,7 @@ try {
     );
     picture("karaoke");
   }
-  console.log(`OK (${library}): "${first.song}", then "${next.song}", hidden: ${next.hidden}`);
+  console.log(`OK: "${first.song}", then "${next.song}", hidden: ${next.hidden}`);
 } finally {
   end();
 }

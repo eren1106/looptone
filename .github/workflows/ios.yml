@@ -75,7 +75,11 @@ jobs:
             console.log(iphones.at(-1).udid);')
           xcrun simctl boot "$id"
           xcrun simctl bootstatus "$id" -b
+      # Karaoke's model keeps GitHub's machines so busy that some drop out, and the whole trial with
+      # them. So it is tried only from "Run workflow".
       - name: Build and try the app
+        env:
+          KARAOKE: ${{ github.event_name == 'workflow_dispatch' && 'karaoke' || '' }}
         timeout-minutes: 40
         run: |
           set -o pipefail
@@ -88,7 +92,7 @@ jobs:
             pnpm ios:build --target aarch64-sim --debug --features mock &&
             echo "TRIAL starts $(date +%T)" &&
             app=$(find "$PWD/apps/native/src-tauri/gen/apple/build" -name "*.app" -maxdepth 3 | head -1) &&
-            node apps/native/scripts/try-ios.ts "$app" "$RUNNER_TEMP/pictures"
+            node apps/native/scripts/try-ios.ts "$app" "$RUNNER_TEMP/pictures" $KARAOKE
           } 2>&1 | tee "$RUNNER_TEMP/try.log"
       # On its own, so that a trial which fails or takes too long says why too.
       - name: Say how it went
@@ -101,7 +105,7 @@ jobs:
           { stat -f "%Sm %N" -t %T pictures/*.jpg | sed 's/pictures.//'; awk 'NR % 2' load.txt | tail -n 60; } | say Load
           # A song the player refuses says why here.
           grep "^APP" try.log | sort | uniq -c | tail -n 40 | say "What the app said"
-          grep -q "^OK (mock)" try.log || { grep -n "error" try.log | tail -n 25; tail -n 45 try.log; } | say "The end of the log"
+          grep -q "^OK" try.log || { grep -n "error" try.log | tail -n 25; tail -n 45 try.log; } | say "The end of the log"
       - name: Show the pictures
         if: always()
         timeout-minutes: 5

@@ -23,9 +23,9 @@ import "./sound.css";
 import "./karaoke.css";
 
 /**
- * Karaoke's split button, the same on every screen: the named half turns karaoke on and off, and the
- * arrow opens its options. Until karaoke is set up there is only the named half, which opens a
- * popover that says what karaoke is and sets it up: nothing is downloaded before the owner asks.
+ * Karaoke's split button: a microphone that turns karaoke on and off, and an arrow that opens its
+ * options. Until karaoke is set up there is only the microphone, which opens a popover that says
+ * what karaoke is and sets it up: nothing is downloaded before the owner asks.
  */
 export function KaraokeButton({ track }: { track: Track | null }) {
   const karaoke = useKaraoke();
@@ -104,7 +104,7 @@ export function KaraokeButton({ track }: { track: Track | null }) {
   );
 }
 
-/** The microphone, with how it is going drawn on it, and its name: few know the sign for karaoke. */
+/** The microphone, with how it is going drawn on it, and its name, which phones and tablets show. */
 function Named({ children }: { children: ReactNode }) {
   return (
     <>
@@ -112,7 +112,7 @@ function Named({ children }: { children: ReactNode }) {
         <KaraokeIcon />
         {children}
       </span>
-      Karaoke
+      <span className="karaoke-name">Karaoke</span>
     </>
   );
 }

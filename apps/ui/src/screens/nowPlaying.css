@@ -45,26 +45,25 @@
   min-width: 260px;
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 24px;
 }
 
 .np-song > .cover {
   box-shadow: 0 24px 64px rgb(0 0 0 / 45%);
 }
 
-/* The buttons have a line of their own, which leaves the title the full width. */
 .np-head {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 8px;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
 }
 
 .np-titles {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  max-width: 100%;
+  min-width: 0;
 }
 
 .np-titles h1 {
@@ -80,13 +79,33 @@
   color: var(--text-2);
 }
 
-/* The heart itself, and not the space around it, is in line with the title. */
 .np-tools {
   display: flex;
-  align-items: center;
   flex: none;
-  gap: 8px;
-  margin-left: -12px;
+  gap: 4px;
+}
+
+/* For a finger the buttons are bigger, so they have a line of their own and the title the full width.
+   The heart itself, and not the space around it, is in line with the title. */
+@media (max-width: 900px), (pointer: coarse) {
+  .np-song {
+    gap: 16px;
+  }
+
+  .np-head {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+  }
+
+  .np-titles {
+    max-width: 100%;
+  }
+
+  .np-tools {
+    gap: 8px;
+    margin-left: -12px;
+  }
 }
 
 .np-chips {

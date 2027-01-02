@@ -158,17 +158,13 @@
     height: 40px;
   }
 
-  .karaoke-split {
-    --half: 44px;
-  }
-
-  .icon-btn.karaoke-btn {
-    padding-inline: 16px;
-    font-size: 14px;
-  }
-
+  /* On a tablet the player bar's two halves don't overlap either. */
   .icon-btn.karaoke-more {
     width: 44px;
+  }
+
+  .karaoke-split > .tooltip-anchor + .tooltip-anchor {
+    margin-left: 0;
   }
 
   .link-btn {

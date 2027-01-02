@@ -1,49 +1,15 @@
-/* One background holds both halves, so that the arrow is seen to be karaoke's. */
 .karaoke-split {
-  --half: 36px;
   display: inline-flex;
-  flex: none;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--text) 8%, transparent);
-  transition: background 0.15s;
 }
 
-.karaoke-split:has(.karaoke-btn[aria-pressed="true"]) {
-  background: color-mix(in srgb, var(--pink) 20%, transparent);
-}
-
-.icon-btn.karaoke-btn {
-  width: auto;
-  height: var(--half);
-  padding: 0 12px;
-  border-radius: 999px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 13px;
-  font-weight: 600;
-}
-
-/* Pink words on a pink ground are too pale to read in the light theme. */
-.karaoke-split:has(.karaoke-btn[aria-pressed="true"]) > .tooltip-anchor > .icon-btn {
-  color: light-dark(#a81b3c, var(--pink));
-}
-
+/* The options' arrow belongs to the microphone, so it is narrow and close to it. */
 .icon-btn.karaoke-more {
-  width: 30px;
-  height: var(--half);
-  border-radius: 0 999px 999px 0;
+  width: 24px;
+  border-radius: 8px;
 }
 
-.karaoke-split > .tooltip-anchor:not(:last-child) > .karaoke-btn {
-  padding-right: 10px;
-  border-radius: 999px 0 0 999px;
-}
-
-/* The line between the halves. */
 .karaoke-split > .tooltip-anchor + .tooltip-anchor {
-  --line: color-mix(in srgb, var(--text) 25%, transparent);
-  background: linear-gradient(var(--line), var(--line)) left / 1px 45% no-repeat;
+  margin-left: -12px;
 }
 
 /* In the player bar the options open upwards. */
@@ -66,19 +32,73 @@
 
 .karaoke-mic .dl-ring {
   position: absolute;
-  inset: -5px;
-  width: 30px;
-  height: 30px;
+  inset: -8px;
+  width: 36px;
+  height: 36px;
   pointer-events: none;
 }
 
 .karaoke-mic .badge {
-  top: -5px;
+  top: -4px;
   right: -6px;
 }
 
-.karaoke-mic:has(.badge) {
-  margin-right: 4px;
+.karaoke-name {
+  display: none;
+}
+
+/* Now Playing on a phone or a tablet. A finger needs the two halves apart, and then one background
+   shows that the arrow is karaoke's. A mouse needs neither, and the name is noise there. */
+@media (max-width: 900px), (pointer: coarse) {
+  .np-tools .karaoke-split {
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--text) 8%, transparent);
+    transition: background 0.15s;
+  }
+
+  .np-tools .karaoke-split:has([aria-pressed="true"]) {
+    background: color-mix(in srgb, var(--pink) 20%, transparent);
+  }
+
+  .np-tools .icon-btn.karaoke-btn {
+    width: auto;
+    padding: 0 16px;
+    border-radius: 999px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 14px;
+    font-weight: 600;
+  }
+
+  .np-tools .karaoke-name {
+    display: inline;
+  }
+
+  .np-tools .icon-btn.karaoke-more {
+    width: 44px;
+    border-radius: 0 999px 999px 0;
+  }
+
+  .np-tools .tooltip-anchor:has(.karaoke-btn[aria-pressed="true"]) + .tooltip-anchor > .icon-btn {
+    color: var(--pink);
+  }
+
+  .np-tools .tooltip-anchor:not(:last-child) > .karaoke-btn {
+    padding-right: 10px;
+    border-radius: 999px 0 0 999px;
+  }
+
+  /* The line between the halves. */
+  .np-tools .karaoke-split > .tooltip-anchor + .tooltip-anchor {
+    --line: color-mix(in srgb, var(--text) 25%, transparent);
+    margin-left: 0;
+    background: linear-gradient(var(--line), var(--line)) left / 1px 45% no-repeat;
+  }
+
+  .np-tools .karaoke-mic:has(.badge) {
+    margin-right: 4px;
+  }
 }
 
 .karaoke-setup {

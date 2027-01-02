@@ -46,10 +46,18 @@ jobs:
   # The same app on a simulated iPhone: a song plays, goes on behind another app, and the next one
   # follows. With a made-up library, so YouTube has no say in it.
   simulator:
+    # For now: is the trial slow because of the app, or the machine? c81d7a8 is the last quick one.
+    strategy:
+      fail-fast: false
+      matrix:
+        build: ["", c81d7a82b69bffdaf3411a8a94ea460052a84bdc]
+        round: [1, 2]
     runs-on: macos-latest
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.build }}
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
@@ -122,5 +130,5 @@ jobs:
         if: always()
         timeout-minutes: 5
         with:
-          name: simulator-pictures
+          name: simulator-pictures-${{ matrix.build }}-${{ matrix.round }}
           path: ${{ runner.temp }}/pictures

@@ -205,6 +205,9 @@ const seconds = (look: Look) => {
   return m * 60 + s;
 };
 
+/** Its length is 0 until it has loaded, also where it goes on from the middle. */
+const plays = (look: Look) => look.button === "Pause" && (look.length ?? 0) > 0;
+
 /** End the app, if it runs. */
 function end(): void {
   try {
@@ -239,7 +242,7 @@ for (let i = 1; i <= (library === "mock" ? 5 : 0); i++) {
 }
 launch();
 try {
-  const first = await until("a song plays", 60, (l) => l.button === "Pause" && seconds(l) >= 3);
+  const first = await until("a song plays", 60, (l) => plays(l) && seconds(l) >= 3);
   picture("playing");
   checkLength(first);
   await until(
@@ -251,15 +254,14 @@ try {
   // Another app on the screen: the page is hidden, and the sound must not care.
   simctl("launch", "booted", "com.apple.Preferences");
   const next = await until("the next song, in the background", 60, (l) => l.song !== first.song);
-  checkLength(
-    await until("the next song plays", 30, (l) => l.button === "Pause" && seconds(l) >= 5),
-  );
+  checkLength(await until("the next song plays", 30, (l) => plays(l) && seconds(l) >= 5));
   simctl("launch", "booted", ID);
   await until("Now Playing", 60, (l) => l.open);
   await sleep(3000);
   picture("now-playing");
   if (library === "mock") {
-    await until("karaoke takes the singer out", 150, () => said.includes("karaoke plays"));
+    // 20 s on a quick Mac, and up to 17 minutes on GitHub's slower ones.
+    await until("karaoke takes the singer out", 400, () => said.includes("karaoke plays"));
     const then = looks.at(-1);
     await until(
       "karaoke goes on",

@@ -46,18 +46,10 @@ jobs:
   # The same app on a simulated iPhone: a song plays, goes on behind another app, and the next one
   # follows. With a made-up library, so YouTube has no say in it.
   simulator:
-    # For now: is the trial slow because of the app, or the machine? c81d7a8 is the last quick one.
-    strategy:
-      fail-fast: false
-      matrix:
-        build: ["", c81d7a82b69bffdaf3411a8a94ea460052a84bdc]
-        round: [1, 2]
     runs-on: macos-latest
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
-        with:
-          ref: ${{ matrix.build }}
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
@@ -84,7 +76,7 @@ jobs:
           xcrun simctl boot "$id"
           xcrun simctl bootstatus "$id" -b
       - name: Build and try the app
-        timeout-minutes: 30
+        timeout-minutes: 40
         run: |
           set -o pipefail
           # What keeps the machine busy: a slow trial is the app's fault or the machine's.
@@ -96,8 +88,7 @@ jobs:
             pnpm ios:build --target aarch64-sim --debug --features mock &&
             echo "TRIAL starts $(date +%T)" &&
             app=$(find "$PWD/apps/native/src-tauri/gen/apple/build" -name "*.app" -maxdepth 3 | head -1) &&
-            node apps/native/scripts/try-ios.ts "$app" "$RUNNER_TEMP/pictures" &&
-            { node apps/native/scripts/try-ios.ts "$app" "$RUNNER_TEMP/pictures" youtube || echo "OK without YouTube"; }
+            node apps/native/scripts/try-ios.ts "$app" "$RUNNER_TEMP/pictures"
           } 2>&1 | tee "$RUNNER_TEMP/try.log"
       # On its own, so that a trial which fails or takes too long says why too.
       - name: Say how it went
@@ -108,7 +99,7 @@ jobs:
           say() { echo "::notice title=$1::$(escape)"; }
           grep -E "^(TRY|TRIAL|OK|launch)|too long" try.log | awk '!/^TRY/ || NR % 8 == 0' | tail -n 40 | say Simulator
           { stat -f "%Sm %N" -t %T pictures/*.jpg | sed 's/pictures.//'; awk 'NR % 2' load.txt | tail -n 60; } | say Load
-          # A song YouTube or the player refuses says why here.
+          # A song the player refuses says why here.
           grep "^APP" try.log | sort | uniq -c | tail -n 40 | say "What the app said"
           grep -q "^OK (mock)" try.log || { grep -n "error" try.log | tail -n 25; tail -n 45 try.log; } | say "The end of the log"
       - name: Show the pictures
@@ -130,5 +121,5 @@ jobs:
         if: always()
         timeout-minutes: 5
         with:
-          name: simulator-pictures-${{ matrix.build }}-${{ matrix.round }}
+          name: simulator-pictures
           path: ${{ runner.temp }}/pictures

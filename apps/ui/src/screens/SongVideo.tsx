@@ -1,6 +1,6 @@
 import type { VideoId } from "@looptone/core";
 import { useEffect, useRef } from "react";
-import type { Output } from "../player/output";
+import type { PlayerAudio } from "../player/output";
 
 /** The video jumps to the song only when it drifts this far, so that it never stutters. */
 const MAX_DRIFT_S = 0.3;
@@ -10,7 +10,7 @@ const FOLLOW = ["play", "pause", "playing", "seeked", "timeupdate"];
 
 type Props = {
   videoId: VideoId;
-  audio: Output;
+  audio: PlayerAudio;
   /** The video can't load: offline, or YouTube has no picture for it. */
   onFail: () => void;
 };

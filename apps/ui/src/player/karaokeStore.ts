@@ -19,7 +19,7 @@ import {
 } from "../api";
 import { karaokeEngine, karaokeUnsupported, Live, type Spot } from "../karaoke/live";
 import type { Engine } from "../karaoke/worker";
-import { inAndroidApp } from "../platform";
+import { inPhoneApp, savesKaraoke } from "../platform";
 
 // Karaoke's setup, the song it is on for, and how loud its singer is, shared by the player bar,
 // Settings › Karaoke and the sound engine. Karaoke is turned on for one song at a time and goes off
@@ -71,7 +71,7 @@ function loadSinger(): number {
 }
 
 const remover: Remover =
-  inAndroidApp || localStorage.getItem(REMOVER_KEY) === "light" ? "light" : "all";
+  inPhoneApp || localStorage.getItem(REMOVER_KEY) === "light" ? "light" : "all";
 let state: KaraokeState = {
   on: null,
   setup: null,
@@ -180,7 +180,7 @@ function run(): void {
     const length = duration || (track.durationMs ?? 0) / 1000;
     // Only one song is made at a time, and the one being heard goes first.
     endFinishing();
-    const own = new Live(track, voices, engine, at, length, !saved, {
+    const own = new Live(track, voices, engine, at, length, savesKaraoke && !saved, {
       onChange: () => {
         if (live === own) set(leaving(own));
       },
@@ -242,7 +242,12 @@ export function endKaraoke(now: TrackId | undefined): void {
   if (song && song.track.id !== now) {
     // A computer slower than the song isn't done yet. It goes on, so that the song plays without
     // its singer from the start the next time.
-    if (live?.heard && state.on === song.track.id && !song.saved?.has(live.voices)) {
+    if (
+      savesKaraoke &&
+      live?.heard &&
+      state.on === song.track.id &&
+      !song.saved?.has(live.voices)
+    ) {
       endFinishing();
       finishing = live;
       live = null;

@@ -13,13 +13,13 @@ import { createMoves } from "../library/moves";
 import { moveAbove } from "../library/order";
 import { scanText } from "../library/scan";
 import { createWrites } from "../library/writes";
+import { CHECK_SERVER } from "../platform";
 import type { CurrentSong } from "../player/nowPlaying";
 import type { Notify, Player } from "../player/usePlayer";
 
 const NAME = LIST_NAME.local;
 /** How often the screen asks how a running scan goes. */
 const POLL_MS = 1000;
-const OFFLINE = "Check that the Looptone server is running.";
 
 type Props = { player: Player; nowPlaying: CurrentSong | null; notify: Notify };
 
@@ -160,7 +160,9 @@ function Folders({ local, onChange }: FoldersProps) {
       setProblem("");
       return true;
     } catch (e) {
-      setProblem(e instanceof FolderRefused ? e.message : `Couldn't save the folders. ${OFFLINE}`);
+      setProblem(
+        e instanceof FolderRefused ? e.message : `Couldn't save the folders. ${CHECK_SERVER}`,
+      );
       return false;
     } finally {
       setSaving(false);
@@ -176,7 +178,7 @@ function Folders({ local, onChange }: FoldersProps) {
   };
 
   const rescan = () =>
-    postScan().then(onChange, () => setProblem(`Couldn't start a scan. ${OFFLINE}`));
+    postScan().then(onChange, () => setProblem(`Couldn't start a scan. ${CHECK_SERVER}`));
 
   return (
     <section className="folders" aria-labelledby="folders-title">

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { Output } from "./output";
+import type { PlayerAudio } from "./output";
 
 export type AudioState = {
   paused: boolean;
@@ -30,7 +30,7 @@ const EVENTS = [
   "error",
 ];
 
-function snapshot(audio: Output): AudioState {
+function snapshot(audio: PlayerAudio): AudioState {
   return {
     paused: audio.paused,
     loading: !audio.paused && !audio.error && audio.readyState < HTMLMediaElement.HAVE_FUTURE_DATA,
@@ -42,7 +42,7 @@ function snapshot(audio: Output): AudioState {
 }
 
 /** Re-render with the audio element's state as it plays. */
-export function useAudioState(audio: Output): AudioState {
+export function useAudioState(audio: PlayerAudio): AudioState {
   const [state, setState] = useState(() => snapshot(audio));
   useEffect(() => {
     const update = () => setState(snapshot(audio));

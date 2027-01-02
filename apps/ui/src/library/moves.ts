@@ -1,10 +1,10 @@
 import { inRange, moveItem, type SongList, type Track, type TrackId } from "@looptone/core";
 import { HttpError, patchSong } from "../api";
+import { CHECK_SERVER } from "../platform";
 import type { Notify } from "../player/usePlayer";
 import { LIST_NAME } from "./arrange";
 import type { Writes } from "./writes";
 
-const OFFLINE = "Check that the Looptone server is running.";
 const CHANGED = "The list changed, so it was loaded again.";
 
 type Options = {
@@ -34,7 +34,10 @@ export function createMoves(options: Options) {
     const r = await writes.run(list, () => send(list, id, { above }));
     if (r.ok) return;
     const changed = r.error instanceof HttpError && [404, 409].includes(r.error.status);
-    notify(`Couldn't move the song in ${LIST_NAME[list]}. ${changed ? CHANGED : OFFLINE}`, "error");
+    notify(
+      `Couldn't move the song in ${LIST_NAME[list]}. ${changed ? CHANGED : CHECK_SERVER}`,
+      "error",
+    );
     // Back where it was, for when the server can't be asked either.
     if (r.last) show(id, ids[from + 1] ?? null);
     reload();

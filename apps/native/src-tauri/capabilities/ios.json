@@ -1,0 +1,9 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "ios",
+  "description": "What the UI may call in the iPhone app.",
+  "platforms": ["iOS"],
+  "windows": ["main"],
+  "remote": { "urls": ["http://127.0.0.1:*"] },
+  "permissions": ["allow-player", "allow-karaoke-sound", "allow-match-page"]
+}

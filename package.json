@@ -15,7 +15,8 @@
     "test": "vitest run",
     "desktop:dev": "pnpm -C apps/native dev",
     "desktop:build": "pnpm -C apps/native build",
-    "android:build": "pnpm -C apps/native android"
+    "android:build": "pnpm -C apps/native android",
+    "ios:build": "pnpm -C apps/native ios"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.10",

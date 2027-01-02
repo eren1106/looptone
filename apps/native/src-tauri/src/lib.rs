@@ -1,15 +1,20 @@
 // The Looptone app: a window that shows the UI of a Looptone server, which is a part of the app
-// (apps/native/server). What only Android needs is in the plugin in apps/native/plugin.
+// (apps/native/server). What only Android needs is in the plugin in apps/native/plugin; what only an
+// iPhone needs is in ios.rs.
 
+#[cfg(target_os = "ios")]
+mod ios;
 #[cfg(desktop)]
 mod updates;
 
+#[cfg(target_os = "ios")]
+use ios::config;
 #[cfg(desktop)]
 use looptone_server::{Config, Program, Source};
 use tauri::{
     async_runtime, AppHandle, Manager, Url, WebviewUrl, WebviewWindowBuilder, WindowEvent,
 };
-#[cfg(mobile)]
+#[cfg(target_os = "android")]
 use tauri_plugin_looptone::{config, plugin};
 #[cfg(desktop)]
 use {
@@ -27,6 +32,10 @@ struct Server {
 pub fn run() {
     #[cfg(windows)]
     use_fast_graphics_card();
+    #[cfg(all(target_os = "ios", feature = "mock"))]
+    if let Some(log) = std::env::var_os("LOOPTONE_LOG") {
+        print_to(std::fs::File::create(log).expect("the log's folder is there"));
+    }
     let builder = tauri::Builder::default();
     #[cfg(desktop)]
     let builder = builder
@@ -37,8 +46,19 @@ pub fn run() {
             updates::ready_update,
             updates::restart_to_update
         ]);
-    #[cfg(mobile)]
+    #[cfg(target_os = "android")]
     let builder = builder.plugin(plugin());
+    #[cfg(target_os = "ios")]
+    let builder = builder
+        .invoke_handler(tauri::generate_handler![
+            ios::player,
+            ios::karaoke_sound,
+            ios::match_page
+        ])
+        // iOS may end the page to free memory while another app is on the screen.
+        .on_web_content_process_terminate(|page| {
+            let _ = page.reload();
+        });
     builder
         .setup(|app| {
             let port = std::env::var("LOOPTONE_PORT")
@@ -66,6 +86,10 @@ pub fn run() {
             // The main window plays the music, so closing it quits the app, mini player included.
             if window.label() == "main" && matches!(event, WindowEvent::Destroyed) {
                 window.app_handle().exit(0);
+            }
+            #[cfg(target_os = "ios")]
+            if matches!(event, WindowEvent::Resumed) {
+                ios::shown_again(window.app_handle());
             }
         })
         .build(tauri::generate_context!())
@@ -105,14 +129,36 @@ fn show(app: &AppHandle, page: Url) -> tauri::Result<()> {
     }
 }
 
-/// A phone's main window opens on `page` itself (tauri.android.conf.json makes none before it).
+/// A phone's main window opens on `page` itself (tauri.android.conf.json and tauri.ios.conf.json
+/// make none before it).
 /// Android loads a window's first page late, so one shown until the server is ready could replace
 /// the server's page and stay. The Back button could return to it too. The phone
 /// keeps its splash screen until `page` says that it shows (Splash.kt).
-#[cfg(mobile)]
+#[cfg(target_os = "android")]
 fn show(app: &AppHandle, page: Url) -> tauri::Result<()> {
     WebviewWindowBuilder::new(app, "main", WebviewUrl::External(page)).build()?;
     Ok(())
+}
+
+/// The window is made and set up in one go on the main thread. In between, iOS could lay the page out
+/// without the space behind the clock and the home bar, and the page would stay that much too short.
+#[cfg(target_os = "ios")]
+fn show(app: &AppHandle, page: Url) -> tauri::Result<()> {
+    let handle = app.clone();
+    app.run_on_main_thread(move || {
+        let window = WebviewWindowBuilder::new(&handle, "main", WebviewUrl::External(page))
+            // The page's own color, as on the launch screen, so that nothing flashes before it shows.
+            .background_color(tauri::window::Color(0x0F, 0x0C, 0x0C, 0xFF))
+            .build()
+            .and_then(|window| ios::set_up(&window).map(|()| window));
+        match window {
+            Ok(_window) => {
+                #[cfg(feature = "mock")]
+                ios::try_out(_window);
+            }
+            Err(e) => eprintln!("Looptone: can't show the main window: {e}"),
+        }
+    })
 }
 
 /// Open the mini player, or bring it forward if it is already open. The UI calls this through
@@ -156,8 +202,23 @@ fn start_server(app: &AppHandle, port: u16) -> Result<Url, String> {
     if let Some(token) = &config.token {
         page.query_pairs_mut().append_pair("token", token);
     }
-    let server = async_runtime::block_on(looptone_server::Server::open(listener, config))
-        .map_err(|e| format!("The Looptone server can't start: {}", e.message()))?;
+    #[cfg(target_os = "ios")]
+    let songs = ios::Songs {
+        server: page.join("/").expect("a path"),
+        token: config.token.clone(),
+    };
+    let server = async_runtime::block_on(async {
+        #[cfg(feature = "mock")]
+        if std::env::var_os("LOOPTONE_MOCK").is_some() {
+            let data = config.data_dir.join("mock");
+            let _ = std::fs::remove_dir_all(&data);
+            return looptone_server::mock::server(listener, &data, config.ui_dir, 200).await;
+        }
+        looptone_server::Server::open(listener, config).await
+    })
+    .map_err(|e| format!("The Looptone server can't start: {}", e.message()))?;
+    #[cfg(target_os = "ios")]
+    ios::start_player(app, songs, server.wake());
     async_runtime::spawn(async {
         if let Err(e) = server.run().await {
             eprintln!("The Looptone server stopped: {}", e.message());
@@ -206,8 +267,8 @@ fn print_to(log: File) {
     unsafe { SetStdHandle(STD_ERROR_HANDLE, log.into_raw_handle()) };
 }
 
-#[cfg(all(desktop, unix))]
-fn print_to(log: File) {
+#[cfg(all(unix, any(desktop, all(target_os = "ios", feature = "mock"))))]
+fn print_to(log: std::fs::File) {
     use std::os::fd::AsRawFd;
     // SAFETY: a plain system call on two open files.
     unsafe { libc::dup2(log.as_raw_fd(), libc::STDERR_FILENO) };

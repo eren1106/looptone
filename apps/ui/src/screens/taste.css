@@ -70,8 +70,10 @@ legend.taste-legend {
     border-color 0.15s;
 }
 
-.taste-chip:hover {
-  background: var(--hover);
+@media (hover: hover) {
+  .taste-chip:hover {
+    background: var(--hover);
+  }
 }
 
 .taste-chip[aria-pressed="true"] {
@@ -140,8 +142,10 @@ legend.taste-legend {
   font-weight: 600;
 }
 
-.taste-pick:hover {
-  background: var(--hover);
+@media (hover: hover) {
+  .taste-pick:hover {
+    background: var(--hover);
+  }
 }
 
 .taste-pick > .ic {
@@ -168,8 +172,10 @@ legend.taste-legend {
   transition: background 0.15s;
 }
 
-.taste-artist:hover {
-  background: var(--surface);
+@media (hover: hover) {
+  .taste-artist:hover {
+    background: var(--surface);
+  }
 }
 
 .taste-photo {
@@ -215,6 +221,9 @@ legend.taste-legend {
   background: linear-gradient(transparent, var(--bg) 30%);
 }
 
+/* Down to the edge of the screen, where the page ends with a space that would show what scrolls by. */
 .main .taste-foot {
+  bottom: calc(-1 * var(--end));
+  margin-bottom: calc(-1 * var(--end));
   background: linear-gradient(transparent, var(--panel) 30%);
 }

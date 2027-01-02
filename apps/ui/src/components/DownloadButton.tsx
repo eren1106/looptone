@@ -3,7 +3,7 @@ import { type ReactNode, useState } from "react";
 import { revealFile } from "../api";
 import { listDownload } from "../library/downloadState";
 import { useDownloads } from "../library/useDownloads";
-import { inAndroidApp } from "../platform";
+import { inPhoneApp } from "../platform";
 import { ConfirmDialog } from "./ConfirmDialog";
 import {
   DownloadCircleIcon,
@@ -115,7 +115,7 @@ export function DownloadButton({ track }: { track: Track }) {
   if (control.state === "done")
     return (
       <Menu
-        label={`${track.title} is downloaded. ${inAndroidApp ? "Remove it" : "Show it in its folder or remove it"}`}
+        label={`${track.title} is downloaded. ${inPhoneApp ? "Remove it" : "Show it in its folder or remove it"}`}
         className="icon-btn dl-btn dl-done"
         icon={control.icon}
         menuLabel={`${track.title}, downloaded`}
@@ -124,7 +124,7 @@ export function DownloadButton({ track }: { track: Track }) {
       >
         {(close) => (
           <>
-            {!inAndroidApp && <ShowInFolderItem track={track} close={close} />}
+            {!inPhoneApp && <ShowInFolderItem track={track} close={close} />}
             <button
               type="button"
               role="menuitem"
@@ -181,7 +181,7 @@ export function DownloadItem({ track, close }: { track: Track; close: () => void
           {control.action}
         </button>
       )}
-      {onDisk && !inAndroidApp && <ShowInFolderItem track={track} close={close} />}
+      {onDisk && !inPhoneApp && <ShowInFolderItem track={track} close={close} />}
     </>
   );
 }

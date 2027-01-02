@@ -6,6 +6,10 @@
 // where the plugin's Android library takes it from (plugin/android/prebuilt), makes
 // src-tauri/gen/android and builds an APK for arm64 phones. Needs the Android SDK, NDK and a JDK
 // (README.md).
+//
+// iPhone: `node scripts/tauri.ts ios [tauri ios build args]`. Builds the UI, makes src-tauri/gen/apple
+// and builds an unsigned IPA, which a sideloading tool signs for one's own iPhone. Needs a Mac with
+// Xcode; GitHub Actions has one (.github/workflows/ios.yml).
 import { execSync, spawnSync } from "node:child_process";
 import {
   appendFileSync,
@@ -15,14 +19,15 @@ import {
   readFileSync,
   renameSync,
   rmSync,
+  writeFileSync,
 } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const [mode, ...tauriArgs] = process.argv.slice(2);
-if (mode !== "dev" && mode !== "build" && mode !== "android") {
-  console.error("usage: node scripts/tauri.ts dev|build|android [tauri args]");
+if (mode !== "dev" && mode !== "build" && mode !== "android" && mode !== "ios") {
+  console.error("usage: node scripts/tauri.ts dev|build|android|ios [tauri args]");
   process.exit(1);
 }
 
@@ -108,5 +113,25 @@ function nameApk(dir: string): void {
   }
 }
 
+function buildIos(): void {
+  buildUi();
+  // Tauri's Xcode project is made on each machine, like the Android one.
+  const gen = join(appDir, "src-tauri/gen/apple");
+  if (!existsSync(gen)) tauri("ios", "init", "--ci", "--skip-targets-install");
+  cpSync(join(appDir, "src-tauri/icons/ios"), join(gen, "Assets.xcassets/AppIcon.appiconset"), {
+    recursive: true,
+  });
+  // The launch screen in the page's own color, so that the app doesn't open with a white flash.
+  const launch = join(gen, "LaunchScreen.storyboard");
+  const dark =
+    '<color key="backgroundColor" red="0.0588" green="0.0471" blue="0.0471" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>';
+  writeFileSync(
+    launch,
+    readFileSync(launch, "utf8").replace(/<color key="backgroundColor" [^>]*\/>/, dark),
+  );
+  tauri("ios", "build", "--no-sign", "--ci", ...tauriArgs);
+}
+
 if (mode === "android") buildAndroid();
+else if (mode === "ios") buildIos();
 else buildDesktop(mode);

@@ -1,11 +1,26 @@
 @import "@fontsource-variable/figtree";
 
+/* What a phone's clock and home bar cover, as lengths that Menu.tsx can read. */
+@property --safe-top {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --safe-bottom {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
 /* Each colour is light-dark(light, dark), and the color-scheme where it is declared picks one.
    Settings › General sets data-theme on <html> (index.html applies the saved choice before the
-   first paint). Now Playing is dark in both themes: it declares the colours again, under its own
-   color-scheme, since a child inherits them already picked. */
+   first paint). Now Playing is dark in both themes, and on a phone so are the controls on it: they
+   declare the colours again, under their own color-scheme, since a child inherits them already
+   picked. */
 :root,
-.np {
+.np,
+.player {
   --pink: light-dark(#d6284f, #ff4e6b);
   /* Liked songs only: the liked heart and the Liked songs tile. */
   --red: light-dark(#e0002c, #ff0436);
@@ -29,6 +44,8 @@
 }
 
 :root {
+  --safe-top: env(safe-area-inset-top);
+  --safe-bottom: env(safe-area-inset-bottom);
   color-scheme: dark;
   font-family: "Figtree Variable", ui-sans-serif, system-ui, sans-serif;
   background: var(--bg);
@@ -197,9 +214,11 @@ p {
     color 0.15s;
 }
 
-.nav:hover {
-  background: var(--surface);
-  color: var(--text);
+@media (hover: hover) {
+  .nav:hover {
+    background: var(--surface);
+    color: var(--text);
+  }
 }
 
 .nav[aria-current="page"] {
@@ -208,9 +227,11 @@ p {
 }
 
 .main {
+  /* The space under the last block. */
+  --end: 48px;
   flex: 999 1 560px;
   min-width: 0;
-  padding: 20px 32px 48px;
+  padding: 20px 32px var(--end);
   display: flex;
   flex-direction: column;
   gap: 36px;
@@ -305,8 +326,10 @@ p {
   cursor: default;
 }
 
-.play-btn:hover:not(:disabled) {
-  transform: scale(1.04);
+@media (hover: hover) {
+  .play-btn:hover:not(:disabled) {
+    transform: scale(1.04);
+  }
 }
 
 .play-btn:active:not(:disabled) {
@@ -391,12 +414,14 @@ p {
   opacity: 1;
 }
 
-.slider:hover:not(:disabled)::-webkit-slider-thumb {
-  opacity: 1;
-}
+@media (hover: hover) {
+  .slider:hover:not(:disabled)::-webkit-slider-thumb {
+    opacity: 1;
+  }
 
-.slider:hover:not(:disabled)::-moz-range-thumb {
-  opacity: 1;
+  .slider:hover:not(:disabled)::-moz-range-thumb {
+    opacity: 1;
+  }
 }
 
 /* Player bar */
@@ -439,8 +464,10 @@ p {
   transition: background 0.15s;
 }
 
-.player-song:hover {
-  background: var(--hover);
+@media (hover: hover) {
+  .player-song:hover {
+    background: var(--hover);
+  }
 }
 
 .player-cover {
@@ -460,8 +487,14 @@ p {
   transition: opacity 0.15s;
 }
 
-.player-song:is(:hover, :focus-visible) .player-expand {
+.player-song:focus-visible .player-expand {
   opacity: 1;
+}
+
+@media (hover: hover) {
+  .player-song:hover .player-expand {
+    opacity: 1;
+  }
 }
 
 /* Up to open; down, like Now Playing's own close, once it is open. */
@@ -593,9 +626,14 @@ p {
   transition: background 0.15s;
 }
 
-.qrow:hover,
-.qrow:focus-within {
+.qrow:has(:focus-visible) {
   background: var(--surface);
+}
+
+@media (hover: hover) {
+  .qrow:hover {
+    background: var(--surface);
+  }
 }
 
 /* One height for every row: a long queue draws only those near the screen (drawnRows.tsx). */
@@ -629,9 +667,14 @@ p {
   transition: opacity 0.15s;
 }
 
-.qrow:hover .row-action,
 .qrow:focus-within .row-action {
   opacity: 1;
+}
+
+@media (hover: hover) {
+  .qrow:hover .row-action {
+    opacity: 1;
+  }
 }
 
 .queue-empty {
@@ -706,6 +749,9 @@ p {
   bottom: 104px;
   transform: translateX(-50%);
   z-index: 10;
+  /* By itself it would get half the window, from the middle to the edge. */
+  width: max-content;
+  max-width: calc(100vw - 32px);
   pointer-events: none;
 }
 
@@ -713,7 +759,7 @@ p {
   display: flex;
   align-items: center;
   gap: 16px;
-  max-width: min(560px, calc(100vw - 32px));
+  max-width: 560px;
   padding: 12px 18px;
   border-radius: 8px;
   background: var(--text);
@@ -766,9 +812,11 @@ p {
   font-size: 14px;
 }
 
-.back-btn:hover {
-  color: var(--text);
-  background: var(--surface);
+@media (hover: hover) {
+  .back-btn:hover {
+    color: var(--text);
+    background: var(--surface);
+  }
 }
 
 .section {
@@ -807,8 +855,10 @@ p {
   transition: border-color 0.15s;
 }
 
-.ghost-btn:hover {
-  border-color: var(--text);
+@media (hover: hover) {
+  .ghost-btn:hover {
+    border-color: var(--text);
+  }
 }
 
 .pink-play {
@@ -828,8 +878,10 @@ p {
   cursor: default;
 }
 
-.pink-play:hover:not(:disabled) {
-  transform: scale(1.04);
+@media (hover: hover) {
+  .pink-play:hover:not(:disabled) {
+    transform: scale(1.04);
+  }
 }
 
 .pink-play:active:not(:disabled) {
@@ -900,8 +952,10 @@ p {
   background: var(--surface);
 }
 
-.track-item:hover {
-  background: var(--hover);
+@media (hover: hover) {
+  .track-item:hover {
+    background: var(--hover);
+  }
 }
 
 .track-row {
@@ -928,8 +982,14 @@ p {
   transition: opacity 0.15s;
 }
 
-:is(.track-item, .song-row):is(:hover, :focus-within) .row-tools > * {
+:is(.track-item, .song-row):focus-within .row-tools > * {
   opacity: 1;
+}
+
+@media (hover: hover) {
+  :is(.track-item, .song-row):hover .row-tools > * {
+    opacity: 1;
+  }
 }
 
 /*
@@ -940,8 +1000,8 @@ p {
   opacity: 1;
 }
 
-@media (hover: none) {
-  .row-tools > * {
+@media (pointer: coarse) {
+  .row-tools > *:not([aria-pressed="true"]) {
     opacity: 1;
   }
 }
@@ -1027,8 +1087,10 @@ p {
   transition: background 0.15s;
 }
 
-.card:hover {
-  background: var(--surface);
+@media (hover: hover) {
+  .card:hover {
+    background: var(--surface);
+  }
 }
 
 .cover-fill {
@@ -1137,8 +1199,10 @@ p {
   transition: background 0.15s;
 }
 
-.top-card:hover {
-  background: var(--hover);
+@media (hover: hover) {
+  .top-card:hover {
+    background: var(--hover);
+  }
 }
 
 /* An artist card opens the artist: its name's button stretches over the whole card. */
@@ -1200,8 +1264,10 @@ p {
   transition: background 0.15s;
 }
 
-.artist-tile:hover {
-  background: var(--surface);
+@media (hover: hover) {
+  .artist-tile:hover {
+    background: var(--surface);
+  }
 }
 
 .key-hints {
@@ -1218,7 +1284,8 @@ p {
 
 .welcome {
   min-height: 100vh;
-  padding: 32px;
+  /* Clear of a phone's status bar and home bar. */
+  padding: calc(32px + env(safe-area-inset-top)) 32px calc(32px + env(safe-area-inset-bottom));
   display: flex;
   flex-direction: column;
 }
@@ -1261,8 +1328,10 @@ p {
   transition: background 0.15s;
 }
 
-.tile:hover {
-  background: var(--hover);
+@media (hover: hover) {
+  .tile:hover {
+    background: var(--hover);
+  }
 }
 
 .tile-placeholder {
@@ -1294,11 +1363,17 @@ p {
     transform 0.15s;
 }
 
-.tile:hover .tile-play,
 .tile:focus-visible .tile-play,
 .tile[data-playing] .tile-play {
   opacity: 1;
   transform: none;
+}
+
+@media (hover: hover) {
+  .tile:hover .tile-play {
+    opacity: 1;
+    transform: none;
+  }
 }
 
 /* Home */
@@ -1569,8 +1644,14 @@ p {
   transition: opacity 0.15s;
 }
 
-.title-btn:is(:hover, :focus-visible) {
+.title-btn:focus-visible {
   --pen: 1;
+}
+
+@media (hover: hover) {
+  .title-btn:hover {
+    --pen: 1;
+  }
 }
 
 .rename {
@@ -1623,8 +1704,10 @@ p {
   opacity: 0.55;
 }
 
-.fresh-name:hover {
-  border-bottom-color: var(--outline-soft);
+@media (hover: hover) {
+  .fresh-name:hover {
+    border-bottom-color: var(--outline-soft);
+  }
 }
 
 .fresh-name:focus {
@@ -1680,12 +1763,25 @@ p {
 .find-input {
   width: 100%;
   height: 42px;
-  padding: 0 12px 0 38px;
+  padding: 0 42px 0 38px;
   border-radius: 8px;
   background: var(--surface);
   border: 2px solid transparent;
   font-size: 14px;
   outline: none;
+}
+
+.find-input::-webkit-search-cancel-button,
+.add-input::-webkit-search-cancel-button {
+  appearance: none;
+}
+
+.icon-btn.find-clear {
+  position: absolute;
+  right: 0;
+  top: 0;
+  width: 42px;
+  height: 42px;
 }
 
 .find-input::placeholder,
@@ -1740,8 +1836,10 @@ p {
   transition: transform 0.1s;
 }
 
-.white-pill:hover {
-  transform: scale(1.03);
+@media (hover: hover) {
+  .white-pill:hover {
+    transform: scale(1.03);
+  }
 }
 
 .library-tools {
@@ -1764,8 +1862,10 @@ p {
   transition: background 0.15s;
 }
 
-.chip-btn:hover {
-  background: var(--surface);
+@media (hover: hover) {
+  .chip-btn:hover {
+    background: var(--surface);
+  }
 }
 
 .view-toggle {
@@ -1810,9 +1910,11 @@ p {
     color 0.15s;
 }
 
-.lib-new:hover {
-  border-color: var(--text-2);
-  color: var(--text);
+@media (hover: hover) {
+  .lib-new:hover {
+    border-color: var(--text-2);
+    color: var(--text);
+  }
 }
 
 /* The play button sits on the cover's lower right corner. The cover is the card's width less its
@@ -1846,10 +1948,17 @@ p {
     transform 0.15s;
 }
 
-.lib-card:is(:hover, :focus-within) .lib-play,
+.lib-card:focus-within .lib-play,
 .lib-play[data-playing] {
   opacity: 1;
   transform: none;
+}
+
+@media (hover: hover) {
+  .lib-card:hover .lib-play {
+    opacity: 1;
+    transform: none;
+  }
 }
 
 .pl-cover-fill {
@@ -1887,8 +1996,10 @@ p {
   transition: background 0.12s;
 }
 
-.lib-row:hover {
-  background: var(--surface);
+@media (hover: hover) {
+  .lib-row:hover {
+    background: var(--surface);
+  }
 }
 
 .lib-meta {
@@ -1954,9 +2065,14 @@ p {
   transition: background 0.12s;
 }
 
-.song-row:hover,
-.song-row:focus-within {
+.song-row:has(:focus-visible) {
   background: var(--surface);
+}
+
+@media (hover: hover) {
+  .song-row:hover {
+    background: var(--surface);
+  }
 }
 
 .song-row[draggable="true"] {
@@ -2006,13 +2122,20 @@ p {
   opacity: 1;
 }
 
-.song-row:hover .grip {
-  opacity: 1;
+@media (hover: hover) {
+  .song-row:hover .grip {
+    opacity: 1;
+  }
 }
 
-.song-row:hover .num:has(+ .grip),
 .song-num:has(.grip:focus-visible) .num {
   visibility: hidden;
+}
+
+@media (hover: hover) {
+  .song-row:hover .num:has(+ .grip) {
+    visibility: hidden;
+  }
 }
 
 .song-title {
@@ -2165,8 +2288,10 @@ p {
   transition: background 0.12s;
 }
 
-.add-row:hover {
-  background: var(--surface);
+@media (hover: hover) {
+  .add-row:hover {
+    background: var(--surface);
+  }
 }
 
 .add-why {
@@ -2191,8 +2316,10 @@ p {
   cursor: default;
 }
 
-.pill-btn:hover:not(:disabled) {
-  border-color: var(--text);
+@media (hover: hover) {
+  .pill-btn:hover:not(:disabled) {
+    border-color: var(--text);
+  }
 }
 
 /* Narrow lists: the title keeps its room, and the reason goes, then the length. */
@@ -2231,6 +2358,10 @@ p {
   overflow: auto;
 }
 
+.menu-shade {
+  display: none;
+}
+
 .menu-item {
   width: 100%;
   min-height: 44px;
@@ -2244,9 +2375,14 @@ p {
   transition: background 0.12s;
 }
 
-.menu-item:hover,
 .menu-item:focus-visible {
   background: var(--line);
+}
+
+@media (hover: hover) {
+  .menu-item:hover {
+    background: var(--line);
+  }
 }
 
 .menu-title {
@@ -2444,19 +2580,22 @@ p {
   /* Edge to edge: a phone has no room for gaps between panels. The small viewport height keeps
      the dock above the browser's own toolbar. */
   .shell {
+    /* Now Playing's controls, and the phone's home bar under them. */
+    --np-bar: calc(88px + env(safe-area-inset-bottom));
     height: 100dvh;
     min-height: 0;
-    padding: env(safe-area-inset-top) 0 0;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
     gap: 0;
   }
 
   .main {
+    --end: 32px;
     border-radius: 0;
-    padding: 16px 16px 32px;
+    padding: 16px 16px var(--end);
     gap: 28px;
   }
 
-  /* Now Playing has no controls of its own yet: it keeps the player bar. */
+  /* Now Playing has no controls of its own: it keeps the player bar. */
   .shell:not(.np-open) .player {
     display: none;
   }
@@ -2480,6 +2619,23 @@ p {
     display: flex;
   }
 
+  /* The box gets a line of its own, and the two buttons the ends of the next. */
+  .library-tools > .find-box {
+    flex: 1 1 100%;
+  }
+
+  .library-tools > .grow {
+    display: none;
+  }
+
+  .library-tools > .chip-btn {
+    margin-left: -12px;
+  }
+
+  .library-tools > .view-toggle {
+    margin-left: auto;
+  }
+
   .lib-grid {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -2489,11 +2645,18 @@ p {
     font-size: 40px;
   }
 
-  /* Now Playing shows the song itself: its bar keeps only the controls and the seek bar. */
+  /* Now Playing shows the song itself: its bar keeps only the controls and the seek bar. They lie on
+     Now Playing, which covers the screen from edge to edge (nowPlaying.css). */
   .shell.np-open .player {
-    height: auto;
+    color-scheme: dark;
+    color: var(--text);
+    position: absolute;
+    inset: auto 0 0;
+    z-index: 2;
+    height: var(--np-bar);
     grid-template-columns: minmax(0, 1fr);
-    padding: 8px 16px calc(8px + env(safe-area-inset-bottom));
+    padding: 0 calc(16px + env(safe-area-inset-right)) env(safe-area-inset-bottom)
+      calc(16px + env(safe-area-inset-left));
   }
 
   .shell.np-open :is(.player-track, .player-side) {
@@ -2647,8 +2810,10 @@ p {
   transition: border-color 0.15s;
 }
 
-.import-name:hover {
-  border-bottom-color: var(--outline-soft);
+@media (hover: hover) {
+  .import-name:hover {
+    border-bottom-color: var(--outline-soft);
+  }
 }
 
 .import-name:focus {

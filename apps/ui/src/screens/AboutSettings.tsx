@@ -2,7 +2,7 @@ import type { YtDlpStatus } from "@looptone/core";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { updateYtDlp } from "../api";
-import { restartToUpdate } from "../platform";
+import { inIosApp, restartToUpdate } from "../platform";
 import { queries } from "../queries";
 
 /** Settings › About: the version, where the library lives, yt-dlp, and the license. */
@@ -29,14 +29,21 @@ export function AboutSettings() {
           </button>
         )}
       </div>
-      <div className="settings-row">
-        <span className="track-text">
-          <span className="sound-label">Library folder</span>
-          <span className="settings-path">{about.data?.dataDir ?? "…"}</span>
-          <span className="hint">Your likes, playlists, history and downloads are kept here.</span>
-        </span>
-      </div>
-      <YtDlpRow />
+      {/* iOS lets nobody look in an app's folder, and lets no app run yt-dlp. */}
+      {!inIosApp && (
+        <>
+          <div className="settings-row">
+            <span className="track-text">
+              <span className="sound-label">Library folder</span>
+              <span className="settings-path">{about.data?.dataDir ?? "…"}</span>
+              <span className="hint">
+                Your likes, playlists, history and downloads are kept here.
+              </span>
+            </span>
+          </div>
+          <YtDlpRow />
+        </>
+      )}
       <div className="settings-row">
         <span className="track-text">
           <span className="sound-label">License</span>

@@ -10,17 +10,21 @@ import {
 } from "@looptone/core";
 import { useQuery } from "@tanstack/react-query";
 import { type CSSProperties, useEffect, useRef, useState } from "react";
+import { useLayer } from "../back";
 import { Cover } from "../components/Cover";
 import { DownloadButton } from "../components/DownloadButton";
 import { CheckIcon, ChevronDownIcon } from "../components/Icons";
 import { KaraokeButton } from "../components/Karaoke";
 import { LikeButton } from "../components/LikeButton";
+import { MenuShade } from "../components/MenuShade";
 import { artistNames, formatDuration } from "../format";
+import { onAndroid } from "../platform";
 import { useAudioState } from "../player/useAudioState";
 import type { Player } from "../player/usePlayer";
 import { queries } from "../queries";
 import { LyricsPanel, LyricsStrip } from "./LyricsPanel";
 import { SongVideo } from "./SongVideo";
+import { useSheetDrag } from "./sheet";
 import "./nowPlaying.css";
 
 type Props = { player: Player; onClose: () => void };
@@ -37,6 +41,14 @@ export function NowPlaying({ player, onClose }: Props) {
 
   /** On a phone, the lyrics fill the screen in place of the song. Wider screens show both. */
   const [lyricsFull, setLyricsFull] = useState(false);
+  useLayer(
+    "lyrics",
+    lyricsFull,
+    () => setLyricsFull(false),
+    () => setLyricsFull(true),
+  );
+
+  const drag = useSheetDrag(onClose);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -62,6 +74,8 @@ export function NowPlaying({ player, onClose }: Props) {
       className={lyricsFull ? "np np-lyrics-full" : "np"}
       aria-label="Now playing"
       style={tint ? ({ "--np-tint": tint } as CSSProperties) : undefined}
+      // The lyrics scroll under the finger instead.
+      {...(lyricsFull ? {} : drag)}
     >
       <button type="button" className="icon-btn np-close" aria-label="Close" onClick={onClose}>
         <ChevronDownIcon size={24} />
@@ -169,6 +183,8 @@ function uploadNote(t: Track, playing: Track): string {
 function UploadPicker({ track, onPick }: { track: Track; onPick: (upload: Track) => void }) {
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
+  const close = () => setOpen(false);
+  useLayer("menu", open && onAndroid, close);
 
   useEffect(() => {
     if (!open) return;
@@ -202,13 +218,16 @@ function UploadPicker({ track, onPick }: { track: Track; onPick: (upload: Track)
         <ChevronDownIcon size={16} />
       </button>
       {open && (
-        <UploadList
-          track={track}
-          onPick={(upload) => {
-            setOpen(false);
-            if (upload !== track) onPick(upload);
-          }}
-        />
+        <>
+          <MenuShade onPress={close} />
+          <UploadList
+            track={track}
+            onPick={(upload) => {
+              close();
+              if (upload !== track) onPick(upload);
+            }}
+          />
+        </>
       )}
     </div>
   );

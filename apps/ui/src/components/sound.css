@@ -53,8 +53,10 @@
     color 0.15s;
 }
 
-.sound-chips > button:hover {
-  color: var(--text);
+@media (hover: hover) {
+  .sound-chips > button:hover {
+    color: var(--text);
+  }
 }
 
 .sound-chips > button[aria-pressed="true"] {
@@ -129,12 +131,22 @@
   background: var(--text);
 }
 
-.eq-slider:hover::-webkit-slider-thumb,
 .eq-slider:focus-visible::-webkit-slider-thumb {
   background: var(--pink);
 }
 
-.eq-slider:hover::-moz-range-thumb,
+@media (hover: hover) {
+  .eq-slider:hover::-webkit-slider-thumb {
+    background: var(--pink);
+  }
+}
+
 .eq-slider:focus-visible::-moz-range-thumb {
   background: var(--pink);
+}
+
+@media (hover: hover) {
+  .eq-slider:hover::-moz-range-thumb {
+    background: var(--pink);
+  }
 }

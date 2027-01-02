@@ -1,6 +1,6 @@
 # Looptone apps
 
-One Tauri 2 project builds the Windows, Mac and Android apps. The server is a part of the app:
+One Tauri 2 project builds the Windows, Mac, Android and iPhone apps. The server is a part of the app:
 `server/`, a Rust library that the app runs in its own process on `127.0.0.1:4517`, then loads the
 UI from. The page and `/stream` share one origin, so Web Audio works (Phase 0, spike 2). Quitting
 the app stops the server. On Windows a job object also stops any yt-dlp it started, even if the app
@@ -105,6 +105,61 @@ build). It needs the Android SDK, the NDK (`NDK_HOME`) and a JDK. The APK is
 - Signing: Gradle's `android.injected.signing.*` properties name the key, as
   `.github/workflows/android.yml` does. Without them the APK is unsigned (release) or signed with
   a debug key.
+
+## iPhone
+
+For one's own iPhone, without the App Store. An iPhone only takes an app signed with an Apple ID.
+Sideloadly signs a ready-made one, and is the quicker way on Windows and Mac. Xcode builds and signs
+it from the code, on a Mac.
+
+### With Sideloadly (Windows or Mac)
+
+`.github/workflows/ios.yml` builds an unsigned IPA on GitHub's Mac on every push to the `ios-app`
+branch, or from "Run workflow" on the Actions tab.
+
+1. Download `looptone-ios` from the run's page and unzip it.
+2. Install [Sideloadly](https://sideloadly.io).
+   - Windows: it also needs iTunes and iCloud, from the links on Sideloadly's page. The Microsoft
+     Store versions don't work with it.
+   - Mac: it may ask to control the Mail app. Allow it, or keep Mail open yourself.
+3. Connect the iPhone over USB, drag the IPA into Sideloadly, enter an Apple ID and press Start.
+4. Allow the app [on the iPhone](#on-the-iphone).
+
+### With Xcode (Mac)
+
+1. Install Xcode from the App Store and open it once. Then, besides Node, pnpm and Rust:
+   `brew install cocoapods` and `rustup target add aarch64-apple-ios`.
+2. In Xcode → Settings → Accounts, add an Apple ID. A free one works.
+3. From the repository root, run `pnpm install`, then `pnpm ios:build --open`. It opens the project
+   in Xcode. Leave the command running, because Xcode's build needs it.
+4. Select the project, then the `looptone_iOS` target. Under Signing & Capabilities, pick the Apple
+   ID as the Team. If Xcode says the bundle identifier isn't available, change it to one of your own.
+5. In Product → Scheme → Edit Scheme → Run, set Build Configuration to `release`. The debug one is
+   slower.
+6. Connect the iPhone over USB, choose it at the top of the window and press Run.
+7. Allow the app [on the iPhone](#on-the-iphone), and press Run again if Xcode had stopped.
+
+### On the iPhone
+
+Turn on Settings → Privacy & Security → Developer Mode, and trust the Apple ID under Settings →
+General → VPN & Device Management.
+
+With a free Apple ID the app stops opening after 7 days, until it is installed again. Installing over
+the old one, the same way and with the same Apple ID, keeps the library.
+
+### How it works
+
+- `player/`: plays the songs with Apple's player, because iOS stops a page's sound when the screen
+  locks. `engine.rs` holds the rules and `mixer.rs` plays karaoke; both run on any computer
+  (`cargo test`). `ios.rs` is the player, the lock screen and calls. `cargo clippy --target aarch64-apple-ios` checks it without
+  a Mac. The page's side is `apps/ui/src/player/iosOutput.ts`.
+- Karaoke has the light model only, as on Android. The page takes the singer out and sends the music
+  to the app, which mixes it. With the screen off the page sleeps, so the singer comes back where
+  nothing is made yet. Finished songs are not kept.
+- Not there: the equalizer, which needs the page's own sound, and yt-dlp, which iOS doesn't let an
+  app run. A song that YouTube gives no direct link to doesn't play.
+- `pnpm ios:build` on a Mac makes the unsigned IPA, in `src-tauri/gen/apple/build/`.
+  `scripts/try-ios.ts` tries the app on a simulator, as the workflow does.
 
 ## Details
 

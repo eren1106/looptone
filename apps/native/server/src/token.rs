@@ -1,7 +1,8 @@
 //! On a phone any app can connect to 127.0.0.1, so there the server starts with a secret key and
 //! refuses requests that don't carry it. The app opens the page once at /?token=<key>; the server
 //! answers with a cookie and sends the page on without the key in its address, and from then on
-//! every request of that page carries the cookie. Without a key, as on a computer, every request
+//! every request of that page carries the cookie. The iPhone's own player has no cookies, so it
+//! asks for each song with the key in its address. Without a key, as on a computer, every request
 //! passes.
 
 use std::sync::Arc;
@@ -39,6 +40,9 @@ pub async fn require(State(token): State<Arc<str>>, request: Request, next: Next
         return (StatusCode::FORBIDDEN, "This Looptone server only answers its own app.")
             .into_response();
     }
+    if request.uri().path().starts_with("/stream/") {
+        return next.run(request).await;
+    }
     let rest = query.iter().filter(|(name, _)| name != "token");
     let rest = form_urlencoded::Serializer::new(String::new()).extend_pairs(rest).finish();
     let page = request.uri().path().to_owned() + if rest.is_empty() { "" } else { "?" } + &rest;
@@ -56,7 +60,10 @@ mod tests {
 
     async fn ask(path: &str, cookie: &str) -> Response {
         let guard = middleware::from_fn_with_state(Arc::from("mock-key"), require);
-        let app = Router::new().route("/", get(|| async { "page" })).layer(guard);
+        let app = Router::new()
+            .route("/", get(|| async { "page" }))
+            .route("/stream/{id}", get(|| async { "song" }));
+        let app = app.layer(guard);
         let request = Request::get(path).header(COOKIE, cookie).body(Body::empty()).unwrap();
         app.oneshot(request).await.unwrap()
     }
@@ -79,5 +86,11 @@ mod tests {
         let cookie = answer.headers()[SET_COOKIE].to_str().unwrap();
         assert_eq!(cookie, "looptone_token=mock-key; Path=/; HttpOnly; SameSite=Strict");
         assert_eq!(ask("/?token=mock-key", "").await.headers()[LOCATION], "/");
+    }
+
+    #[tokio::test]
+    async fn a_song_is_sent_to_a_player_that_gives_the_key_each_time() {
+        assert_eq!(ask("/stream/mock?token=mock-key", "").await.status(), 200);
+        assert_eq!(ask("/stream/mock?token=wrong", "").await.status(), 403);
     }
 }

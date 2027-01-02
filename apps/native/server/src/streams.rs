@@ -42,8 +42,11 @@ fn first_best<'a, K: Ord>(
     formats.rev().max_by_key(|f| score(f))
 }
 
-/// The file to play. For sound, the original one, never a dub or an evened-out copy: Opus at about
-/// 130 kbps, then AAC at about 130 kbps, which is what yt-dlp's "bestaudio" picks as well. For the
+/// The kinds of sound to play, the best last: Opus at about 130 kbps, then AAC at about 130 kbps,
+/// which is what yt-dlp's "bestaudio" picks as well. An iPhone's player knows AAC only.
+const SOUNDS: [u32; 2] = if cfg!(target_os = "ios") { [251, 140] } else { [140, 251] };
+
+/// The file to play. For sound, the original one, never a dub or an evened-out copy. For the
 /// picture, at most 720p, in MP4 if there is one, and in H.264 above all: every computer and phone
 /// has a chip that decodes it.
 fn pick(formats: &[Format], kind: StreamKind) -> Option<&Format> {
@@ -54,8 +57,7 @@ fn pick(formats: &[Format], kind: StreamKind) -> Option<&Format> {
             let dub = |f: &Format| {
                 f.audio_track.as_ref().is_some_and(|t| t.audio_is_default == Some(false))
             };
-            let score =
-                |f: &Format| ([140, 251].iter().position(|itag| *itag == f.itag), f.bitrate);
+            let score = |f: &Format| (SOUNDS.iter().position(|itag| *itag == f.itag), f.bitrate);
             first_best(usable.filter(|f| !f.is_drc && !dub(f)), score)
         }
         StreamKind::Video => {

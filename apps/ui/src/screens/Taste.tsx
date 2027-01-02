@@ -5,6 +5,7 @@ import { putTaste } from "../api";
 import { Cover } from "../components/Cover";
 import { CheckIcon, CloseIcon, Logo, SearchIcon } from "../components/Icons";
 import { searchFailure } from "../components/Status";
+import { CHECK_SERVER } from "../platform";
 import type { Notify } from "../player/usePlayer";
 import { queries } from "../queries";
 import { useSearchResults } from "../useSearchResults";
@@ -73,7 +74,7 @@ function TastePicker({ initial, saveLabel, leaveLabel, onLeave, onSaved, notify 
       await putTaste(picks);
     } catch {
       setSaving(false);
-      notify("Couldn't save your picks. Check that the Looptone server is running.", "error");
+      notify(`Couldn't save your picks. ${CHECK_SERVER}`, "error");
       return;
     }
     client.setQueryData(queries.taste().queryKey, picks);
@@ -124,6 +125,7 @@ function TastePicker({ initial, saveLabel, leaveLabel, onLeave, onSaved, notify 
               id={searchId}
               type="search"
               className="taste-input"
+              enterKeyHint="search"
               autoComplete="off"
               spellCheck={false}
               placeholder="Search any artist"

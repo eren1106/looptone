@@ -12,6 +12,7 @@ mod import;
 mod jobs;
 mod karaoke;
 mod ladder;
+mod lasting;
 mod library;
 mod library_routes;
 mod link;
@@ -20,6 +21,7 @@ mod lrc;
 mod lyrics;
 #[cfg(any(test, feature = "mock"))]
 pub mod mock;
+mod one_length;
 mod pages;
 mod rank;
 mod recommend;
@@ -44,12 +46,14 @@ use std::sync::Arc;
 use axum::serve::ListenerExt;
 use axum::Router;
 
+use lasting::Lasting;
 use toolbox::{Toolbox, GITHUB};
 use youtube::http_client;
 use ytdlp::YtDlp;
 
 pub use db::data_dir;
 pub use error::{Error, Result};
+pub use lasting::Wake;
 pub use token::new_token;
 pub use ytdlp::{Program, Source};
 
@@ -79,6 +83,7 @@ pub struct Server {
     listener: TcpListener,
     router: Router,
     toolbox: Option<Arc<Toolbox>>,
+    wake: Wake,
 }
 
 impl Server {
@@ -86,6 +91,7 @@ impl Server {
     pub async fn open(listener: TcpListener, config: Config) -> Result<Server> {
         let (yt_dlp, toolbox) = match config.yt_dlp {
             Source::Given(program) => (YtDlp::new(program), None),
+            Source::None => (YtDlp::none(), None),
             Source::Own => {
                 let folder = config.data_dir.join("tools");
                 let toolbox = Toolbox::new(folder, http_client()?, GITHUB);
@@ -94,7 +100,13 @@ impl Server {
         };
         let outside = app::Outside::real(yt_dlp, toolbox.clone());
         let app = app::App::new(&config.data_dir, config.version, outside)?;
-        Ok(Server { listener, router: app::router(app, config.ui_dir, config.token), toolbox })
+        let router = app::router(app, config.ui_dir, config.token);
+        Ok(Server { listener, router, toolbox, wake: Wake::default() })
+    }
+
+    /// What to call when the device may have cut the server off while the app was asleep.
+    pub fn wake(&self) -> Wake {
+        self.wake.clone()
     }
 
     /// Answer requests for as long as the program runs.
@@ -104,7 +116,8 @@ impl Server {
         }
         self.listener.set_nonblocking(true)?;
         // Send every piece at once: a small one must not wait for the page to confirm the last.
-        let listener = tokio::net::TcpListener::from_std(self.listener)?.tap_io(|connection| {
+        let listener = tokio::net::TcpListener::from_std(self.listener)?;
+        let listener = Lasting::new(listener, self.wake)?.tap_io(|connection| {
             let _ = connection.set_nodelay(true);
         });
         Ok(axum::serve(listener, self.router).await?)

@@ -10,6 +10,7 @@ import {
   useState,
 } from "react";
 import { deleteDownload, getDownloads, postDownloads } from "../api";
+import { CHECK_SERVER } from "../platform";
 import type { Notify } from "../player/usePlayer";
 import { anyActive, queueLocally } from "./downloadState";
 import { createMoves } from "./moves";
@@ -22,8 +23,6 @@ import { createWrites } from "./writes";
  * proxy, and no requests at all once every download is done.
  */
 const POLL_MS = 1000;
-
-const OFFLINE = "Check that the Looptone server is running.";
 
 export type Downloads = {
   /** The songs on their way, the latest request on top, then the saved ones in the user's order. */
@@ -91,7 +90,7 @@ export function DownloadsProvider({ notify, children }: { notify: Notify; childr
       setList(queueLocally(latest.current, tracks, Date.now()));
       if (tracks.length > 1) notify(`Downloading ${quoted(tracks)}`);
       ask(() => postDownloads({ tracks: [...tracks], undo })).catch(() => {
-        notify(`Couldn't download ${quoted(tracks)}. ${OFFLINE}`, "error");
+        notify(`Couldn't download ${quoted(tracks)}. ${CHECK_SERVER}`, "error");
         refresh();
       });
     },
@@ -112,7 +111,7 @@ export function DownloadsProvider({ notify, children }: { notify: Notify; childr
         { label: "Undo", run: () => download(tracks, true) },
       );
       Promise.all(tracks.map((t) => deleteDownload(t.id))).then(refresh, () => {
-        notify(`Couldn't remove the download of ${quoted(tracks)}. ${OFFLINE}`, "error");
+        notify(`Couldn't remove the download of ${quoted(tracks)}. ${CHECK_SERVER}`, "error");
         refresh();
       });
     },

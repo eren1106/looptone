@@ -9,6 +9,7 @@
       "!design",
       "!**/*.md",
       "!apps/native/server/target",
+      "!apps/native/player/target",
       "!**/src-tauri/target",
       "!**/src-tauri/gen",
       "!apps/native/plugin/android/prebuilt",

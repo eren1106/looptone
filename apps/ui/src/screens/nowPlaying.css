@@ -85,6 +85,29 @@
   gap: 4px;
 }
 
+/* For a finger the buttons are bigger, so they have a line of their own and the title the full width.
+   The heart itself, and not the space around it, is in line with the title. */
+@media (max-width: 900px), (pointer: coarse) {
+  .np-song {
+    gap: 16px;
+  }
+
+  .np-head {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+  }
+
+  .np-titles {
+    max-width: 100%;
+  }
+
+  .np-tools {
+    gap: 8px;
+    margin-left: -12px;
+  }
+}
+
 .np-chips {
   display: flex;
   flex-wrap: wrap;
@@ -124,8 +147,10 @@
   transition: background 0.15s;
 }
 
-.np-chip:hover {
-  background: rgb(255 255 255 / 14%);
+@media (hover: hover) {
+  .np-chip:hover {
+    background: rgb(255 255 255 / 14%);
+  }
 }
 
 .np-chip[aria-pressed="true"] {
@@ -141,7 +166,7 @@
   position: absolute;
   left: 0;
   top: 44px;
-  z-index: 2;
+  z-index: 20;
   width: 320px;
   padding: 6px;
   border-radius: 10px;
@@ -161,8 +186,10 @@
   transition: background 0.15s;
 }
 
-.np-option:hover {
-  background: var(--hover);
+@media (hover: hover) {
+  .np-option:hover {
+    background: var(--hover);
+  }
 }
 
 .np-option > svg {
@@ -249,8 +276,10 @@
   color: var(--text);
 }
 
-.np-line:hover {
-  color: var(--text);
+@media (hover: hover) {
+  .np-line:hover {
+    color: var(--text);
+  }
 }
 
 .np-note {
@@ -327,7 +356,29 @@
 }
 
 @media (max-width: 900px) {
+  /* The whole screen, behind the clock and the controls too. */
+  .np-stage {
+    position: static;
+  }
+
+  .np {
+    z-index: 1;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) var(--np-bar)
+      env(safe-area-inset-left);
+    border-radius: 0;
+    overflow: hidden;
+  }
+
+  .np > .np-close {
+    top: calc(16px + env(safe-area-inset-top));
+    left: calc(16px + env(safe-area-inset-left));
+  }
+
+  /* What doesn't fit scrolls here, and so never under the controls. */
   .np-body {
+    height: 100%;
+    overflow: auto;
+    overscroll-behavior: none;
     gap: 40px;
     padding: 64px 24px 24px;
   }
@@ -352,9 +403,17 @@
   }
 
   .np-song {
-    flex: 0 0 220px;
+    flex: 0 0 250px;
     min-width: 0;
-    gap: 16px;
+  }
+
+  .np-titles h1 {
+    font-size: 22px;
+  }
+
+  .np-synced,
+  .np-plain {
+    max-height: calc(100dvh - var(--np-bar) - 112px);
   }
 }
 
@@ -465,7 +524,7 @@
 
   .np-back {
     position: absolute;
-    top: 10px;
+    top: calc(10px + env(safe-area-inset-top));
     left: 16px;
     right: 24px;
     z-index: 1;
@@ -505,10 +564,6 @@
 
 /* A small phone: less space around everything, so it all fits without scrolling. */
 @media (max-width: 900px) and (orientation: portrait) and (max-height: 700px) {
-  .np-song {
-    gap: 16px;
-  }
-
   .np-titles h1 {
     font-size: 24px;
   }
@@ -522,6 +577,45 @@
   from {
     opacity: 0;
     transform: translateY(10px);
+  }
+}
+
+/* A phone's sheet and the controls on it move together (sheet.ts). */
+@media (max-width: 900px) and (prefers-reduced-motion: no-preference) {
+  .np-open :is(.np, .player) {
+    transition: transform 0.25s cubic-bezier(0.32, 0.72, 0, 1);
+  }
+
+  .np-open[data-sheet="open"] :is(.np, .player) {
+    animation: np-up 0.35s cubic-bezier(0.32, 0.72, 0, 1);
+  }
+
+  .np-open[data-sheet="closing"] :is(.np, .player) {
+    animation: np-down 0.25s cubic-bezier(0.4, 0, 0.8, 0.6) forwards;
+  }
+
+  .np-lyrics-full .np-lyrics {
+    animation: np-strip-in 0.25s ease-out;
+  }
+}
+
+.np-open[data-dragging] :is(.np, .player) {
+  transform: translateY(var(--np-down));
+  transition: none;
+}
+
+@keyframes np-up {
+  from {
+    transform: translateY(100dvh);
+  }
+}
+
+@keyframes np-down {
+  from {
+    transform: translateY(var(--np-down, 0));
+  }
+  to {
+    transform: translateY(100dvh);
   }
 }
 

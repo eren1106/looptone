@@ -6,6 +6,7 @@
     "dev": "node scripts/tauri.ts dev",
     "build": "node scripts/tauri.ts build",
     "android": "node scripts/tauri.ts android",
+    "ios": "node scripts/tauri.ts ios",
     "typecheck": "tsc --noEmit -p ."
   },
   "devDependencies": {

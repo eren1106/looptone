@@ -1,0 +1,13 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "identifier": "app.looptone.ios",
+  "app": {
+    "windows": []
+  },
+  "bundle": {
+    "iOS": {
+      "minimumSystemVersion": "16.4",
+      "frameworks": ["AVFoundation", "AVFAudio", "CoreMedia", "MediaPlayer"]
+    }
+  }
+}

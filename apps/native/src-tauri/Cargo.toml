@@ -1,13 +1,19 @@
 [package]
 name = "looptone"
 version = "0.1.0"
-description = "Looptone app for Windows, Mac and Android"
+description = "Looptone app for Windows, Mac, Android and iPhone"
 edition = "2021"
 
-# A library as well as a program: Android loads the app as a library (lib.rs, `run`).
+# A library as well as a program: phones load the app as a library (lib.rs, `run`).
 [lib]
 name = "looptone_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
+
+[features]
+# For trying the app on an iPhone simulator (../scripts/try-ios.ts), never in one that is installed:
+# LOOPTONE_MOCK opens a made-up library (../server/src/mock.rs) without YouTube, and LOOPTONE_TRY is a
+# script the page runs every second, whose answers are printed. LOOPTONE_LOG is a file for all that.
+mock = ["looptone-server/mock"]
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
@@ -28,6 +34,12 @@ libc = "0.2"
 [target.'cfg(target_os = "android")'.dependencies]
 tauri-plugin-looptone = { path = "../plugin" }
 # The page that says why the server can't start is a data URL.
+tauri = { version = "2", features = ["webview-data-url"] }
+
+# The iPhone half of the app (src/ios.rs).
+[target.'cfg(target_os = "ios")'.dependencies]
+looptone-player = { path = "../player" }
+objc2 = "0.6"
 tauri = { version = "2", features = ["webview-data-url"] }
 
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]

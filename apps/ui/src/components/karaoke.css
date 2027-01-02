@@ -19,18 +19,86 @@
 
 /* Around the microphone: a spinner until the singer first fades out, a ring that fills while the
    model downloads. */
-.karaoke-btn .spinner {
+.karaoke-mic {
+  position: relative;
+  display: grid;
+}
+
+.karaoke-mic .spinner {
   position: absolute;
-  inset: 8px;
+  inset: -4px;
   pointer-events: none;
 }
 
-.karaoke-btn .dl-ring {
+.karaoke-mic .dl-ring {
   position: absolute;
-  inset: 4px;
+  inset: -8px;
   width: 36px;
   height: 36px;
   pointer-events: none;
+}
+
+.karaoke-mic .badge {
+  top: -4px;
+  right: -6px;
+}
+
+.karaoke-name {
+  display: none;
+}
+
+/* Now Playing on a phone or a tablet. A finger needs the two halves apart, and then one background
+   shows that the arrow is karaoke's. A mouse needs neither, and the name is noise there. */
+@media (max-width: 900px), (pointer: coarse) {
+  .np-tools .karaoke-split {
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--text) 8%, transparent);
+    transition: background 0.15s;
+  }
+
+  .np-tools .karaoke-split:has([aria-pressed="true"]) {
+    background: color-mix(in srgb, var(--pink) 20%, transparent);
+  }
+
+  .np-tools .icon-btn.karaoke-btn {
+    width: auto;
+    padding: 0 16px;
+    border-radius: 999px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 14px;
+    font-weight: 600;
+  }
+
+  .np-tools .karaoke-name {
+    display: inline;
+  }
+
+  .np-tools .icon-btn.karaoke-more {
+    width: 44px;
+    border-radius: 0 999px 999px 0;
+  }
+
+  .np-tools .tooltip-anchor:has(.karaoke-btn[aria-pressed="true"]) + .tooltip-anchor > .icon-btn {
+    color: var(--pink);
+  }
+
+  .np-tools .tooltip-anchor:not(:last-child) > .karaoke-btn {
+    padding-right: 10px;
+    border-radius: 999px 0 0 999px;
+  }
+
+  /* The line between the halves. */
+  .np-tools .karaoke-split > .tooltip-anchor + .tooltip-anchor {
+    --line: color-mix(in srgb, var(--text) 25%, transparent);
+    margin-left: 0;
+    background: linear-gradient(var(--line), var(--line)) left / 1px 45% no-repeat;
+  }
+
+  .np-tools .karaoke-mic:has(.badge) {
+    margin-right: 4px;
+  }
 }
 
 .karaoke-setup {
@@ -65,9 +133,14 @@
   font-weight: 600;
 }
 
-.karaoke-backing:hover,
 .karaoke-backing:focus-visible {
   background: var(--hover);
+}
+
+@media (hover: hover) {
+  .karaoke-backing:hover {
+    background: var(--hover);
+  }
 }
 
 .karaoke-singer .hint,
@@ -108,10 +181,16 @@ body:has(.karaoke-more[aria-expanded="true"]) .tooltip {
   color: #000000;
 }
 
-.menu-item.karaoke-primary:hover,
 .menu-item.karaoke-primary:focus-visible {
   background: var(--pink);
   filter: brightness(1.1);
+}
+
+@media (hover: hover) {
+  .menu-item.karaoke-primary:hover {
+    background: var(--pink);
+    filter: brightness(1.1);
+  }
 }
 
 .karaoke-status {
@@ -159,8 +238,10 @@ body:has(.karaoke-more[aria-expanded="true"]) .tooltip {
   border-radius: 8px;
 }
 
-.karaoke-removers .karaoke-model:hover {
-  background: var(--surface);
+@media (hover: hover) {
+  .karaoke-removers .karaoke-model:hover {
+    background: var(--surface);
+  }
 }
 
 .karaoke-model > .track-text,
@@ -250,8 +331,10 @@ body:has(.karaoke-more[aria-expanded="true"]) .tooltip {
   text-align: left;
 }
 
-.karaoke-song:hover {
-  background: var(--hover);
+@media (hover: hover) {
+  .karaoke-song:hover {
+    background: var(--hover);
+  }
 }
 
 .karaoke-song:has(input:checked) {

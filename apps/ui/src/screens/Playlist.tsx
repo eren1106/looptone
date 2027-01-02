@@ -12,6 +12,7 @@ import { SongTable } from "../components/SongTable";
 import { LoadError, Loading } from "../components/Status";
 import { formatLength, songCount } from "../format";
 import { type PlaylistLoad, useLibrary } from "../library/useLibrary";
+import { touchScreen } from "../platform";
 import type { CurrentSong } from "../player/nowPlaying";
 import { RadioItem } from "../player/radio";
 import type { Player } from "../player/usePlayer";
@@ -46,7 +47,7 @@ export function PlaylistScreen({ id, fresh, player, nowPlaying }: Props) {
     return (
       <div className="status">
         <p className="status-title">This playlist no longer exists.</p>
-        <p className="muted">It was deleted. Your other playlists are in the sidebar.</p>
+        <p className="muted">It was deleted. Your other playlists are in your library.</p>
       </div>
     );
   if (load === "error")
@@ -221,7 +222,9 @@ function PlaylistView({ playlist, fresh, player, nowPlaying }: ViewProps) {
       ) : (
         <div className="status">
           <p className="status-title">This playlist is empty</p>
-          <p className="muted">Find songs for it below, or add them from any song's + button.</p>
+          <p className="muted">
+            Find songs for it below, or add them from any song's {touchScreen ? "⋯" : "+"} button.
+          </p>
         </div>
       )}
       <AddSongs playlist={playlist} />
@@ -280,6 +283,7 @@ function RenameField({ name, onDone }: RenameProps) {
         ref={input}
         id="playlist-name"
         className="rename-input"
+        enterKeyHint="done"
         autoComplete="off"
         maxLength={MAX_NAME}
         value={draft}
@@ -287,7 +291,7 @@ function RenameField({ name, onDone }: RenameProps) {
         onKeyDown={onKeyDown}
         onBlur={() => finish(true, false)}
       />
-      <span className="hint">Enter saves · Esc cancels</span>
+      <span className="hint enter-hint">Enter saves · Esc cancels</span>
     </div>
   );
 }
@@ -331,13 +335,14 @@ function FreshName({ playlist, meta }: { playlist: Playlist; meta: string }) {
         ref={input}
         id="playlist-name"
         className="fresh-name"
+        enterKeyHint="done"
         autoComplete="off"
         maxLength={MAX_NAME}
         placeholder={given}
         value={draft}
         onChange={(e) => setDraft(e.target.value)}
         onKeyDown={(e) => {
-          if (e.key === "Enter" && wanted !== sent) save();
+          if (e.key === "Enter" && !e.nativeEvent.isComposing) e.currentTarget.blur();
         }}
         // Leaving the field saves at once, so Done right after typing keeps the name.
         onBlur={() => {

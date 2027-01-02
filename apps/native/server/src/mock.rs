@@ -23,6 +23,7 @@ use crate::db::now_ms;
 use crate::error::{Error, Result};
 use crate::files::serve_song;
 use crate::karaoke;
+use crate::lasting::Wake;
 use crate::library::{create_playlist, like, record_play};
 use crate::types::{ArtistSummary, Named, PlayReport, TastePicks, Track, TrackId, TrackKind};
 use crate::ytdlp::{Output, YtDlp};
@@ -34,6 +35,13 @@ const HOUR_MS: i64 = 3_600_000;
 const SONG_MS: i64 = 180_000;
 /// The yt-dlp that is installed, and the newest one.
 const YT_DLP: &str = "2026.01.01";
+
+/// The sound an iPhone picks: three silent minutes of AAC, laid out like YouTube's own files. They say
+/// their length twice, in the header and in the parts, and Apple's player can add the two up.
+pub(crate) const AAC: &[u8] = include_bytes!("mock/silence.m4a");
+
+/// Songs from Home and some others come without a length, so an iPhone must find it out by itself.
+const KNOWN_MS: i64 = if cfg!(target_os = "ios") { 0 } else { SONG_MS };
 
 /// From one letter to far too long, in scripts of different widths: what a layout must survive.
 const TITLES: [&str; 6] = [
@@ -67,7 +75,7 @@ fn song(n: usize) -> Track {
         title: if n < TITLES.len() { title(n).into() } else { format!("{} {n}", title(n)) },
         artists: singers.into_iter().map(artist).collect(),
         album: Some(album(n % 9)),
-        duration_ms: SONG_MS,
+        duration_ms: KNOWN_MS,
         artwork_url: String::new(),
         kind: TrackKind::OfficialAudio,
     }
@@ -142,9 +150,10 @@ async fn youtube(
         "browse" => browse(asked("browseId")),
         "player" => {
             let host = headers[header::HOST].to_str().unwrap_or_default();
-            // It names no size, so a download goes to yt-dlp, which saves it as the WAV file it is.
+            // The WAV file names no size, so its download goes to yt-dlp, which saves it as what it is.
             let formats = json!([
                 { "itag": 251, "url": format!("http://{host}/media"), "mimeType": "audio/wav" },
+                { "itag": 140, "url": format!("http://{host}/aac"), "mimeType": "audio/mp4", "contentLength": AAC.len().to_string() },
                 { "itag": 136, "url": format!("http://{host}/media"), "mimeType": "video/mp4", "height": 720 },
             ]);
             json!({ "playabilityStatus": { "status": "OK" }, "streamingData": { "adaptiveFormats": formats } })
@@ -199,6 +208,7 @@ async fn outside(silence: PathBuf) -> Outside {
     let internet = Router::new()
         .route("/youtubei/v1/{what}", post(youtube))
         .route("/media", get(media))
+        .route("/aac", get(media).with_state(Arc::new(silence.with_extension("m4a"))))
         .route("/lrclib/{what}", get(lrclib))
         .route("/yt-dlp", get(|| async { Json(json!({ "tag_name": YT_DLP })) }))
         .with_state(Arc::new(silence.clone()));
@@ -214,10 +224,12 @@ async fn outside(silence: PathBuf) -> Outside {
         .boxed()
     });
     let model = karaoke::Model { url: format!("{internet}/model"), sha256: String::new() };
+    // The iPhone app is tried on a simulator with the real one: nothing else shows that it runs there.
+    let light = if cfg!(target_os = "ios") { karaoke::models().light } else { model.clone() };
     Outside {
         lrclib: format!("{internet}/lrclib"),
         latest_yt_dlp: format!("{internet}/yt-dlp"),
-        karaoke_models: karaoke::Each { all: model.clone(), lead: model.clone(), light: model },
+        karaoke_models: karaoke::Each { all: model.clone(), lead: model, light },
         youtube: internet,
         yt_dlp,
         toolbox: None,
@@ -278,9 +290,10 @@ pub async fn server(
     fs::create_dir_all(data_dir)?;
     let silence = data_dir.join("silence.wav");
     fs::write(&silence, wav(SONG_MS as usize, &[]))?;
+    fs::write(silence.with_extension("m4a"), AAC)?;
     let app = App::new(data_dir, "0.0.0".into(), outside(silence.clone()).await)?;
     fill(&app, long_list, &data_dir.join("music"), &silence)?;
-    Ok(Server { listener, router: router(app, ui_dir, None), toolbox: None })
+    Ok(Server { listener, router: router(app, ui_dir, None), toolbox: None, wake: Wake::default() })
 }
 
 #[cfg(test)]

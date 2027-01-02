@@ -9,6 +9,9 @@ import {
   useState,
 } from "react";
 import { createPortal } from "react-dom";
+import { useLayer } from "../back";
+import { onAndroid } from "../platform";
+import { MenuShade } from "./MenuShade";
 
 type Place = { left: number; top?: number; bottom?: number; maxHeight: number };
 
@@ -31,12 +34,20 @@ type Props = {
 
 const GAP = 6;
 const EDGE = 8;
+/** As much as that, or as what a phone's clock or home bar takes (styles.css). */
+const edge = (side: "top" | "bottom") =>
+  Math.max(
+    EDGE,
+    Number.parseFloat(
+      getComputedStyle(document.documentElement).getPropertyValue(`--safe-${side}`),
+    ) || 0,
+  );
 /** What the arrow keys move between. Left and Right move a slider. */
 const ITEMS = '[role="menuitem"], [role="menuitemcheckbox"], input[type="range"]';
 
 /**
  * A button that opens a small menu of actions. Arrow keys, Home and End move between items,
- * Escape or Tab closes and returns focus to the button, a click outside closes. The menu is
+ * Escape or Tab closes and returns focus to the button, a press outside closes. The menu is
  * placed on the page body, so a scrolling panel never cuts it off and a draggable row never drags
  * it, and opens upwards when there is no room below.
  */
@@ -54,6 +65,7 @@ export function Menu(props: Props) {
     setPlace(null);
     if (refocus) button.current?.focus();
   };
+  useLayer("menu", open && onAndroid, () => close(false));
 
   useLayoutEffect(() => {
     if (!open || !button.current) return;
@@ -62,8 +74,8 @@ export function Menu(props: Props) {
       Math.max(EDGE, align === "end" ? r.right - width : r.left),
       window.innerWidth - width - EDGE,
     );
-    const below = window.innerHeight - r.bottom - GAP - EDGE;
-    const above = r.top - GAP - EDGE;
+    const below = window.innerHeight - r.bottom - GAP - edge("bottom");
+    const above = r.top - GAP - edge("top");
     const wanted = menu.current?.scrollHeight ?? 0;
     setPlace(
       below >= Math.min(wanted, 320) || below >= above
@@ -82,11 +94,9 @@ export function Menu(props: Props) {
   // biome-ignore lint/correctness/useExhaustiveDependencies: see above
   useEffect(() => {
     if (!open) return;
-    const inside = (target: EventTarget | null) =>
-      target instanceof Node &&
-      (menu.current?.contains(target) || button.current?.contains(target));
-    const onPointer = (e: PointerEvent) => {
-      if (!inside(e.target)) close(false);
+    const onPointer = ({ target }: PointerEvent) => {
+      if (!(target instanceof Element) || target.closest(".menu-shade")) return;
+      if (!menu.current?.contains(target) && !button.current?.contains(target)) close(false);
     };
     // The menu would come off its button. What scrolls beside it, such as the lyrics, may go on.
     const onScroll = (e: Event) => {
@@ -140,20 +150,23 @@ export function Menu(props: Props) {
       </button>
       {open &&
         createPortal(
-          <div
-            ref={menu}
-            id={id}
-            role="menu"
-            aria-label={menuLabel}
-            className="menu scroll"
-            style={{
-              width,
-              ...(place ?? { left: 0, top: 0, visibility: "hidden" }),
-            }}
-            onKeyDown={onKeyDown}
-          >
-            {children(close)}
-          </div>,
+          <>
+            <MenuShade onPress={() => close(false)} />
+            <div
+              ref={menu}
+              id={id}
+              role="menu"
+              aria-label={menuLabel}
+              className="menu scroll"
+              style={{
+                width,
+                ...(place ?? { left: 0, top: 0, visibility: "hidden" }),
+              }}
+              onKeyDown={onKeyDown}
+            >
+              {children(close)}
+            </div>
+          </>,
           document.body,
         )}
     </>

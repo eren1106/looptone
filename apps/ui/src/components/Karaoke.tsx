@@ -1,7 +1,7 @@
 import { KARAOKE_MODELS, type Track } from "@looptone/core";
-import { useEffect } from "react";
+import { type ReactNode, useEffect } from "react";
 import { formatTime } from "../format";
-import { inAndroidApp } from "../platform";
+import { inPhoneApp } from "../platform";
 import {
   downloadKaraokeModel,
   type KaraokeState,
@@ -23,9 +23,9 @@ import "./sound.css";
 import "./karaoke.css";
 
 /**
- * The player bar's karaoke controls: a microphone that turns karaoke on and off, and an arrow that
- * opens its options. Until karaoke is set up there is only the microphone, which opens a popover
- * that says what karaoke is and sets it up: nothing is downloaded before the owner asks.
+ * Karaoke's split button: a microphone that turns karaoke on and off, and an arrow that opens its
+ * options. Until karaoke is set up there is only the microphone, which opens a popover that says
+ * what karaoke is and sets it up: nothing is downloaded before the owner asks.
  */
 export function KaraokeButton({ track }: { track: Track | null }) {
   const karaoke = useKaraoke();
@@ -58,9 +58,10 @@ export function KaraokeButton({ track }: { track: Track | null }) {
               }}
               onClick={() => setKaraokeOn(on ? null : track)}
             >
-              <KaraokeIcon />
-              {on && karaoke.starting && <span className="spinner" aria-hidden="true" />}
-              {on && karaoke.failed && <span className="badge">!</span>}
+              <Named>
+                {on && karaoke.starting && <span className="spinner" aria-hidden="true" />}
+                {on && karaoke.failed && <span className="badge">!</span>}
+              </Named>
             </button>
           )}
         </Tooltip>
@@ -84,21 +85,35 @@ export function KaraokeButton({ track }: { track: Track | null }) {
 
   const model = setup?.[karaoke.remover].model;
   return (
-    <Menu
-      label={model?.state === "downloading" ? "Karaoke, setting up" : "Karaoke, not set up"}
-      className="icon-btn karaoke-btn"
-      icon={
-        <>
-          <KaraokeIcon />
-          {model?.state === "downloading" && <ProgressRing percent={model.percent} />}
-        </>
-      }
-      menuLabel="Karaoke"
-      width={300}
-      align="end"
-    >
-      {(close) => <SetUp state={karaoke} track={track} close={close} />}
-    </Menu>
+    <span className="karaoke-split">
+      <Menu
+        label={model?.state === "downloading" ? "Karaoke, setting up" : "Karaoke, not set up"}
+        className="icon-btn karaoke-btn"
+        icon={
+          <Named>
+            {model?.state === "downloading" && <ProgressRing percent={model.percent} />}
+          </Named>
+        }
+        menuLabel="Karaoke"
+        width={300}
+        align="end"
+      >
+        {(close) => <SetUp state={karaoke} track={track} close={close} />}
+      </Menu>
+    </span>
+  );
+}
+
+/** The microphone, with how it is going drawn on it, and its name, which phones and tablets show. */
+function Named({ children }: { children: ReactNode }) {
+  return (
+    <>
+      <span className="karaoke-mic">
+        <KaraokeIcon />
+        {children}
+      </span>
+      <span className="karaoke-name">Karaoke</span>
+    </>
   );
 }
 
@@ -145,7 +160,7 @@ function Options({ state, on }: { state: KaraokeState; on: boolean }) {
         />
         {on && starting && <span className="hint">{leaving(state)}</span>}
       </label>
-      {!inAndroidApp && <BackingVocals state={state} />}
+      {!inPhoneApp && <BackingVocals state={state} />}
     </div>
   );
 }

@@ -38,6 +38,12 @@ export function heard(listen: Listen, positionMs: number): Listen {
   return { ...listen, msListened: listen.msListened + counted, positionMs, lastMs: positionMs };
 }
 
+/** Fill in a length the song came without, now that its audio tells it. */
+export const withLength = (listen: Listen, durationMs: number): Listen =>
+  listen.track.durationMs > 0 || durationMs <= 0
+    ? listen
+    : { ...listen, track: { ...listen.track, durationMs: Math.round(durationMs) } };
+
 /** The user moved the playhead. */
 export const seeked = (listen: Listen, positionMs: number): Listen => ({
   ...listen,

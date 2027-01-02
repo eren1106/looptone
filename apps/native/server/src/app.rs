@@ -36,8 +36,8 @@ use crate::taste::Taste;
 use crate::toolbox::Toolbox;
 use crate::tools::{self, Tools};
 use crate::types::{
-    parse_taste_picks, parse_track, Album, Artist, ArtistSummary, Charts, ImportPreview,
-    SearchResults, Suggestion, TastePicks, Track, TrackId, VideoId,
+    parse_taste_picks, parse_track, Album, AlbumSummary, Artist, ArtistSummary, Charts,
+    ImportPreview, SearchResults, Suggestion, TastePicks, Track, TrackId, VideoId,
 };
 use crate::youtube::{http_client, is_refusal, Youtube, YOUTUBE};
 use crate::ytdlp::YtDlp;
@@ -154,6 +154,7 @@ pub fn router(app: Shared, ui: PathBuf, token: Option<String>) -> Router {
     let api = library_routes::routes()
         .route("/search", get(search))
         .route("/artist/{id}", get(artist))
+        .route("/artist/{id}/playlists", get(artist_playlists))
         .route("/album/{id}", get(album))
         .route("/song/{id}", get(song))
         .route("/up-next/{id}", get(up_next))
@@ -165,6 +166,7 @@ pub fn router(app: Shared, ui: PathBuf, token: Option<String>) -> Router {
         .route("/taste", get(taste).put(save_taste))
         .route("/taste/artists", get(suggested_artists))
         .route("/suggestions/{id}", get(suggestions))
+        .route("/for-you", get(for_you))
         .route("/radio/{from}/{id}", get(radio))
         .route("/favourite-artists", get(favourite_artists))
         .route("/stats/{range}", get(stats))
@@ -241,6 +243,13 @@ async fn search(State(app): AppState, Query(asked): Query<Asked>) -> Answer<Sear
 
 async fn artist(State(app): AppState, Path(id): Path<String>) -> Answer<Artist> {
     app.catalog.artist(&id).await.map(Json)
+}
+
+async fn artist_playlists(
+    State(app): AppState,
+    Path(id): Path<String>,
+) -> Answer<Vec<AlbumSummary>> {
+    app.catalog.artist_playlists(&id).await.map(Json)
 }
 
 async fn album(State(app): AppState, Path(id): Path<String>) -> Answer<Album> {
@@ -380,6 +389,11 @@ async fn suggested_artists(
 /// Ranked songs to follow a song: autoplay's suggestions, each with why it is there.
 async fn suggestions(State(app): AppState, Path(id): Path<String>) -> Answer<Vec<Suggestion>> {
     app.recommender.suggestions(&video_id(&id)?).await.map(Json)
+}
+
+/// Home's "For you": songs picked by the owner's listening, each with why it is there.
+async fn for_you(State(app): AppState) -> Answer<Vec<Suggestion>> {
+    app.recommender.for_you().await.map(Json)
 }
 
 async fn radio(
@@ -536,6 +550,7 @@ mod tests {
             found["artists"],
             json!([{ "id": "UC1", "name": "Mock Artist", "artworkUrl": "" }])
         );
+        assert_eq!(found["artistsFailed"], false);
         // The search for the top result failed, which costs nothing else.
         assert_eq!(found["topArtist"], Value::Null);
         assert_eq!(s.youtube.tube().asked[0].1["query"], "mock song");
@@ -566,6 +581,7 @@ mod tests {
             ("/api/radio/playlist/none", 404),
             ("/api/radio/list/mixes", 404),
             ("/api/radio/list/liked", 200),
+            ("/api/for-you", 200),
             ("/api/stats/decade", 400),
             ("/api/stats/day/2026-02-30", 400),
             ("/api/import/preview?url=https://example.test/", 400),

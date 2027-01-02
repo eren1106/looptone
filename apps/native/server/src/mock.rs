@@ -168,7 +168,11 @@ fn browse(id: &str) -> Value {
         "FEmusic_explore" => page::explore(song_rows(40, 20), album_cards(6)),
         "FEmusic_charts" => page::country_charts("MOCKTRENDING", artist_rows(24)),
         _ if id.starts_with("UC") => {
-            page::artist(&artist(n).name, song_rows(n * 10, 10), album_cards(7))
+            let mut page = page::artist(&artist(n).name, song_rows(n * 10, 10), album_cards(7));
+            let list = |n| page::card(&format!("VLPLmock{n}"), title(n), "Playlist • Mock Artist");
+            let lists = page::carousel("Playlists", (0..4).map(list).collect());
+            page["contents"].as_array_mut().expect("a list").push(lists);
+            page
         }
         _ if id.starts_with("MPR") => {
             page::album(&album(n).name, &made_by(n), &artist(n % 7).name, song_rows(n * 12, 12))
@@ -345,6 +349,7 @@ mod tests {
         assert_eq!((&found["songs"][0], count(&found["artists"])), (&json!(song(0)), 4));
         let artist = get("/api/artist/UCmock1").await;
         assert_eq!((count(&artist["topSongs"]), count(&artist["albums"])), (10, 7));
+        assert_eq!(count(&artist["playlists"]), 4);
         assert_eq!(get("/api/album/MPREmock2").await["tracks"][0], json!(song(24)));
         assert_eq!(get("/api/song/mock0000007").await, json!(song(7)));
         assert_eq!(get("/api/up-next/mock0000007").await[0], json!(song(8)));

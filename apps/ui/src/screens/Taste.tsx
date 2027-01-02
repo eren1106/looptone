@@ -4,6 +4,7 @@ import { useId, useState } from "react";
 import { putTaste } from "../api";
 import { Cover } from "../components/Cover";
 import { CheckIcon, CloseIcon, Logo, SearchIcon } from "../components/Icons";
+import { searchFailure } from "../components/Status";
 import { CHECK_SERVER } from "../platform";
 import type { Notify } from "../player/usePlayer";
 import { queries } from "../queries";
@@ -151,7 +152,21 @@ function TastePicker({ initial, saveLabel, leaveLabel, onLeave, onSaved, notify 
             </ul>
           )}
           {trimmed && search.error ? (
-            <p className="muted">Couldn't search YouTube. Check your connection.</p>
+            <p className="muted">{searchFailure(search.error)}</p>
+          ) : trimmed && search.fresh && search.data?.artistsFailed ? (
+            <div>
+              <p className="muted" role="status">
+                Couldn't load artists.
+              </p>
+              <button
+                type="button"
+                className="ghost-btn"
+                disabled={search.retrying}
+                onClick={search.retry}
+              >
+                {search.retrying ? "Trying again…" : "Try again"}
+              </button>
+            </div>
           ) : trimmed && search.fresh && shown.length === 0 ? (
             <p className="muted">No artists match "{trimmed}".</p>
           ) : !trimmed && suggested.isError ? (

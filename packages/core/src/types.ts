@@ -129,7 +129,12 @@ export type AlbumSummary = {
   artworkUrl: string;
 };
 
-export type Artist = ArtistSummary & { topSongs: Track[]; albums: AlbumSummary[] };
+export type Artist = ArtistSummary & {
+  topSongs: Track[];
+  albums: AlbumSummary[];
+  /** Their YouTube playlists, by playlist id. YouTube Music shows the first ten at most. */
+  playlists: AlbumSummary[];
+};
 
 export type Album = AlbumSummary & { artist: string; tracks: Track[] };
 
@@ -141,6 +146,8 @@ export type Album = AlbumSummary & { artist: string; tracks: Track[] };
 export type SearchResults = {
   songs: Track[];
   artists: ArtistSummary[];
+  /** `artists` is empty because they could not be read, not because there are none. */
+  artistsFailed: boolean;
   topArtist: ArtistSummary | null;
 };
 

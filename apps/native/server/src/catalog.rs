@@ -2,13 +2,17 @@
 //! YouTube Music can't be read, yt-dlp still finds songs and reads playlists.
 
 use std::sync::Arc;
+use std::time::{Duration, Instant};
 
+use axum::http::StatusCode;
 use serde_json::{json, Value};
 
 use crate::error::{Error, Result};
 use crate::link::LinkProblem;
 use crate::pages::{self, CountryCharts, PlaylistReader, YoutubePlaylist};
-use crate::types::{Album, Artist, ArtistSummary, Charts, SearchResults, Track, VideoId};
+use crate::types::{
+    Album, AlbumSummary, Artist, ArtistSummary, Charts, SearchResults, Track, VideoId,
+};
 use crate::youtube::Youtube;
 use crate::ytdlp::YtDlp;
 
@@ -17,6 +21,11 @@ pub const SONGS: &str = "EgWKAQIIAQ%3D%3D";
 pub const ARTISTS: &str = "EgWKAQIgAQ%3D%3D";
 /// A playlist holds at most 5,000 songs, 100 to a page.
 const MAX_PAGES: usize = 60;
+/// Before a search YouTube turned away is asked again.
+const SEARCH_AGAIN: Duration = Duration::from_millis(if cfg!(test) { 5 } else { 1000 });
+/// A refusal slower than this is no hiccup. YouTube holds each search of a computer it blocks for
+/// about nine seconds, and asking again at once gets the same answer.
+const HICCUP: Duration = Duration::from_millis(if cfg!(test) { 300 } else { 3000 });
 
 pub struct Catalog {
     youtube: Arc<Youtube>,
@@ -52,24 +61,51 @@ impl Catalog {
     /// The search without a filter gives only the top result: its own songs and artists are too few
     /// and mixed with fan profiles, so the filtered searches still fill the lists.
     pub async fn search(&self, query: &str) -> Result<SearchResults> {
-        let artists = async {
-            let page = self.youtube.search(query, Some(ARTISTS)).await?;
-            Ok::<_, Error>(pages::found_artists(&page))
-        };
-        let top_artist = async { Ok(self.search_top_artist(query).await) };
-        match tokio::try_join!(self.search_songs(query), artists, top_artist) {
-            Ok((songs, artists, top_artist)) => Ok(SearchResults { songs, artists, top_artist }),
+        let (songs, artists, top_artist) = tokio::join!(
+            self.search_twice(query, Some(SONGS)),
+            self.search_twice(query, Some(ARTISTS)),
+            self.search_top_artist(query),
+        );
+        let songs = match songs {
+            Ok(page) => pages::found_songs(&page),
             Err(e) => {
                 eprintln!("YouTube Music could not search, trying yt-dlp: {}", e.message());
-                let songs = self.yt_dlp_search(query).await?;
-                Ok(SearchResults { songs, artists: Vec::new(), top_artist: None })
+                match (self.yt_dlp_search(query).await, e) {
+                    // The page doesn't ask again after a 429, and says that YouTube is the cause.
+                    (Err(backup), Error::TurnedAway(e)) => {
+                        eprintln!("{}", backup.message());
+                        return Err(Error::Refused(StatusCode::TOO_MANY_REQUESTS, e));
+                    }
+                    (found, _) => found?,
+                }
             }
+        };
+        if let Err(e) = &artists {
+            eprintln!("YouTube Music could not find artists: {}", e.message());
+        }
+        Ok(SearchResults {
+            songs,
+            artists_failed: artists.is_err(),
+            artists: artists.map_or(Vec::new(), |page| pages::found_artists(&page)),
+            top_artist,
+        })
+    }
+
+    /// A search that is asked once more when YouTube turns it away at once.
+    async fn search_twice(&self, query: &str, filter: Option<&str>) -> Result<Value> {
+        let asked = Instant::now();
+        match self.youtube.search(query, filter).await {
+            Err(Error::TurnedAway(_)) if asked.elapsed() < HICCUP => {
+                tokio::time::sleep(SEARCH_AGAIN).await;
+                self.youtube.search(query, filter).await
+            }
+            answer => answer,
         }
     }
 
     /// YouTube Music's top result when it is an artist. A failure here only costs the artist card.
     async fn search_top_artist(&self, query: &str) -> Option<ArtistSummary> {
-        match self.youtube.search(query, None).await {
+        match self.search_twice(query, None).await {
             Ok(page) => pages::top_artist(&page),
             Err(e) => {
                 eprintln!("YouTube Music could not find the top result: {}", e.message());
@@ -100,6 +136,18 @@ impl Catalog {
 
     pub async fn artist(&self, id: &str) -> Result<Artist> {
         Ok(pages::artist(&self.youtube.browse(page_id(id, "UC")?).await?, id))
+    }
+
+    /// Every playlist of a channel. YouTube Music's page stops at ten.
+    pub async fn artist_playlists(&self, id: &str) -> Result<Vec<AlbumSummary>> {
+        page_id(id, "UC")?;
+        let url = format!("https://www.youtube.com/channel/{id}/playlists");
+        let output = self.yt_dlp.run(&["--flat-playlist", "-J", &url]).await?;
+        if !output.ok {
+            let why = first_words(&output.err);
+            return Err(Error::failed(format!("yt-dlp could not read {id}'s playlists: {why}")));
+        }
+        Ok(pages::flat_channel(&serde_json::from_str(&output.out)?))
     }
 
     pub async fn album(&self, id: &str) -> Result<Album> {
@@ -137,7 +185,7 @@ impl Catalog {
     /// Every page of a playlist. A private or a missing one is an `Error::Link`.
     pub async fn playlist(&self, id: &str) -> Result<YoutubePlaylist> {
         match self.music_playlist(id).await {
-            Err(Error::Failed(e)) => {
+            Err(Error::Failed(e) | Error::TurnedAway(e)) => {
                 eprintln!("YouTube Music could not read {id}, trying yt-dlp: {e}");
                 self.yt_dlp_playlist(id).await
             }
@@ -210,11 +258,49 @@ mod tests {
             answer.songs.iter().map(|s| (&s.id, s.kind)).collect::<Vec<_>>(),
             [(&id(1), TrackKind::MusicVideo)]
         );
-        assert_eq!((answer.artists, answer.top_artist), (vec![], None));
+        assert_eq!(
+            (answer.artists, answer.artists_failed, answer.top_artist),
+            (vec![], true, None)
+        );
 
         let fails = async { runs.recv().await.unwrap().fail("ERROR: mock reason") };
         let (answer, ()) = tokio::join!(catalog.search("mock song"), fails);
         assert_eq!(answer.unwrap_err().message(), "yt-dlp could not search: ERROR: mock reason");
+    }
+
+    #[tokio::test]
+    async fn a_search_youtube_turns_away_is_asked_once_more() {
+        let (catalog, youtube, _runs) = setup().await;
+        youtube.page("search", SONGS, page::search(vec![page::song_row(&song(1, "a"))]));
+        youtube.page("search", ARTISTS, page::search(vec![page::artist_row("UC1", "Mock Artist")]));
+        youtube.turn_away(ARTISTS, 1);
+        let found = catalog.search("mock").await.unwrap();
+        assert_eq!((found.artists.len(), found.artists_failed), (1, false));
+
+        // Turned away twice: the songs still show, and the page hears that the artists are missing.
+        youtube.turn_away(ARTISTS, 2);
+        let found = catalog.search("mock").await.unwrap();
+        assert_eq!(found.songs, [song(1, "a")]);
+        assert_eq!((found.artists, found.artists_failed), (vec![], true));
+
+        // A search that finds no artists has not failed.
+        youtube.tube().answers.retain(|(_, words, _)| words != ARTISTS);
+        youtube.page("search", ARTISTS, page::search(vec![]));
+        let found = catalog.search("mock").await.unwrap();
+        assert_eq!((found.artists, found.artists_failed), (vec![], false));
+    }
+
+    #[tokio::test]
+    async fn a_search_of_a_blocked_computer_is_asked_once_and_says_so() {
+        let (catalog, youtube, mut runs) = setup().await;
+        youtube.turn_away("mock", u32::MAX);
+        youtube.tube().slow = HICCUP;
+        let fails = async { runs.recv().await.unwrap().fail("ERROR: mock reason") };
+        let (answer, ()) = tokio::join!(catalog.search("mock"), fails);
+        let blocked = Error::Refused(StatusCode::TOO_MANY_REQUESTS, "YouTube answered 403".into());
+        assert_eq!(answer.unwrap_err(), blocked);
+        // Songs, artists and the top result, once each.
+        assert_eq!(youtube.tube().asked.len(), 3);
     }
 
     #[tokio::test]
@@ -235,6 +321,25 @@ mod tests {
         }
         assert!(catalog.album("UC1").await.is_err());
         assert!(youtube.tube().asked.is_empty());
+    }
+
+    #[tokio::test]
+    async fn yt_dlp_lists_every_playlist_of_a_channel() {
+        let (catalog, _youtube, mut runs) = setup().await;
+        let reads = async {
+            let run = runs.recv().await.unwrap();
+            assert_eq!(run.args.last().unwrap(), "https://www.youtube.com/channel/UC1/playlists");
+            let entries = json!([{ "id": "PLmock", "title": "Mock Mix" }, { "id": "PLgone" }]);
+            run.end(&json!({ "entries": entries }).to_string());
+        };
+        let (answer, ()) = tokio::join!(catalog.artist_playlists("UC1"), reads);
+        let ids: Vec<_> = answer.unwrap().into_iter().map(|p| p.id).collect();
+        assert_eq!(ids, ["PLmock"]);
+
+        let fails = async { runs.recv().await.unwrap().fail("ERROR: mock reason") };
+        let (answer, ()) = tokio::join!(catalog.artist_playlists("UC1"), fails);
+        assert!(answer.is_err());
+        assert!(catalog.artist_playlists("UC/../x").await.is_err());
     }
 
     #[tokio::test]

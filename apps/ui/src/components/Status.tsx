@@ -1,4 +1,4 @@
-import { youtubeUnreachable } from "../api";
+import { HttpError, youtubeUnreachable } from "../api";
 import { CHECK_SERVER } from "../platform";
 
 /** What to say when YouTube is out of reach: the library still works, and downloads still play. */
@@ -7,9 +7,11 @@ export const NO_YOUTUBE =
 
 /** Why a search failed, in one line. */
 export const searchFailure = (error: unknown): string =>
-  youtubeUnreachable(error)
-    ? `Search needs YouTube. ${NO_YOUTUBE}`
-    : `Search isn't working. ${CHECK_SERVER}`;
+  error instanceof HttpError && error.status === 429
+    ? "YouTube is refusing searches from your network for now. Wait a while, or try another network, such as mobile data."
+    : youtubeUnreachable(error)
+      ? `Search needs YouTube. ${NO_YOUTUBE}`
+      : `Search isn't working. ${CHECK_SERVER}`;
 
 export function Loading() {
   return (

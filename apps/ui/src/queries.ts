@@ -6,8 +6,10 @@ import {
   getAbout,
   getAlbum,
   getArtist,
+  getArtistPlaylists,
   getCharts,
   getFavouriteArtists,
+  getForYou,
   getImportPreview,
   getLastPlay,
   getLyrics,
@@ -26,11 +28,13 @@ import { readyUpdate } from "./platform";
 
 const MINUTE = 60_000;
 
+/** YouTube answers: charts, artists, albums and searches change slowly. */
+export const YOUTUBE_STALE = 5 * MINUTE;
+
 export const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
-      // YouTube answers: charts, artists, albums and searches change slowly.
-      staleTime: 5 * MINUTE,
+      staleTime: YOUTUBE_STALE,
       gcTime: 30 * MINUTE,
       // One more try for a hiccup. A refusal (a bad id, a private playlist) won't change.
       retry: (failures, error) =>
@@ -48,7 +52,10 @@ const LIVE = { staleTime: 0 };
 
 export const queries = {
   charts: () => queryOptions({ queryKey: ["charts"], queryFn: getCharts }),
+  forYou: () => queryOptions({ queryKey: ["for-you"], queryFn: getForYou }),
   artist: (id: string) => queryOptions({ queryKey: ["artist", id], queryFn: () => getArtist(id) }),
+  artistPlaylists: (id: string) =>
+    queryOptions({ queryKey: ["artist-playlists", id], queryFn: () => getArtistPlaylists(id) }),
   album: (id: string) => queryOptions({ queryKey: ["album", id], queryFn: () => getAlbum(id) }),
   search: (query: string) =>
     queryOptions({ queryKey: ["search", query], queryFn: () => search(query) }),

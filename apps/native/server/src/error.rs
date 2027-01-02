@@ -18,6 +18,8 @@ pub enum Error {
     Link(LinkProblem),
     /// Something behind the server failed: YouTube, yt-dlp, the disk.
     Failed(String),
+    /// YouTube turned a request down (403 or 429). The same request may work a little later.
+    TurnedAway(String),
 }
 
 impl Error {
@@ -36,7 +38,9 @@ impl Error {
 
     pub fn message(&self) -> &str {
         match self {
-            Error::Refused(_, message) | Error::Failed(message) => message,
+            Error::Refused(_, message) | Error::Failed(message) | Error::TurnedAway(message) => {
+                message
+            }
             Error::Link(problem) => problem.text(),
         }
     }
@@ -61,7 +65,7 @@ impl IntoResponse for Error {
                 LinkProblem::Empty => StatusCode::UNPROCESSABLE_ENTITY,
                 LinkProblem::Youtube => StatusCode::BAD_GATEWAY,
             },
-            Error::Failed(message) => {
+            Error::Failed(message) | Error::TurnedAway(message) => {
                 eprintln!("{message}");
                 StatusCode::BAD_GATEWAY
             }

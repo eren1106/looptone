@@ -2,6 +2,7 @@ import {
   type About,
   type AddTracks,
   type Album,
+  type AlbumSummary,
   type Artist,
   type ArtistSummary,
   type Charts,
@@ -47,7 +48,7 @@ import {
 
 /**
  * The server answered, and refused. `status` tells a playlist that changed (409) from one that is
- * gone (404), and YouTube out of reach (502) from the rest.
+ * gone (404), YouTube out of reach (502) and YouTube refusing searches (429) from the rest.
  */
 export class HttpError extends Error {
   constructor(
@@ -132,9 +133,14 @@ export const getSuggestedArtists = (languages: readonly Language[]) =>
   get<ArtistSummary[]>(`/api/taste/artists?languages=${languages.join(",")}`);
 
 export const getArtist = (id: string) => get<Artist>(`/api/artist/${encodeURIComponent(id)}`);
+/** Every playlist of a channel. Takes a few seconds. */
+export const getArtistPlaylists = (id: string) =>
+  get<AlbumSummary[]>(`/api/artist/${encodeURIComponent(id)}/playlists`);
 export const getAlbum = (id: string) => get<Album>(`/api/album/${encodeURIComponent(id)}`);
 /** Songs to follow `id`, ranked by the owner's listening, each with why it is there. */
 export const getSuggestions = (id: VideoId) => get<Suggestion[]>(`/api/suggestions/${id}`);
+/** Home's "For you". Empty until the owner likes or finishes a song. */
+export const getForYou = () => get<Suggestion[]>("/api/for-you");
 export const getRadio = (from: RadioFrom, id: string) =>
   get<Suggestion[]>(`/api/radio/${from}/${encodeURIComponent(id)}`);
 export const getStats = (range: StatsRange) => get<Stats>(`/api/stats/${range}`);

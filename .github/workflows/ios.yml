@@ -47,7 +47,7 @@ jobs:
   # follows. With a made-up library, so YouTube has no say in it.
   simulator:
     runs-on: macos-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -76,25 +76,36 @@ jobs:
           xcrun simctl boot "$id"
           xcrun simctl bootstatus "$id" -b
       - name: Build and try the app
+        timeout-minutes: 30
         run: |
           set -o pipefail
-          try() {
+          # What keeps the machine busy: a slow trial is the app's fault or the machine's.
+          while sleep 15; do
+            echo "$(date +%T) $(memory_pressure -Q | grep -o '[0-9]*%' | tail -1) free, $(ps -Aro %cpu,%mem,comm | sed -n 2,5p | sed -E 's/ +/ /g; s/ [^ ]*\// /' | tr '\n' ',')"
+          done > "$RUNNER_TEMP/load.txt" 2>&1 &
+          trap "kill $!" EXIT
+          {
             pnpm ios:build --target aarch64-sim --debug --features mock &&
+            echo "TRIAL starts $(date +%T)" &&
             app=$(find "$PWD/apps/native/src-tauri/gen/apple/build" -name "*.app" -maxdepth 3 | head -1) &&
             node apps/native/scripts/try-ios.ts "$app" "$RUNNER_TEMP/pictures" &&
             { node apps/native/scripts/try-ios.ts "$app" "$RUNNER_TEMP/pictures" youtube || echo "OK without YouTube"; }
-          }
+          } 2>&1 | tee "$RUNNER_TEMP/try.log"
+      # On its own, so that a trial which fails or takes too long says why too.
+      - name: Say how it went
+        if: always()
+        run: |
+          cd "$RUNNER_TEMP"
           escape() { sed -e 's/%/%25/g' -e 's/\r//g' | cut -c1-600 | awk '{printf "%s%%0A", $0}'; }
-          if ! try 2>&1 | tee "$RUNNER_TEMP/try.log"; then
-            echo "::error title=Simulator::$( (grep "too long" "$RUNNER_TEMP/try.log" | head -n 1; grep "^TRY" "$RUNNER_TEMP/try.log" | tail -n 4; grep "^PACE" "$RUNNER_TEMP/try.log" | tail -n 30; grep -nE "error" "$RUNNER_TEMP/try.log" | tail -n 25; tail -n 45 "$RUNNER_TEMP/try.log") | escape)"
-            exit 1
-          fi
-          echo "::notice title=Simulator::$(grep -E "^(TRY|OK|launch)|too long" "$RUNNER_TEMP/try.log" | awk '!/^TRY/ || NR % 8 == 0' | tail -n 40 | escape)"
-          echo "::notice title=Pace::$(grep "^PACE" "$RUNNER_TEMP/try.log" | tail -n 60 | escape)"
+          say() { echo "::notice title=$1::$(escape)"; }
+          grep -E "^(TRY|TRIAL|OK|launch)|too long" try.log | awk '!/^TRY/ || NR % 8 == 0' | tail -n 40 | say Simulator
+          { stat -f "%Sm %N" -t %T pictures/*.jpg | sed 's/pictures.//'; awk 'NR % 2' load.txt | tail -n 60; } | say Load
           # A song YouTube or the player refuses says why here.
-          echo "::notice title=What the app said::$(grep "^APP" "$RUNNER_TEMP/try.log" | sort | uniq -c | tail -n 40 | escape)"
+          grep "^APP" try.log | sort | uniq -c | tail -n 40 | say "What the app said"
+          grep -q "^OK (mock)" try.log || { grep -n "error" try.log | tail -n 25; tail -n 45 try.log; } | say "The end of the log"
       - name: Show the pictures
         if: always()
+        timeout-minutes: 5
         run: |
           kind=notice
           for f in "$RUNNER_TEMP"/pictures/*.jpg; do
@@ -109,6 +120,7 @@ jobs:
           done
       - uses: actions/upload-artifact@v4
         if: always()
+        timeout-minutes: 5
         with:
           name: simulator-pictures
           path: ${{ runner.temp }}/pictures

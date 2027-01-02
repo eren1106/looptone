@@ -169,16 +169,6 @@ function crashStack(): string {
   return `error: crashed ${JSON.stringify(why)}\n${frames.join("\n")}`;
 }
 
-let paced = 0;
-/** Say every ten seconds what keeps the Mac busy: a slow trial is the app's fault or the machine's. */
-function pace(): void {
-  if (Date.now() - paced < 10_000) return;
-  paced = Date.now();
-  const all = execFileSync("ps", ["-Aro", "%cpu,comm"], { encoding: "utf8" }).split("\n");
-  const busy = all.slice(1, 6).map((l) => l.trim().replace(/ .*\//, " "));
-  console.log(`PACE ${new Date().toISOString().slice(11, 19)} ${busy.join(", ")}`);
-}
-
 /** GitHub's machines can be slow. YouTube turns them away, so waiting longer for it is no use. */
 const PATIENCE = library === "mock" ? 3 : 1;
 
@@ -186,12 +176,8 @@ async function until(what: string, seconds: number, done: (look: Look) => boolea
   const start = Date.now();
   while (Date.now() - start < seconds * 1000 * PATIENCE) {
     hear();
-    pace();
     const last = looks.at(-1);
-    if (last && done(last)) {
-      console.log(`PACE ${what}: ${Math.round((Date.now() - start) / 1000)} s`);
-      return last;
-    }
+    if (last && done(last)) return last;
     await sleep(250);
   }
   picture("stuck");

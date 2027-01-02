@@ -1,0 +1,37 @@
+# Looptone at https://looptone.local, on this computer only (README.md, "In Docker").
+name: looptone
+
+services:
+  looptone:
+    build: .
+    init: true
+    restart: unless-stopped
+    environment:
+      LOOPTONE_TOKEN: ${LOOPTONE_TOKEN:?Put a secret key in .env first, see README.md}
+    volumes:
+      - library:/data
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 256
+
+  caddy:
+    image: caddy:2.11.9-alpine
+    restart: unless-stopped
+    depends_on: [looptone]
+    ports:
+      - "127.0.0.1:443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      # Holds the private key your computer trusts, so Looptone never gets this volume.
+      - certificates:/data
+    read_only: true
+    tmpfs: [/config]
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    security_opt: ["no-new-privileges:true"]
+
+volumes:
+  library:
+  certificates:

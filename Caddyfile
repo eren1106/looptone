@@ -1,0 +1,13 @@
+{
+	admin off
+	auto_https disable_redirects
+	skip_install_trust
+	servers {
+		protocols h1 h2
+	}
+}
+
+https://looptone.local {
+	tls internal
+	reverse_proxy looptone:4517
+}

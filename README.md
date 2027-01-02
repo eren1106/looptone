@@ -69,6 +69,22 @@ pnpm -C apps/native/server start
 
 The first start builds the server, which takes a few minutes. Then open <http://127.0.0.1:4517>. The server only listens on your own computer.
 
+### In Docker
+
+Looptone runs in a container that sees none of your files, at <https://looptone.local>.
+
+1. Make a secret key: `(umask 077; echo "LOOPTONE_TOKEN=$(openssl rand -hex 32)" > .env)`
+2. Point the name at your own computer: add `127.0.0.1 looptone.local` to `/etc/hosts`.
+3. Start it: `docker compose up -d --build`
+4. Copy the certificate out, and make your computer trust it:
+   `docker compose cp caddy:/data/caddy/pki/authorities/local/root.crt looptone-root.crt`
+5. Open `https://looptone.local/?token=<the key in .env>`. The browser keeps the key in a cookie until
+   it closes.
+
+The library is in the `looptone_library` volume: `docker compose down` keeps it, and
+`docker compose down -v` deletes it. yt-dlp can't update itself here: change its version in the
+`Dockerfile` and build again.
+
 ### Desktop app (Windows)
 
 ```sh
@@ -83,6 +99,8 @@ from GitHub soon after its first start, checks them, and keeps yt-dlp up to date
 | Variable            | What it does                       | Default                       |
 | ------------------- | ---------------------------------- | ----------------------------- |
 | `LOOPTONE_PORT`     | The port the server listens on     | `4517`                        |
+| `LOOPTONE_HOST`     | The IP address the server listens on. Any but your own computer's needs `LOOPTONE_TOKEN` | `127.0.0.1` |
+| `LOOPTONE_TOKEN`    | A secret key every request must carry. Open `/?token=<key>` once | None |
 | `LOOPTONE_DATA_DIR` | Where your library is stored       | See below                     |
 | `LOOPTONE_YTDLP`    | The yt-dlp program to run          | `yt-dlp` on the PATH, or the desktop app's own |
 
@@ -108,7 +126,7 @@ The code is in four parts:
 - **UI** (`apps/ui`): the whole app, written in React. It gets everything from the server except
   cover pictures, which load straight from YouTube.
 - **Server** (`apps/native/server`): written in Rust, so it starts at once and takes little memory.
-  It listens on `127.0.0.1` only, so nothing else on your network can reach it. It keeps your
+  It listens on `127.0.0.1` unless told otherwise, so nothing else on your network can reach it. It keeps your
   library in SQLite and serves the UI. The Windows, Mac and Android apps have it built in; for the
   browser version it runs on its own.
 - **Apps** (`apps/native`): one Tauri project for the Windows, Mac and Android apps. Each starts the server and opens the UI.

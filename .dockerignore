@@ -1,0 +1,14 @@
+# Only what the image is built from.
+*
+!package.json
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+!tsconfig.base.json
+!apps
+!packages
+**/node_modules
+**/dist
+**/target
+**/gen
+**/.env*
+**/.claude

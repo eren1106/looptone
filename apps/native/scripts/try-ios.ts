@@ -49,11 +49,11 @@ const SCRIPT = `(() => {
   }
   if (window.tryTouchedAt && !window.tryJumped && t >= window.tryTouchedAt + 7) {
     window.tryJumped = t;
-    touch(Number(bar.max) / 1000 - 14);
+    touch(Number(bar.max) / 1000 - 40);
   }
   const box = (css) => { const r = find(css)?.getBoundingClientRect(); return r && [r.top, r.bottom].map(Math.round); };
   // Long after the jump the app is back on the screen, with Now Playing open.
-  if (window.tryJumped && !window.tryOpened && t >= window.tryJumped + 32) {
+  if (window.tryJumped && !window.tryOpened && t >= window.tryJumped + 60) {
     window.tryOpened = t;
   }
   // There, set up karaoke if that is asked for, and it starts.
@@ -249,10 +249,13 @@ try {
     30,
     (l) => l.touched !== null && seconds(l) >= l.touched + 3 && seconds(l) < l.touched + 20,
   );
-  await until("the jump near the end", 30, (l) => seconds(l) >= (l.length ?? 0) - 15);
-  // Another app on the screen: the page is hidden, and the sound must not care.
+  await until("the jump near the end", 30, (l) => seconds(l) >= (l.length ?? 0) - 41);
+  // Another app on the screen: the page is hidden, and the sound must not care. It can take a while to
+  // open, and the song must not end before that.
   simctl("launch", "booted", "com.apple.Preferences");
+  await until("another app covers this one", 12, (l) => l.hidden && l.song === first.song);
   const next = await until("the next song, in the background", 60, (l) => l.song !== first.song);
+  if (!next.hidden) throw new Error("The next song came with the app on the screen again");
   checkLength(await until("the next song plays", 30, (l) => plays(l) && seconds(l) >= 5));
   simctl("launch", "booted", ID);
   await until("Now Playing", 60, (l) => l.open);
